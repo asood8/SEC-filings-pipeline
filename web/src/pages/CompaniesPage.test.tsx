@@ -25,6 +25,30 @@ const WATCHLIST = {
 }
 
 describe('CompaniesPage', () => {
+  it('lists the whole watchlist, past the API’s 200 a page', async () => {
+    const company = (ticker: string) => ({
+      cik: ticker.length,
+      ticker,
+      name: `${ticker} Corp`,
+      exchange: 'NYSE',
+      on_watchlist: true,
+    })
+    const requests = mockApi({
+      '/companies': (url) =>
+        url.searchParams.get('cursor') === 'page-2'
+          ? { items: [company('ZZZ')], next_cursor: null }
+          : { items: [company('AAA')], next_cursor: 'page-2' },
+    })
+    renderRoute('/companies')
+
+    expect(await screen.findByRole('link', { name: /ZZZ/ })).toBeVisible()
+    expect(screen.getByRole('link', { name: /AAA/ })).toBeVisible()
+    expect(requests.map((r) => r.searchParams.get('limit'))).toEqual([
+      '200',
+      '200',
+    ])
+  })
+
   it('filters the watchlist, telling screen readers how many match', async () => {
     mockApi({ '/companies': () => WATCHLIST })
     renderRoute('/companies')

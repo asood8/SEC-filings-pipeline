@@ -3,7 +3,7 @@ import {
   keepPreviousData,
   queryOptions,
 } from '@tanstack/react-query'
-import { api, unwrap, type TradeSide } from './client'
+import { api, unwrap, type Company, type TradeSide } from './client'
 
 const PAGE_SIZE = 25
 
@@ -41,15 +41,31 @@ export const filingQuery = (accessionNo: string) =>
       ),
   })
 
+// The API returns at most 200 companies a page, and the watchlist is longer (300 since
+// 2026-11-21): every page, so the Companies page, the alert form and search see all of it.
+const WATCHLIST_PAGE = 200
+const WATCHLIST_MAX_PAGES = 10
+
 export const watchlistQuery = () =>
   queryOptions({
     queryKey: ['companies', 'watchlist'],
-    queryFn: () =>
-      unwrap(
-        api.GET('/companies', {
-          params: { query: { watchlist: true, limit: 200 } },
-        }),
-      ),
+    queryFn: async () => {
+      const items: Company[] = []
+      let cursor: string | undefined
+      for (let page = 0; page < WATCHLIST_MAX_PAGES; page++) {
+        const result = await unwrap(
+          api.GET('/companies', {
+            params: {
+              query: { watchlist: true, limit: WATCHLIST_PAGE, cursor },
+            },
+          }),
+        )
+        items.push(...result.items)
+        if (!result.next_cursor) break
+        cursor = result.next_cursor
+      }
+      return { items, next_cursor: null }
+    },
   })
 
 export const companyQuery = (ticker: string) =>

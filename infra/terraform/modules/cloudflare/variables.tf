@@ -118,7 +118,7 @@ variable "r2_storage_class" {
 variable "raw_retention_days" {
   description = "Days R2 keeps each raw filing and exhibit before deleting it. Keep it equal to DOCUMENT_RETENTION_DAYS (libs/common/src/filings_common/config.py), which expires the parsed copies in MongoDB."
   type        = number
-  default     = 365
+  default     = 180
 
   validation {
     # About 1 GB of raw filings a year at 99 companies (measured 2026-11-18), so two years of

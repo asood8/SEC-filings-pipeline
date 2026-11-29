@@ -105,15 +105,26 @@ _AMPERSAND_WORD = re.compile(r"[A-Z]+&[A-Z]+")
 # Jpmorgan), keyed as EDGAR writes them in capitals: well-known brands among large US companies.
 _SPELLINGS = {
     "ABBVIE": "AbbVie",
+    "ABM": "ABM",
     "AECOM": "AECOM",
+    "AES": "AES",
+    "AGCO": "AGCO",
+    "AMETEK": "AMETEK",
     "AUTONATION": "AutoNation",
     "AUTOZONE": "AutoZone",
     "BLACKROCK": "BlackRock",
     "BORGWARNER": "BorgWarner",
+    "CACI": "CACI",
     "CARMAX": "CarMax",
     "CBRE": "CBRE",
+    "CENTERPOINT": "CenterPoint",
+    "CMS": "CMS",
     "CNA": "CNA",
     "CONOCOPHILLIPS": "ConocoPhillips",
+    "CSX": "CSX",
+    "CVR": "CVR",
+    "DAVITA": "DaVita",
+    "EBAY": "eBay",
     "EOG": "EOG",
     "EXXONMOBIL": "ExxonMobil",
     "FEDEX": "FedEx",
@@ -122,12 +133,20 @@ _SPELLINGS = {
     "GP": "GP",  # a general partner: "PLAINS GP HOLDINGS LP"
     "HP": "HP",
     "IQVIA": "IQVIA",
+    "JETBLUE": "JetBlue",
     "JPMORGAN": "JPMorgan",
+    "KBR": "KBR",
+    "KEYCORP": "KeyCorp",
+    "KLA": "KLA",
+    "LKQ": "LKQ",
+    "MASTEC": "MasTec",
     "MCDONALDS": "McDonald's",
     "METLIFE": "MetLife",
+    "MOODYS": "Moody's",
     "NEXTERA": "NextEra",
     "NRG": "NRG",
     "NVIDIA": "NVIDIA",
+    "NVR": "NVR",
     "ONEOK": "ONEOK",
     "PACCAR": "PACCAR",
     "PAYPAL": "PayPal",
@@ -135,12 +154,17 @@ _SPELLINGS = {
     "PNC": "PNC",
     "PPG": "PPG",
     "PULTEGROUP": "PulteGroup",
+    "PVH": "PVH",
+    "RPM": "RPM",
     "SAP": "SAP",
     "SLB": "SLB",
     "SYNNEX": "SYNNEX",
     "TD": "TD",
     "TJX": "TJX",
+    "UGI": "UGI",
     "UNITEDHEALTH": "UnitedHealth",
+    "WEC": "WEC",
+    "XM": "XM",
 }
 # Whole company names that word rules can't fix, keyed as EDGAR writes them (without a state tag):
 # a brand inside a name not all in capitals, a brand that is also a surname (a reporting owner
@@ -171,6 +195,17 @@ _COMPANY_NAMES = {
     "PILGRIMS PRIDE CORP": "Pilgrim's Pride Corp",
     "BERKLEY W R CORP": "W. R. Berkley Corp",
     "FIRST CITIZENS BANCSHARES INC": "First Citizens BancShares Inc",
+    "HUNT J B TRANSPORT SERVICES INC": "J.B. Hunt Transport Services Inc",
+    "PRICE T ROWE GROUP INC": "T. Rowe Price Group Inc",
+    "J M SMUCKER Co": "J.M. Smucker Co",
+    "V F CORP": "VF Corp",
+    "BALL Corp": "Ball Corp",
+    "DOVER Corp": "Dover Corp",
+    "DANA Inc": "Dana Inc",
+    "EXPAND ENERGY Corp": "Expand Energy Corp",
+    "TransDigm Group INC": "TransDigm Group Inc",
+    "Vulcan Materials CO": "Vulcan Materials Co",
+    "RUSH ENTERPRISES INC TX": "Rush Enterprises Inc",
 }
 # Officer titles shown as the abbreviations people know them by, and what they stand for. The
 # search index treats each pair as synonyms (filings_common.search.ABBREVIATIONS starts with
@@ -272,9 +307,10 @@ def officer_title(title: str) -> str:
 
 
 def _strip_state_tag(name: str) -> str:
-    # EDGAR conformed names can end in a state or status tag: "BANK OF AMERICA CORP /DE/", and
-    # now and then with backslashes: "US BANCORP \DE\".
-    return re.sub(r"\s*[/\\][A-Z]{2,3}[/\\]?\s*$", "", name.strip())
+    # EDGAR conformed names can end in a state or status tag: "BANK OF AMERICA CORP /DE/", now
+    # and then with backslashes ("US BANCORP \DE\") or a space ("VERTEX PHARMACEUTICALS INC /
+    # MA"), or in a slash alone ("AMETEK INC/").
+    return re.sub(r"\s*(?:[/\\]\s?[A-Z]{2,3}[/\\]?|/)\s*$", "", name.strip())
 
 
 def _in_capitals(text: str) -> bool:

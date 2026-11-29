@@ -145,8 +145,8 @@ run "r2_buckets_are_free_standard_buckets_and_backups_expire" {
   }
 
   assert {
-    condition     = cloudflare_r2_bucket_lifecycle.raw.bucket_name == "filings-raw" && cloudflare_r2_bucket_lifecycle.raw.rules[0].delete_objects_transition.condition.max_age == 365 * 86400
-    error_message = "Raw filings should expire after a year by default, like their parsed copies in MongoDB."
+    condition     = cloudflare_r2_bucket_lifecycle.raw.bucket_name == "filings-raw" && cloudflare_r2_bucket_lifecycle.raw.rules[0].delete_objects_transition.condition.max_age == 180 * 86400
+    error_message = "Raw filings should expire after half a year by default, like their parsed copies in MongoDB."
   }
 
   assert {

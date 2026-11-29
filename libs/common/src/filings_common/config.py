@@ -99,9 +99,10 @@ class DocumentRetentionSettings(BaseSettings):
 
     model_config = _config("DOCUMENT_")
 
-    # At most two years: Atlas's free 512 MB and R2's free 10 GB hold about a year of documents
-    # with room to spare at a few hundred companies (docs/runbook.md, "Capacity planning").
-    retention_days: int = Field(default=365, ge=30, le=730)
+    # Half a year since 2026-11-29 (a year before): at 500 companies a year of documents would
+    # fill about 83% of Atlas's free 512 MB, half a year about 42%, and R2's raw filings a
+    # quarter of its free 10 GB (docs/runbook.md, "Capacity planning"). At most two years.
+    retention_days: int = Field(default=180, ge=30, le=730)
 
     @property
     def retention(self) -> timedelta:

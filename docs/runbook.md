@@ -956,8 +956,8 @@ add it to `EXPECTED` in `libs/common/src/filings_common/oci_inventory.py`.
 | Data | Where | Backup | If it is lost |
 |---|---|---|---|
 | Postgres: filings, summaries, search index, users, subscriptions, alerts sent | postgres-0's 10 Gi volume | Nightly `pg_dump --format=custom` at 03:30 UTC to R2: `filings-backups/postgres/filings-<UTC time>.dump`, kept 30 days (Terraform `backup_retention_days`, at most 90). Without the search embeddings' rows (`filing_embeddings`), which `filings-index` rebuilds | Restore (below), then rebuild the embeddings |
-| MongoDB Atlas M0: parsed filings and call transcripts, kept a year (`DOCUMENT_RETENTION_DAYS`) | Atlas | None (M0 has no backups) | Parse the last year's filings again from the raw filings: `filings-replay discovered` (the parser reads R2, not SEC); transcripts are fetched again only within their 120-day lookback |
-| Raw filings and exhibits, kept a year (Terraform `raw_retention_days`) | R2 `filings-raw` | None beyond R2's own durability | Public on EDGAR, but no tool fetches them again today |
+| MongoDB Atlas M0: parsed filings and call transcripts, kept half a year (`DOCUMENT_RETENTION_DAYS`) | Atlas | None (M0 has no backups) | Parse the last half year's filings again from the raw filings: `filings-replay discovered` (the parser reads R2, not SEC); transcripts are fetched again only within their 120-day lookback |
+| Raw filings and exhibits, kept half a year (Terraform `raw_retention_days`) | R2 `filings-raw` | None beyond R2's own durability | Public on EDGAR, but no tool fetches them again today |
 | Redpanda topics | redpanda-0's volume | None | The relay recreates topics; `filings-replay` republishes from Postgres |
 | Valkey | Memory | None | Disposable (rate limits, cache) |
 | Sealed Secrets key | kube-system | Exported by hand to a password manager (deploy/k8s/README.md) | Every secret must be sealed again |
@@ -1077,13 +1077,14 @@ the tested path.
 Measured with the watchlist of **35 companies, about 3,500 filings a year** (mostly Form 4s;
 about 7% are 8-Ks, which is roughly 250 a year). Since 2026-11-06 the watchlist had **99
 companies**, so about 2.8 times every rate below: about 10,000 filings and 700 8-Ks a year; since
-2026-11-18 it had **199**, about twice that again, and since 2026-11-21 it has **300**, about 1.5
-times that.
+2026-11-18 it had **199**, about twice that again, since 2026-11-21 **300**, about 1.5 times that,
+and since 2026-11-29 it has **500**, 5/3 of that again. Documents are kept half a year since
+2026-11-29 (a year before).
 
 | Store | Growth per year | Free limit | Room at this rate |
 |---|---|---|---|
-| MongoDB Atlas M0 (parsed filings, call transcripts) | ~85 MB at 99 companies (measured 2026-11-18), then flat: documents expire after a year | 512 MB | Bounded at about a year of documents (17% at 99 companies) |
-| R2: raw filings | ~1 GB at 99 companies (measured 2026-11-18), then flat: they expire after a year | 10 GB, shared with backups | Bounded at about a year of filings |
+| MongoDB Atlas M0 (parsed filings, call transcripts) | ~85 MB a year at 99 companies (measured 2026-11-18), then flat: documents expire after half a year | 512 MB | Bounded at about half a year of documents: about 210 MB (42%) at 500 companies; measured daily by `atlas-usage` |
+| R2: raw filings | ~1 GB a year at 99 companies (measured 2026-11-18), then flat: they expire after half a year | 10 GB, shared with backups | Bounded at about half a year of filings: about 2.5 GB at 500 companies |
 | R2: backups | 30 kept dumps (below) | the same 10 GB | |
 | Postgres | ~30 MB | 10 Gi volume | Centuries of disk; the data outgrows `shared_buffers` (192 MB) in about 6 years, which only costs speed |
 | Redpanda | A few MB (events are about 200 bytes) | 10 Gi volume | Disk use is set by preallocated segments, not by the events: 32 MiB for each partition's active segment, about 0.7 GB for the 7 topics of 3 partitions (measured locally) |
@@ -1094,18 +1095,20 @@ times that.
   poorly, and indexes are rebuilt, not stored). Since 2026-11-21 the dump leaves their rows out
   (`filings-index` rebuilds them after a restore), which leaves under 1 KB per filing: at about
   7,500 filings a year per 100 companies, about 6 MB per dump for each year of history, so about
-  0.2 GB of R2 a year per 100 companies with 30 kept. With the raw filings (bounded at a year)
-  R2's 10 GB lasts over a decade at 300 companies, and the R2 usage alert fires at half. If it
-  ever gets close, keep fewer (`backup_retention_days`).
+  0.2 GB of R2 a year per 100 companies with 30 kept. At 500 companies that is about 0.9 GB more
+  each year, so with the raw filings (2.5 GB at half a year) the R2 usage alert, at half of the
+  10 GB, fires after about three years. Then keep fewer dumps (`backup_retention_days`: 7 kept
+  instead of 30 slows the growth fourfold).
 - **More companies** scale these linearly. Per company and year, measured on production over a
   month that includes an earnings season (so on the high side): MongoDB ~0.85 MB, R2 raw ~10 MB;
-  Postgres ~0.9 MB (measured locally). MongoDB and R2's raw filings hold a year at most
+  Postgres ~0.9 MB (measured locally). MongoDB and R2's raw filings hold half a year at most
   ([how long documents are kept](adr/0006-form-4-parsing-and-key-fields.md#how-long-the-working-copies-are-kept-added-2026-11-18)),
-  so Atlas holds about 255 MB at 300 companies (half of M0's 512 MB); past about 450, lower
-  `DOCUMENT_RETENTION_DAYS`.
+  so Atlas holds about 210 MB at 500 companies; past about 1,000, lower `DOCUMENT_RETENTION_DAYS`
+  again (the Atlas alert fires at half).
 - **SEC:** discovery's run takes about 7 s for 35 companies at 5 requests/s (about 20 s for 99,
-  40 s for 199, about a minute for 300); within its 9-minute deadline one run could poll about
-  2,500 companies.
+  40 s for 199, about a minute for 300, under two for 500); within its 9-minute deadline one run
+  could poll about 2,500 companies. A new company's first run also collects its last 30 days, so
+  a run adding 200 companies hits the deadline and the next runs finish the backfill.
 - **The local LLM:** up to about 5 minutes per 8-K on two laptop cores (the A1 is measured by the
   benchmark), so at most about 60 hours of both cores a year at 99 companies; re-summarizing a
   year of 8-Ks takes up to about 2.5 days.

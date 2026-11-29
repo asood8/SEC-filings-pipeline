@@ -33,6 +33,8 @@ const USER = {
   id: 1,
   email: 'ada@example.com',
   created_at: '2026-10-06T00:00:00Z',
+  is_admin: false,
+  email_alerts: true,
 }
 const WATCHLIST = {
   items: [
@@ -326,6 +328,25 @@ describe('AlertsPage', () => {
         name: 'AAPL earnings call Q&A: Apple on iPhone demand',
       }),
     ).toHaveAttribute('href', '/calls/qa/12')
+  })
+
+  it('offers no email alerts where the site sends no email', async () => {
+    mockApi({
+      '/me': () => ({ ...USER, email_alerts: false }),
+      'GET /subscriptions': () => [],
+      '/companies': () => WATCHLIST,
+    })
+    renderRoute('/alerts')
+
+    const form = (
+      await screen.findByRole('heading', { name: 'Add alerts' })
+    ).closest('form')!
+    expect(
+      await within(form).findByRole('checkbox', { name: /AAPL/ }),
+    ).toBeVisible()
+    expect(
+      within(form).queryByRole('checkbox', { name: /Email to/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows API errors', async () => {

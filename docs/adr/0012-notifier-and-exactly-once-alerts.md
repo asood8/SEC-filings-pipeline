@@ -184,6 +184,15 @@ Without the secret (or `ALERTS_API_URL`), emails carry no links and `/unsubscrib
 The token works as a credential, so it never appears in the API's traces or (since 2026-11-18) in
 uvicorn's access log: both show `token=REDACTED` (ADR-0016, Privacy).
 
+### No email alerts until there is a mail sender (added 2026-11-29)
+
+Production's notifier logs emails instead of sending them (`EMAIL_BACKEND=log`): no mail service
+is set up. An email alert would never arrive, and nothing would say so. `API_EMAIL_ALERTS=false`
+(production's config) makes the API refuse new email alerts (422) and tells the website through
+`GET /me` (`email_alerts`), which then leaves the email box out of the alert form. Existing email
+alerts are kept. Turning email on is the two settings together: `EMAIL_BACKEND=smtp` with its
+Secret, and `API_EMAIL_ALERTS=true`.
+
 ## Alternatives considered
 
 - **Dedupe in Redis.** It's lost on eviction or restart, and can't show what was delivered. The

@@ -300,16 +300,19 @@ export function SubscriptionForm({
             saved={savedWebhooks(subscriptions, channel)}
           />
         ))}
-        <label className={styles.inline}>
-          <input
-            type="checkbox"
-            checked={channels.email}
-            onChange={(event) =>
-              setChannels((c) => ({ ...c, email: event.target.checked }))
-            }
-          />
-          Email to {user.email}
-        </label>
+        {/* Off until the site has a mail sender (API_EMAIL_ALERTS). */}
+        {user.email_alerts && (
+          <label className={styles.inline}>
+            <input
+              type="checkbox"
+              checked={channels.email}
+              onChange={(event) =>
+                setChannels((c) => ({ ...c, email: event.target.checked }))
+              }
+            />
+            Email to {user.email}
+          </label>
+        )}
       </fieldset>
 
       {create.isError && <ErrorMessage error={create.error} />}

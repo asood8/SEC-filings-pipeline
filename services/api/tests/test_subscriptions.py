@@ -182,6 +182,35 @@ def test_webhook_urls_are_stored_in_full_but_shown_masked(
         assert set(session.scalars(sa.select(Subscription.target))) == {DISCORD, SLACK}
 
 
+def test_no_new_email_alerts_where_the_site_sends_no_email(
+    make_client: ClientFactory, users: dict[str, int], sign_in: SignIn
+) -> None:
+    # Production logs emails instead of sending them until a mail sender is set up
+    # (API_EMAIL_ALERTS=false): an email alert there would never arrive.
+    assert sign_in("alice").get("/me").json()["email_alerts"] is True
+    client = make_client(email_alerts=False)
+    alice = users["alice"]
+
+    def signed_in(session: SessionDep) -> User:
+        return session.get_one(User, alice)
+
+    cast(FastAPI, client.app).dependency_overrides[current_user] = signed_in
+    assert client.get("/me").json()["email_alerts"] is False
+
+    refused = subscribe(client, channel="email", target=None)
+    assert refused.status_code == 422
+    assert "email alerts aren't available" in refused.json()["detail"]
+    batch = client.post(
+        "/subscriptions/batch",
+        json={"tickers": ["AAPL"], "destinations": [{"channel": "email"}]},
+    )
+    assert batch.status_code == 422
+    discord = subscribe(client)
+    assert discord.status_code == 201
+    to_email = client.patch(f"/subscriptions/{discord.json()['id']}", json={"channel": "email"})
+    assert to_email.status_code == 422
+
+
 def test_email_alerts_go_only_to_the_account_address(sign_in: SignIn) -> None:
     alice = sign_in("alice")
     default = subscribe(alice, channel="email", target=None)

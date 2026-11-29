@@ -33,6 +33,7 @@ const USER: User = {
   email: 'ada@example.com',
   created_at: '2026-10-06T00:00:00Z',
   is_admin: false,
+  email_alerts: true,
 }
 const UBER = { cik: 1543151, ticker: 'UBER', name: 'Uber Technologies, Inc' }
 const NOW = { cik: 1373715, ticker: 'NOW', name: 'ServiceNow, Inc.' }

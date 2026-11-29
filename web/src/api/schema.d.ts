@@ -1687,6 +1687,12 @@ export interface components {
              * @default false
              */
             is_admin: boolean;
+            /**
+             * Email Alerts
+             * @description Whether this site sends alerts by email. When false, new alerts can't use email (the site has no mail sender set up).
+             * @default true
+             */
+            email_alerts: boolean;
         };
         /** ValidationError */
         ValidationError: {

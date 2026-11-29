@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from typing import Annotated, Any
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
@@ -75,6 +75,14 @@ UNIQUE_VIOLATION = "23505"  # Postgres SQLSTATE
 
 # Ids are Postgres bigints: a larger number would be a database error rather than a clean 422.
 SubscriptionId = Annotated[int, Path(ge=1, le=2**63 - 1)]
+
+
+def _email_alerts(request: Request) -> bool:
+    """Whether this site sends email (ApiSettings.email_alerts)."""
+    return bool(request.app.state.email_alerts)
+
+
+EmailAlerts = Annotated[bool, Depends(_email_alerts)]
 
 # What a valid webhook URL looks like, for error messages (the patterns are in filings_common).
 WEBHOOK_SHAPES = {
@@ -206,13 +214,16 @@ def _lock_user(session: Session, user: User) -> User:
     ).one()
 
 
-def _checked_target(user: User, channel: Channel, target: str | None) -> str:
+def _checked_target(user: User, channel: Channel, target: str | None, *, email_alerts: bool) -> str:
     """The target to store for `channel`, or 422.
 
     Email alerts only go to the account's own address, so nobody can point alerts at a stranger's
-    inbox: an omitted target means that address, and any other address is refused.
+    inbox: an omitted target means that address, and any other address is refused. Where the site
+    sends no email, new email alerts are refused.
     """
     if channel is Channel.EMAIL:
+        if not email_alerts:
+            raise _error(422, "email alerts aren't available on this site yet")
         if target is not None and target.strip().casefold() != user.email.casefold():
             raise _error(422, "email alerts can only go to your account's email address")
         if not target_is_valid(Channel.EMAIL, user.email):
@@ -296,7 +307,7 @@ def list_subscriptions(session: SessionDep, user: CurrentUser) -> list[Subscript
     ),
 )
 def create_subscription(
-    session: SessionDep, user: CurrentUser, body: SubscriptionCreate
+    session: SessionDep, user: CurrentUser, body: SubscriptionCreate, email_alerts: EmailAlerts
 ) -> SubscriptionOut:
     company = None
     if body.ticker is not None:
@@ -311,7 +322,7 @@ def create_subscription(
             )
     query = _checked_query(session, body.query) if body.query is not None else None
     user = _lock_user(session, user)
-    target = _checked_target(user, body.channel, body.target)
+    target = _checked_target(user, body.channel, body.target, email_alerts=email_alerts)
     if _count(session, user) >= MAX_SUBSCRIPTIONS:
         raise _error(
             409, f"you have the maximum of {MAX_SUBSCRIPTIONS} subscriptions; delete one first"
@@ -333,10 +344,14 @@ def create_subscription(
     return _subscription_out(subscription, company)
 
 
-def _batch_target(session: Session, user: User, destination: Destination) -> str:
+def _batch_target(
+    session: Session, user: User, destination: Destination, *, email_alerts: bool
+) -> str:
     """The target to store for one destination of a batch, or 422."""
     if destination.target_from is None or destination.channel is Channel.EMAIL:
-        return _checked_target(user, destination.channel, destination.target)
+        return _checked_target(
+            user, destination.channel, destination.target, email_alerts=email_alerts
+        )
     if destination.target is not None:
         raise _error(422, "give either target or target_from, not both")
     source = session.scalars(
@@ -363,7 +378,7 @@ def _batch_target(session: Session, user: User, destination: Destination) -> str
     ),
 )
 def create_subscriptions(
-    session: SessionDep, user: CurrentUser, body: SubscriptionBatch
+    session: SessionDep, user: CurrentUser, body: SubscriptionBatch, email_alerts: EmailAlerts
 ) -> SubscriptionBatchOut:
     companies = _watchlist_companies(session, body.tickers)
     query = _checked_query(session, body.query) if body.query is not None else None
@@ -372,7 +387,10 @@ def create_subscriptions(
 
     user = _lock_user(session, user)
     targets = list(
-        dict.fromkeys((d.channel, _batch_target(session, user, d)) for d in body.destinations)
+        dict.fromkeys(
+            (d.channel, _batch_target(session, user, d, email_alerts=email_alerts))
+            for d in body.destinations
+        )
     )
     existing = {
         (subscription.cik, subscription.query, subscription.channel, subscription.target): (
@@ -567,6 +585,7 @@ def update_subscription(
     user: CurrentUser,
     subscription_id: SubscriptionId,
     body: SubscriptionUpdate,
+    email_alerts: EmailAlerts,
 ) -> SubscriptionOut:
     user = _lock_user(session, user)
     subscription, company = _own_subscription(session, user, subscription_id)
@@ -574,7 +593,7 @@ def update_subscription(
     if body.target is None and channel == subscription.channel:
         target = subscription.target  # unchanged
     else:
-        target = _checked_target(user, channel, body.target)
+        target = _checked_target(user, channel, body.target, email_alerts=email_alerts)
     if (channel, target) != (subscription.channel, subscription.target):
         _check_not_duplicate(
             session,

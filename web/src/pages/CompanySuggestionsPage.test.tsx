@@ -9,6 +9,7 @@ const ADMIN: User = {
   email: 'owner@example.com',
   created_at: '2026-10-06T00:00:00Z',
   is_admin: true,
+  email_alerts: true,
 }
 const UBER: CompanySuggestion = {
   company: { cik: 1543151, ticker: 'UBER', name: 'Uber Technologies, Inc' },

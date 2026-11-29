@@ -323,6 +323,7 @@ def make_client(
             trust_proxy_headers=overrides.pop("trust_proxy_headers", False),
             cors_origins=overrides.pop("cors_origins", [FRONTEND_ORIGIN]),
             cookie_secure=overrides.pop("cookie_secure", True),
+            email_alerts=overrides.pop("email_alerts", True),
         )
         app = create_app(
             overrides.pop("sessions", None) or session_factory(seeded),

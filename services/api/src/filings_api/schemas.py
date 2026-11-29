@@ -432,6 +432,13 @@ class UserOut(BaseModel):
     is_admin: bool = Field(
         default=False, description="Reviews company suggestions (GET /admin/company-requests)."
     )
+    email_alerts: bool = Field(
+        default=True,
+        description=(
+            "Whether this site sends alerts by email. When false, new alerts can't use email "
+            "(the site has no mail sender set up)."
+        ),
+    )
 
 
 def _sorted_unique(forms: list[AlertFormType]) -> list[AlertFormType]:

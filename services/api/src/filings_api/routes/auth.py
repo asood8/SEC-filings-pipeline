@@ -22,9 +22,13 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["auth"])
 
 
-def _user_out(user: User) -> UserOut:
+def _user_out(user: User, request: Request) -> UserOut:
     return UserOut(
-        id=user.id, email=user.email, created_at=user.created_at, is_admin=bool(user.is_admin)
+        id=user.id,
+        email=user.email,
+        created_at=user.created_at,
+        is_admin=bool(user.is_admin),
+        email_alerts=bool(request.app.state.email_alerts),
     )
 
 
@@ -54,7 +58,7 @@ def sign_in_with_google(
     session.commit()
     set_session_cookie(request, response, token)
     logger.info("user %d signed in", user.id)
-    return _user_out(user)
+    return _user_out(user, request)
 
 
 @router.post("/auth/logout", status_code=204, summary="Sign out")
@@ -69,8 +73,8 @@ def sign_out(request: Request, session: SessionDep) -> Response:
 
 
 @router.get("/me", summary="The signed-in user")
-def get_me(user: CurrentUser) -> UserOut:
-    return _user_out(user)
+def get_me(request: Request, user: CurrentUser) -> UserOut:
+    return _user_out(user, request)
 
 
 @router.delete("/me", status_code=204, summary="Delete your account")

@@ -196,6 +196,9 @@ class ApiSettings(BaseSettings):
     # The website's origins, allowed to call the API with the session cookie (CORS), as JSON in
     # the environment: API_CORS_ORIGINS='["https://app.example.com"]'.
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    # Off where the notifier only logs emails (EMAIL_BACKEND=log), so nobody sets up an email
+    # alert that never arrives: new email alerts are refused and the website doesn't offer them.
+    email_alerts: bool = True
 
     @field_validator("cors_origins")
     @classmethod

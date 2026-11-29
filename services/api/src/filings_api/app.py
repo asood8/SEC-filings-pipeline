@@ -228,6 +228,7 @@ def create_app(
     app.state.cache_ttl_seconds = settings.cache_ttl_seconds
     app.state.trust_proxy_headers = settings.trust_proxy_headers
     app.state.session_lifetime = timedelta(days=settings.session_lifetime_days)
+    app.state.email_alerts = settings.email_alerts
     app.state.cookie_secure = settings.cookie_secure
     app.state.allowed_origins = frozenset(settings.cors_origins)
     # Signs the email alerts' unsubscribe links (routes/unsubscribe); tests pass their own.

@@ -169,8 +169,19 @@ run "alerts_go_to_the_given_addresses" {
   }
 
   assert {
-    condition     = grafana_notification_policy.this[0].contact_point == "Filingwire email"
-    error_message = "Every alert must go to the email contact point."
+    condition     = grafana_notification_policy.this[0].contact_point == "empty"
+    error_message = "Alerts from other folders (Grafana Cloud's own apps) must go nowhere."
+  }
+
+  assert {
+    condition = toset([
+      for p in grafana_notification_policy.this[0].policy :
+      "${one(p.matcher).label}${one(p.matcher).match}${one(p.matcher).value} -> ${p.contact_point}"
+      ]) == toset([
+      "grafana_folder=Filingwire -> Filingwire email",
+      "grafana_folder=Operations -> Filingwire email",
+    ])
+    error_message = "Each folder of the module's rule groups must route to the email contact point."
   }
 }
 

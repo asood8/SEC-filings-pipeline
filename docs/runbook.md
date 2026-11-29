@@ -153,6 +153,9 @@ kubectl -n filings exec redpanda-0 -- rpk group describe <group>   # LAG per par
 
 Critical, fires at once. A long-running service (`filings-outbox-relay`, `-parser`,
 `-summarizer`, `-notifier`, `-api`) sent metrics in the last day but not in the last 10 minutes.
+Every process exports `filings.process.up` once a minute from its start (the dashboard's
+"Services reporting"), so a quiet API counts too (before 2026-11-29 it didn't until its first real
+request, and quiet deploys fired this).
 
 - **All of them at once:** the telemetry path, not the services. Check the collector:
   `kubectl -n filings logs deploy/otel-collector --since=30m`. A 401 or 403 means the Grafana

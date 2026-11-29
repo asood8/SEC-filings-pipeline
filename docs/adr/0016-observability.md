@@ -237,6 +237,9 @@ the unit, so `filings.sec.rate_limit.wait` becomes `filings_sec_rate_limit_wait_
 | `filings.dlq.messages` | counter | dead-letter topic | by the consume loop, for each dead letter |
 | `filings.dlq.depth` | gauge | dead-letter topic | messages the topic holds, read from the broker |
 | `filings.consumer.lag` | gauge | consumer group, topic, partition | a partition's high watermark minus the group's position |
+| `filings.consumer.messages` | counter | consumer group, topic | each message a group settles: handled, skipped, or dead-lettered (2026-11-29) |
+| `filings.process.up` | gauge | none | 1 at every export of every process, so a process that has measured nothing yet still reports (2026-11-29) |
+| `filings.atlas.free_tier.used` | gauge | none | the daily `atlas-usage` job: Atlas's data plus indexes over 512 MB (2026-11-29) |
 | `filings.llm.duration` | histogram, s | provider; outcome `ok`, `invalid`, `error`, `rate_limited` | each provider call, validating the answer included |
 | `filings.llm.failovers` | counter | the provider that answered | answers that came from a fallback provider |
 | `filings.llm.circuit_breaker.opens` | counter | provider | each time a provider's breaker opens |
@@ -400,9 +403,16 @@ calendar.
 **Where they go (2026-11-29).** Until then, no alert reached anyone: a new Grafana Cloud stack's
 notification policy sends alerts to "empty", a contact point with nothing in it, not to the
 account owner as assumed below. Terraform now makes an email contact point for
-`grafana_alert_emails` (production.tfvars) and the notification policy that sends every alert to
-it: one email per rule a minute after it fires, a reminder a day while it keeps firing, and one
-when it resolves. Grafana Cloud's free tier sends them.
+`grafana_alert_emails` (production.tfvars) and the notification policy that sends this project's
+alerts to it (their folders): one email per rule a minute after it fires, a reminder a day while
+it keeps firing, and one when it resolves. Grafana Cloud's free tier sends them. Everything else
+still goes to "empty": Grafana Cloud's Knowledge Graph app had made over 600 rules of its own in
+the stack, which this project never chose to be alerted by.
+
+**A quiet API (2026-11-29).** "Pipeline service not reporting" fired for the API after each
+deploy at a quiet hour: health checks aren't measured, so a new API process had nothing to
+export, and no `target_info`, until its first real request. Every process now exports
+`filings.process.up` (1) at each export.
 
 **Stalled, not behind (2026-11-29).** The lag rule fired past 100 messages for 15 minutes: every
 earnings day, replay, and new company's backfill fired it, with the summarizer working through

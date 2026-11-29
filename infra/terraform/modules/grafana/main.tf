@@ -6,8 +6,10 @@
 # for Terraform (infra/terraform/README.md, "Accounts and credentials").
 #
 # Where firing alerts go: with `alert_emails`, an email contact point and the notification policy
-# that sends every alert to it. A new stack's policy sends them to "empty", a contact point with
-# nothing in it, so without this no alert reaches anyone (found 2026-11-28). Without
+# that sends the alerts of this module's rule folders to it. A new stack's policy sends everything
+# to "empty", a contact point with nothing in it, so without this no alert reaches anyone (found
+# 2026-11-28). Alerts from other folders keep going there: Grafana Cloud's own apps (its
+# Knowledge Graph made over 600 rules in this stack) are not ours to be woken by. Without
 # `alert_emails`, the stack's own contact points and policy are left alone.
 #
 # Both directories are read with fileset(), which returns nothing for a directory that doesn't
@@ -177,15 +179,30 @@ resource "grafana_contact_point" "email" {
   }
 }
 
-# The organization's one notification policy (Terraform owns the whole tree). One email per alert
-# rule, a minute after it starts firing so alerts firing together arrive together; a reminder a
-# day while it keeps firing; and one when it resolves.
+# The organization's one notification policy (Terraform owns the whole tree): by default nowhere
+# (`unrouted_contact_point`), and for this module's rule folders, one email per alert rule, a
+# minute after it starts firing so alerts firing together arrive together; a reminder a day while
+# it keeps firing; and one when it resolves.
 resource "grafana_notification_policy" "this" {
   count = length(var.alert_emails) > 0 ? 1 : 0
 
-  contact_point   = grafana_contact_point.email[0].name
-  group_by        = ["grafana_folder", "alertname"]
-  group_wait      = "1m"
-  group_interval  = "5m"
-  repeat_interval = "24h"
+  contact_point = var.unrouted_contact_point
+  group_by      = ["grafana_folder", "alertname"]
+
+  dynamic "policy" {
+    for_each = toset([for group in local.rule_groups : group.folder])
+
+    content {
+      matcher {
+        label = "grafana_folder"
+        match = "="
+        value = policy.value
+      }
+      contact_point   = grafana_contact_point.email[0].name
+      group_by        = ["grafana_folder", "alertname"]
+      group_wait      = "1m"
+      group_interval  = "5m"
+      repeat_interval = "24h"
+    }
+  }
 }

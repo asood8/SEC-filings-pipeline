@@ -44,6 +44,8 @@ mongodbatlas_project_ip_access_list
 grafana_folder
 grafana_dashboard
 grafana_rule_group
+grafana_contact_point
+grafana_notification_policy
 random_password
 '
 

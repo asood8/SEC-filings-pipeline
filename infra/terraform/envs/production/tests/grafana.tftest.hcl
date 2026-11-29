@@ -151,3 +151,38 @@ run "missing_directories_provision_nothing" {
     error_message = "Before deploy/grafana exists, the module must plan cleanly with nothing in it."
   }
 }
+
+run "alerts_go_to_the_given_addresses" {
+  command = plan
+
+  module {
+    source = "../../modules/grafana"
+  }
+
+  variables {
+    alert_emails = ["ops@example.com"]
+  }
+
+  assert {
+    condition     = nonsensitive(jsonencode([for e in grafana_contact_point.email[0].email : e.addresses])) == jsonencode([["ops@example.com"]])
+    error_message = "The contact point must email the given addresses."
+  }
+
+  assert {
+    condition     = grafana_notification_policy.this[0].contact_point == "Filingwire email"
+    error_message = "Every alert must go to the email contact point."
+  }
+}
+
+run "without_addresses_the_stacks_policy_is_kept" {
+  command = plan
+
+  module {
+    source = "../../modules/grafana"
+  }
+
+  assert {
+    condition     = length(grafana_contact_point.email) == 0 && length(grafana_notification_policy.this) == 0
+    error_message = "No addresses: no contact point, and the stack's own notification policy is left alone."
+  }
+}

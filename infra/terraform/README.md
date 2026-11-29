@@ -116,9 +116,10 @@ service account's list.
 Also made by hand, for the cluster rather than for Terraform (see
 [Secrets into the cluster](#secrets-into-the-cluster)): two **R2 API tokens** (Object Read &
 Write, one per bucket) and a **Grafana Cloud access policy token** for the OpenTelemetry
-Collector (metrics, logs, and traces write). Terraform creates no Grafana contact point: alerts
-go to the stack's default one (email to the account owner) until you add another, such as a
-Discord webhook, in Grafana Cloud.
+Collector (metrics, logs, and traces write). Where alerts go is `grafana_alert_emails` in
+production.tfvars: Terraform makes an email contact point for those addresses and the
+notification policy that sends every alert to it. Without it, the stack's own policy applies,
+and a new stack's sends alerts to an empty contact point, so they reach nobody.
 
 ### The repository
 

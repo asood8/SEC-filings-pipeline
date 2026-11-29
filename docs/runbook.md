@@ -16,7 +16,7 @@ applying, reaching the cluster, Terraform state).
 - [Before you start](#before-you-start)
 - [Alert: No new filings in 24 hours](#alert-no-new-filings-in-24-hours)
 - [Alert: Dead-letter topic not empty](#alert-dead-letter-topic-not-empty)
-- [Alert: Consumer lag high](#alert-consumer-lag-high)
+- [Alert: Consumer stalled](#alert-consumer-stalled)
 - [Alert: Pipeline service not reporting](#alert-pipeline-service-not-reporting)
 - [Alert: R2 free tier half used](#alert-r2-free-tier-half-used)
 - [Alert: R2 usage not measured](#alert-r2-usage-not-measured)
@@ -38,6 +38,7 @@ applying, reaching the cluster, Terraform state).
 - [Amended filings: checking a link](#amended-filings-checking-a-link)
 - [Earnings-call transcripts: checking and fixing a source](#earnings-call-transcripts-checking-and-fixing-a-source)
 - [Company suggestions: the admin, and adding a company](#company-suggestions-the-admin-and-adding-a-company)
+- [Once a year: k3s certificates](#once-a-year-k3s-certificates)
 - [Oracle idle reclamation and capacity errors](#oracle-idle-reclamation-and-capacity-errors)
 - [Backups and restores](#backups-and-restores)
 - [Capacity planning](#capacity-planning)
@@ -113,17 +114,21 @@ Warning, fires at once. A stage gave up on a message (its retries ran out, or th
 permanent) and moved it to `<topic>.dlq`. Nothing reads those topics, so the alert keeps firing
 until the topic is trimmed. Follow [Dead letters](#dead-letters-inspect-fix-replay-trim).
 
-## Alert: Consumer lag high
+## Alert: Consumer stalled
 
-Warning. A consumer group has been more than 100 messages behind on a topic for 15 minutes.
+Warning. A consumer group has had messages waiting for two hours and settled none of them
+(handled, skipped, or dead-lettered). A backlog alone doesn't fire it: an earnings day, a replay,
+or a new company's backfill can keep the summarizer hours behind while it works through the queue
+(the dashboard's "Messages handled per hour, by group" shows it moving). Until 2026-11-29 this was
+"Consumer lag high" (over 100 messages for 15 minutes), which fired for every backlog.
 
 ```
 kubectl -n filings exec redpanda-0 -- rpk group describe <group>   # LAG per partition, members
 ```
 
 - **A replay is running.** A replay of 8-Ks goes through the local LLM at minutes per filing (up
-  to about 5 on two laptop cores), so 100 8-Ks take hours. Expected: let it finish, or silence
-  the alert.
+  to about 5 on two laptop cores), so 100 8-Ks take hours, but each one settles: a replay fires
+  this only if the LLM stops answering.
 - **summarizer:** 8-Ks behind is normal after a busy day (minutes each with the local model);
   Form 4s have their own group, `summarizer-form4`, which should never be far behind, since a
   template summarizes them. If it is, look for embedding or database errors in the log. For 8-Ks,
@@ -678,7 +683,7 @@ GGUF file through a Modelfile, `ollama create`), and speed on the VM.
    more memory needs the budget in ADR-0017 revisited.
 4. **Keep it or revert the commit.** To re-summarize past 8-Ks with the new model:
    `kubectl -n filings exec deploy/summarizer -- filings-replay parsed --form-type 8-K` (minutes
-   per filing; the lag alert may fire, as expected). Record the comparison in an ADR: the model
+   per filing; the summarizer is hours behind until it finishes). Record the comparison in an ADR: the model
    choice is an open decision in the brief (§12).
 
 Locally, `LLM_MODEL` in `.env` selects the Ollama model the pipeline uses.
@@ -811,6 +816,25 @@ Reload the website afterwards: "Review everyone's suggestions" appears on `/sugg
 Declining needs no change anywhere; "Reopen" puts a decided company back in the waiting list.
 More companies mean more SEC requests per discovery run and more summaries on busy days: check
 [Capacity planning](#capacity-planning) past about 100 companies.
+
+## Once a year: k3s certificates
+
+k3s's own certificates (the API server's, the kubelet's, the clients') are valid for a year, and
+k3s renews the ones within 90 days of expiry only when it starts. The VM was created on
+2026-11-14, so they expire around **2027-11-14**; once they do, the node can't talk to its own API
+server and every pod stops being managed. Between mid-August and the start of November 2027 (and
+every year after), restart k3s once:
+
+```
+# reopen SSH for your address first (infra/terraform/README.md, "Reaching the cluster")
+ssh -i ~/.ssh/filings_oracle ubuntu@<vm ip> 'sudo systemctl restart k3s'
+ssh -i ~/.ssh/filings_oracle ubuntu@<vm ip> \
+  'sudo openssl x509 -enddate -noout -in /var/lib/rancher/k3s/server/tls/serving-kube-apiserver.crt'
+```
+
+The second line prints the new expiry, a year out. The restart takes the API server down for under
+a minute; pods keep running. A VM reboot (Oracle maintenance) renews them the same way, and moves
+the next deadline to a year after that. Then close SSH again.
 
 ## Oracle idle reclamation and capacity errors
 

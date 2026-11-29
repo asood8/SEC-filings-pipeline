@@ -3,10 +3,12 @@
 # this module only reads them, so a dashboard is changed in one place.
 #
 # Left to a person: creating the Grafana Cloud account and stack, and a service account token
-# for Terraform (infra/terraform/README.md, "Accounts and credentials"). Contact points and the
-# notification policy also stay in the stack's UI: firing alerts go to its default contact point
-# (email to the account owner) unless a rule names another, and contact points usually contain
-# webhook secrets.
+# for Terraform (infra/terraform/README.md, "Accounts and credentials").
+#
+# Where firing alerts go: with `alert_emails`, an email contact point and the notification policy
+# that sends every alert to it. A new stack's policy sends them to "empty", a contact point with
+# nothing in it, so without this no alert reaches anyone (found 2026-11-28). Without
+# `alert_emails`, the stack's own contact points and policy are left alone.
 #
 # Both directories are read with fileset(), which returns nothing for a directory that doesn't
 # exist yet, so this module plans cleanly before any dashboard or rule is written.
@@ -159,4 +161,31 @@ moved {
 moved {
   from = grafana_rule_group.this["SEC Filings/pipeline"]
   to   = grafana_rule_group.this["Filingwire/pipeline"]
+}
+
+# --- Where alerts go ---------------------------------------------------------------------------
+
+resource "grafana_contact_point" "email" {
+  count = length(var.alert_emails) > 0 ? 1 : 0
+
+  name = "Filingwire email"
+
+  email {
+    addresses               = var.alert_emails
+    single_email            = true
+    disable_resolve_message = false
+  }
+}
+
+# The organization's one notification policy (Terraform owns the whole tree). One email per alert
+# rule, a minute after it starts firing so alerts firing together arrive together; a reminder a
+# day while it keeps firing; and one when it resolves.
+resource "grafana_notification_policy" "this" {
+  count = length(var.alert_emails) > 0 ? 1 : 0
+
+  contact_point   = grafana_contact_point.email[0].name
+  group_by        = ["grafana_folder", "alertname"]
+  group_wait      = "1m"
+  group_interval  = "5m"
+  repeat_interval = "24h"
 }

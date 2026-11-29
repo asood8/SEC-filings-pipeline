@@ -12,3 +12,8 @@ output "rule_groups" {
   description = "Provisioned alert rule groups, as <folder>/<group>."
   value       = keys(grafana_rule_group.this)
 }
+
+output "alert_contact_point" {
+  description = "The contact point every alert goes to, or null when the stack's own policy is kept."
+  value       = one(grafana_contact_point.email[*].name)
+}

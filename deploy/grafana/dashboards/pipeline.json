@@ -624,7 +624,7 @@
     {
       "type": "timeseries",
       "title": "Consumer lag, by group",
-      "description": "Messages each consumer group hasn't processed yet, summed over the topic's partitions. Measured by the consumers every 30 seconds (between messages, so it pauses during a long LLM call). The dashed line is the alert threshold (lag high: over 100 for 15 minutes).",
+      "description": "Messages each consumer group hasn't processed yet, summed over the topic's partitions. Measured by the consumers every 30 seconds (between messages, so it pauses during a long LLM call). A backlog is normal after a busy day; the alert (consumer stalled) fires only when messages have waited two hours with none handled.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -645,7 +645,7 @@
             "spanNulls": false,
             "axisSoftMin": 0,
             "thresholdsStyle": {
-              "mode": "dashed"
+              "mode": "off"
             }
           },
           "thresholds": {
@@ -654,10 +654,6 @@
               {
                 "color": "green",
                 "value": null
-              },
-              {
-                "color": "red",
-                "value": 100
               }
             ]
           },
@@ -771,6 +767,78 @@
     },
     {
       "type": "timeseries",
+      "title": "Messages handled per hour, by group",
+      "description": "Rolling one-hour totals of the messages each consumer group settled: handled, skipped (the 8-K summarizer passes over Form 4s, which have their own group), or dead-lettered. Zero while its lag stays above zero for two hours fires the consumer stalled alert.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 8,
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (messaging_consumer_group_name) (increase(filings_consumer_messages_total[1h]))",
+          "refId": "A",
+          "range": true,
+          "legendFormat": "{{messaging_consumer_group_name}}"
+        }
+      ],
+      "id": 35,
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Events published per hour, by topic",
       "description": "Rolling one-hour totals of outbox events the relay published to each topic.",
       "datasource": {
@@ -838,7 +906,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 21
+        "y": 28
       }
     },
     {
@@ -914,7 +982,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 21
+        "y": 28
       }
     },
     {
@@ -986,7 +1054,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 21
+        "y": 28
       }
     },
     {
@@ -999,7 +1067,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 28
+        "y": 35
       }
     },
     {
@@ -1081,7 +1149,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 29
+        "y": 36
       }
     },
     {
@@ -1153,7 +1221,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 29
+        "y": 36
       }
     },
     {
@@ -1215,7 +1283,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 37
+        "y": 44
       }
     },
     {
@@ -1277,7 +1345,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 41
+        "y": 48
       }
     },
     {
@@ -1360,7 +1428,7 @@
         "h": 8,
         "w": 20,
         "x": 4,
-        "y": 37
+        "y": 44
       }
     },
     {
@@ -1373,7 +1441,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 45
+        "y": 52
       }
     },
     {
@@ -1466,7 +1534,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 46
+        "y": 53
       }
     },
     {
@@ -1640,7 +1708,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 46
+        "y": 53
       }
     },
     {
@@ -1653,7 +1721,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 61
       }
     },
     {
@@ -1771,7 +1839,7 @@
         "h": 8,
         "w": 16,
         "x": 0,
-        "y": 55
+        "y": 62
       }
     },
     {
@@ -1842,7 +1910,7 @@
         "h": 4,
         "w": 8,
         "x": 16,
-        "y": 55
+        "y": 62
       }
     },
     {
@@ -1904,7 +1972,7 @@
         "h": 4,
         "w": 8,
         "x": 16,
-        "y": 59
+        "y": 66
       }
     },
     {
@@ -1917,7 +1985,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 63
+        "y": 70
       }
     },
     {
@@ -1954,7 +2022,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 71
       }
     },
     {
@@ -1967,7 +2035,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 74
+        "y": 81
       }
     },
     {
@@ -2039,7 +2107,7 @@
         "h": 4,
         "w": 12,
         "x": 0,
-        "y": 75
+        "y": 82
       }
     },
     {
@@ -2093,7 +2161,7 @@
         "h": 4,
         "w": 12,
         "x": 12,
-        "y": 75
+        "y": 82
       }
     },
     {
@@ -2192,7 +2260,7 @@
         "h": 4,
         "w": 12,
         "x": 0,
-        "y": 79
+        "y": 86
       }
     },
     {
@@ -2284,7 +2352,7 @@
         "h": 4,
         "w": 12,
         "x": 12,
-        "y": 79
+        "y": 86
       }
     }
   ]

@@ -108,7 +108,7 @@ Pipeline: `discovery → filings.discovered → parser → filings.parsed → su
   - SEC limiter wait time, and 429 counts
   - notification success rate
 - **Metric labels:** keep cardinality low (never use accession number as a label).
-- **Alerts:** no filings ingested in 24h on a weekday, DLQ not empty, consumer lag high (plus,
+- **Alerts:** no filings ingested in 24h on a weekday, DLQ not empty, consumer lag high (a consumer stalled: messages waiting two hours, none handled) (plus,
   added later: a service stopped reporting, R2 free tier half used or not measured, a backup
   missing or shrunk; ADR-0016).
 - **Backups:** a nightly `pg_dump` CronJob to R2 (without the search embeddings, which

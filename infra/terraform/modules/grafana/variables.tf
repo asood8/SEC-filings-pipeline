@@ -33,3 +33,10 @@ variable "datasource_uids" {
   })
   default = {}
 }
+
+variable "alert_emails" {
+  description = "Addresses that receive firing alerts by email (Grafana Cloud sends them; free). Empty leaves the stack's contact points and notification policy as they are."
+  type        = list(string)
+  default     = []
+  sensitive   = true
+}

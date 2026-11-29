@@ -72,4 +72,5 @@ module "grafana" {
   dashboards_dir  = "${local.repo_root}/deploy/grafana/dashboards"
   alerting_dir    = "${local.repo_root}/deploy/grafana/alerting"
   datasource_uids = var.grafana_datasource_uids
+  alert_emails    = var.grafana_alert_emails
 }

@@ -81,6 +81,17 @@ def test_requests_are_measured_by_route_and_status_but_never_by_host_or_size(
     )
 
 
+def test_the_api_reports_before_its_first_measured_request(
+    make_client: ClientFactory, measured: Any
+) -> None:
+    # Health checks aren't measured, so a freshly deployed API had nothing to export until a real
+    # request came in, and "Pipeline service not reporting" fired after quiet deploys.
+    client = make_client(traced=True)
+    assert client.get("/healthz").status_code == 200
+    assert measured.attribute_sets("http.server.request.duration") == []
+    assert measured.gauge("filings.process.up") == {"": 1}
+
+
 def test_unsubscribe_spans_hold_no_token(
     make_client: ClientFactory, spans: InMemorySpanExporter
 ) -> None:

@@ -82,6 +82,23 @@ def status_class(status_code: int) -> str:
     return f"{status_code // 100}xx"
 
 
+# --- The process itself --------------------------------------------------------------------------
+
+
+def _up(options: CallbackOptions) -> Iterable[Observation]:
+    yield Observation(1)
+
+
+# Every export then has a point, so a process that has measured nothing yet still reports (and
+# "Pipeline service not reporting" sees it): the API, just after a restart, has measured nothing
+# until its first request that isn't a health check.
+PROCESS_UP = meter.create_observable_gauge(
+    "filings.process.up",
+    callbacks=[_up],
+    unit="{process}",
+    description="1 while the process runs, read at every export.",
+)
+
 # --- Pipeline throughput (by filings.form_type) ---------------------------------------------------
 
 FILINGS_DISCOVERED = meter.create_counter(

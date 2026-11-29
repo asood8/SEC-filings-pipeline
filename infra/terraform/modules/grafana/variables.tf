@@ -40,3 +40,9 @@ variable "alert_emails" {
   default     = []
   sensitive   = true
 }
+
+variable "unrouted_contact_point" {
+  description = "Where the notification policy sends alerts from other folders than this module's (Grafana Cloud's own apps): a new stack's \"empty\" contact point, which notifies nobody."
+  type        = string
+  default     = "empty"
+}

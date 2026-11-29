@@ -45,6 +45,10 @@ from filings_api.routes import (
     subscriptions,
     unsubscribe,
 )
+
+# Imported for filings.process.up: the API then reports from its start, before it has measured a
+# request (health checks aren't measured).
+from filings_common import metrics  # noqa: F401
 from filings_common.config import (
     ApiSettings,
     DatabaseSettings,

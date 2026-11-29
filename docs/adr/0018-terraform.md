@@ -62,7 +62,7 @@ public IP into the Atlas access list. Another environment would be another direc
 | cloudflare | R2 buckets `filings-raw` and `filings-backups` (Standard class), backups expire after 30 days | 10 GB-month of Standard storage free; the expiry keeps backups bounded. |
 | cloudflare | Pages project (root `web/`, `npm ci && npm run build`, output `web/dist`, `VITE_API_BASE_URL`, `GOOGLE_CLIENT_ID`), custom domain `app.<domain>` | Pages is free (500 builds a month); builds run only when `web/**` changes, and previews are off. |
 | atlas | Project, `M0` cluster on the `TENANT` provider, database user (`readWrite` on `filings`, scoped to the cluster), access list with the VM's IP | M0 is free forever (512 MB). |
-| grafana | Folders, one dashboard per `deploy/grafana/dashboards/*.json`, one rule group per group in `deploy/grafana/alerting/*.yaml` | Dashboards and rules are free; the limits apply to telemetry. |
+| grafana | Folders, one dashboard per `deploy/grafana/dashboards/*.json`, one rule group per group in `deploy/grafana/alerting/*.yaml`; since 2026-11-29 an email contact point and the notification policy (where alerts go) | Dashboards, rules, contact points and notification policies are free, and Grafana Cloud sends the alert emails; the limits apply to telemetry. |
 
 The tunnel route points at the `api` Service on port 8000 in the `filings` namespace, as the
 manifests define it; all three are module variables. The website and the API share the domain,
@@ -88,7 +88,9 @@ Four layers, all of which run without credentials:
    has to be a deliberate change to that list. Added since: `oci_core_compute_capacity_report`
    (2026-10-25, ADR-0020), a question to Oracle about capacity that creates nothing; and
    `oci_limits_quota`, `oci_budget_budget`, and `oci_budget_alert_rule` (2026-10-25, below),
-   which are free and exist to keep everything else free.
+   which are free and exist to keep everything else free; and `grafana_contact_point` and
+   `grafana_notification_policy` (2026-11-29, ADR-0016), where alerts go: Grafana Cloud's free
+   tier includes alerting and its email notifications.
 4. **Tests** (`terraform test`, below) prove the first two layers work: each paid configuration
    (`ocpus = 4`, 24 GB, a non-A1 shape, 250 GB of volumes, Higher Performance storage, `M10`, a
    dedicated Atlas provider, Infrequent Access storage, SSH or Atlas open to the internet) must

@@ -297,7 +297,7 @@ def test_alert_rules_are_well_formed() -> None:
 
 def test_the_briefs_alerts_are_all_there() -> None:
     uids = {rule["uid"] for group in _alert_rules()["groups"] for rule in group["rules"]}
-    assert {"filings-no-new-filings", "filings-dlq-not-empty", "filings-consumer-lag-high"} <= uids
+    assert {"filings-no-new-filings", "filings-dlq-not-empty", "filings-consumer-stalled"} <= uids
 
 
 def test_the_local_viewer_mounts_files_that_exist() -> None:

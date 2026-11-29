@@ -202,7 +202,8 @@ Cloud's Loki, kept 14 days (the free tier's retention, and what the Privacy page
   fails CI instead of silently emptying a panel.
 - **Alerts notify nobody yet.** Locally they show in Grafana only; Grafana Cloud needs a contact
   point and notification policy (Phase 7). (ADR-0018 leaves both to the stack's UI: alerts go to
-  its default contact point, email to the account owner, until another is added.)
+  its default contact point, email to the account owner, until another is added.) That default
+  turned out to be an empty contact point; since 2026-11-29 Terraform sets both (see Alerts).
 - **Follow-ups (Phase 7):** the production headers secret (a Sealed Secret); Terraform for the
   dashboards (`grafana_dashboard`) and rules (`grafana_rule_group`, substituting the data source
   UID), plus a contact point (Discord, its webhook a secret) and notification policy; the pods'
@@ -363,13 +364,13 @@ are added up with `max_over_time`, that panels don't overlap, and that the files
 
 ### Alerts
 
-Nine rules, in `deploy/grafana/alerting/filings.yaml`:
+Thirteen rules, in `deploy/grafana/alerting/filings.yaml`:
 
 | Rule | Fires when | After |
 |---|---|---|
 | No new filings in 24 hours | nothing was discovered, or nothing was summarized, in the last 24 h; checked from Tuesday 12:00 to Saturday 12:00 UTC, so each window covers at least 14 of EDGAR's weekday filing hours (6:00 to 22:00 Eastern) | 15 min |
 | Dead-letter topic not empty | a dead-letter topic holds a message | at once |
-| Consumer lag high | a group is more than 100 messages behind on a topic | 15 min |
+| Consumer stalled | a group has had messages waiting for two hours and settled none (until 2026-11-29: "Consumer lag high", over 100 behind for 15 minutes, which fired for every backlog) | 5 min |
 | Pipeline service not reporting | a long-running service exported metrics in the last day, but not in the last 10 minutes | at once |
 | R2 free tier half used | the daily `r2-usage` job measured over half of a monthly R2 allowance (storage, Class A, or Class B operations) | at once |
 | R2 usage not measured | that job reported in the last week, but not in the last 50 hours | at once |
@@ -392,7 +393,20 @@ the local viewer's Prometheus with test reports. The transcript rule (2026-11-04
 company's transcript source that broke: the site moved its transcripts or changed their format.
 The others are warnings.
 US market holidays will fire the first rule; for a few days a year, that is cheaper than a holiday
-calendar. A replay of many 8-Ks through the local model can fire the lag rule, which is correct.
+calendar.
+
+**Where they go (2026-11-29).** Until then, no alert reached anyone: a new Grafana Cloud stack's
+notification policy sends alerts to "empty", a contact point with nothing in it, not to the
+account owner as assumed below. Terraform now makes an email contact point for
+`grafana_alert_emails` (production.tfvars) and the notification policy that sends every alert to
+it: one email per rule a minute after it fires, a reminder a day while it keeps firing, and one
+when it resolves. Grafana Cloud's free tier sends them.
+
+**Stalled, not behind (2026-11-29).** The lag rule fired past 100 messages for 15 minutes: every
+earnings day, replay, and new company's backfill fired it, with the summarizer working through
+the queue at minutes per 8-K. Once alerts arrived by email that would have been noise. It now
+fires only for a group with messages waiting for two hours that settled none of them, counted by
+`filings.consumer.messages` (every message settled: handled, skipped, or dead-lettered).
 
 **Why Grafana-managed rules in Grafana's provisioning format**, rather than Prometheus-style rule
 files:

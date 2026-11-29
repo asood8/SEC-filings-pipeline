@@ -120,28 +120,41 @@ groups:
             replay the filings (filings-replay), then empty the topic: rpk topic trim-prefix
             {{ .Labels.messaging_destination_name }} --offset end
 
-      # A consumer group far behind its topic for a while: a stage is stuck, failing, or too slow
-      # (a replay of many 8-Ks through the local LLM can trigger it on purpose). Normal traffic is
-      # a few filings per discovery run.
-      - uid: filings-consumer-lag-high
-        title: Consumer lag high
+      # A consumer group with messages waiting that has handled none of them in two hours: a stage
+      # is stuck (a hung LLM, a dependency failing on every retry). A backlog alone is normal: an
+      # earnings day queues tens of 8-Ks for the local LLM at minutes each, and a replay or a new
+      # company's backfill hundreds, and the group works through them. Its longest single message,
+      # an 8-K with every retry and the Gemini fallback, is well under an hour.
+      - uid: filings-consumer-stalled
+        title: Consumer stalled
         condition: C
         data:
           - refId: A
-            relativeTimeRange: { from: 600, to: 0 }
+            relativeTimeRange: { from: 7200, to: 0 }
             datasourceUid: prometheus
             model:
               refId: A
               instant: true
               range: false
-              # Per partition first (max): during a rebalance two consumers may both report one.
+              # The group's lag (per partition first, max: during a rebalance two consumers may
+              # both report one) at its lowest over two hours, where it settled no message then.
               expr: |
-                sum by (messaging_consumer_group_name, messaging_destination_name) (
-                  max by (
-                    messaging_consumer_group_name,
-                    messaging_destination_name,
-                    messaging_destination_partition_id
-                  ) (filings_consumer_lag)
+                min_over_time(
+                  (
+                    sum by (messaging_consumer_group_name) (
+                      max by (
+                        messaging_consumer_group_name,
+                        messaging_destination_name,
+                        messaging_destination_partition_id
+                      ) (filings_consumer_lag)
+                    )
+                  )[2h:1m]
+                )
+                and on (messaging_consumer_group_name)
+                (
+                  sum by (messaging_consumer_group_name) (
+                    increase(filings_consumer_messages_total[2h])
+                  ) == 0
                 )
           - refId: C
             datasourceUid: __expr__
@@ -150,22 +163,23 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: { type: gt, params: [100] }
+                - evaluator: { type: gt, params: [0] }
         noDataState: OK
         execErrState: Error
-        for: 15m
+        for: 5m
         dashboardUid: filings-pipeline
-        panelId: 10
+        panelId: 35
         labels:
           severity: warning
         annotations:
           summary: >-
-            {{ .Labels.messaging_consumer_group_name }} is {{ .Values.A.Value }} messages behind
-            on {{ .Labels.messaging_destination_name }}
+            {{ .Labels.messaging_consumer_group_name }} has had messages waiting for two hours and
+            handled none
           description: >-
-            The consumer group has been more than 100 messages behind for 15 minutes. Check the
-            stage's logs for repeated retries, its dependencies (the LLM for the summarizer), and
-            the "process <topic>" spans for slow handling.
+            The consumer group's lag stayed above zero (at least {{ .Values.A.Value }} messages)
+            for two hours while it settled no message. Check the stage's logs for repeated
+            retries, its dependencies (the LLM for the summarizer), and the "process <topic>"
+            spans. See the runbook, "Alert: Consumer stalled".
 
       # Not in the brief's list, but the lag and dead-letter rules can't see a consumer that has
       # stopped: its gauges just disappear. Fires for a long-running service that reported metrics

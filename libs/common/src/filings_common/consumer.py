@@ -138,6 +138,8 @@ def run_consumer(
     monitor = OffsetMonitor(source, topics, consumer_group, interval=offsets_interval)
     for name in topics:
         metrics.DLQ_MESSAGES.add(0, metrics.topic(dead_letter_topic(name)))
+        if consumer_group is not None:  # a series from the start, so "none settled" shows as 0
+            metrics.CONSUMER_MESSAGES.add(0, _group_attributes(consumer_group, name))
     try:
         while not stop.is_set():
             if heartbeat is not None:
@@ -172,9 +174,17 @@ def run_consumer(
                 )
                 if settled:
                     _commit(source, message)
+                    if consumer_group is not None:
+                        metrics.CONSUMER_MESSAGES.add(
+                            1, _group_attributes(consumer_group, received.topic)
+                        )
     finally:
         monitor.close()
         source.close()
+
+
+def _group_attributes(group: str, topic: str) -> dict[str, str]:
+    return {telemetry.MESSAGING_CONSUMER_GROUP: group, telemetry.MESSAGING_DESTINATION: topic}
 
 
 def _commit(source: MessageSource, message: Message) -> None:

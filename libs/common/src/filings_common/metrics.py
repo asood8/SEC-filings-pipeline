@@ -141,6 +141,14 @@ DLQ_DEPTH = meter.create_observable_gauge(
         "letter until an operator trims them."
     ),
 )
+CONSUMER_MESSAGES = meter.create_counter(
+    "filings.consumer.messages",
+    unit="{message}",
+    description=(
+        "Messages a consumer group settled (handled, skipped as not its own, or dead-lettered), "
+        "by group and topic: the sign of progress the stall alert looks for."
+    ),
+)
 CONSUMER_LAG_VALUES = LatestValues()
 CONSUMER_LAG = meter.create_observable_gauge(
     "filings.consumer.lag",

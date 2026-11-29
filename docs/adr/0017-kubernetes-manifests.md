@@ -279,7 +279,7 @@ The Phase 8 benchmark (`filings-benchmark`) measures this on the VM.
   so the Form 4 queue's first run passes over every Form 4 event ever published: those already
   summarized get the same template summary again and are not announced again (the status is
   already `ready`), the rest are summarized for the first time. Consumer lag is now reported per
-  queue, so the lag alert says which one is behind.
+  queue, so the dashboard says which one is behind.
 
 ### Sync order
 

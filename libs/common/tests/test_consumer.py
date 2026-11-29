@@ -420,6 +420,28 @@ def test_dead_letters_are_counted_by_dead_letter_topic(measured: Any) -> None:
     assert measured.total("filings.dlq.messages", {"messaging.destination.name": DLQ}) == 2
 
 
+def test_settled_messages_are_counted_by_group_and_topic(measured: Any) -> None:
+    # The stall alert's sign of progress: handled and dead-lettered messages both count, from a
+    # series at zero; a message still being retried at shutdown doesn't.
+    def handler(received: Received) -> None:
+        if received.key == "b":
+            raise PermanentError("bad")
+
+    stop = threading.Event()
+    run_consumer(
+        FakeSource(stop, message(0, "a"), message(1, "b")),
+        TOPIC,
+        handler,
+        RecordingPublisher(),
+        stop,
+        consumer_group="parser",
+        offsets_interval=0,
+    )
+    group = {"messaging.consumer.group.name": "parser", "messaging.destination.name": TOPIC}
+    assert measured.attribute_sets("filings.consumer.messages") == [group]
+    assert measured.total("filings.consumer.messages", group) == 2
+
+
 @pytest.mark.integration
 def test_lag_and_dlq_depth_from_redpanda(kafka_bootstrap: str) -> None:
     topic = f"test.{uuid.uuid4().hex[:8]}"

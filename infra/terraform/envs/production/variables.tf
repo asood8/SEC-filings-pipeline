@@ -55,6 +55,13 @@ variable "oci_budget_alert_emails" {
   sensitive   = true
 }
 
+variable "grafana_alert_emails" {
+  description = "Who Grafana Cloud emails when an alert fires (set in production.tfvars). Empty leaves the stack's own notification policy, which sends alerts nowhere."
+  type        = list(string)
+  default     = []
+  sensitive   = true
+}
+
 variable "oci_pin_storage_to_availability_domain" {
   description = "Allow block storage only in the VM's availability domain. Set it to true once the VM exists (ADR-0018)."
   type        = bool

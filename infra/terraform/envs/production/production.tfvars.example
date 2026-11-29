@@ -58,3 +58,5 @@ atlas_org_id = "0123456789abcdef01234567"
 # --- Grafana Cloud ---
 grafana_url = "https://replace-me.grafana.net"
 # grafana_datasource_uids = { prometheus = "grafanacloud-prom", loki = "grafanacloud-logs", tempo = "grafanacloud-traces" }
+# Who gets an email when an alert fires (without it, alerts reach nobody):
+# grafana_alert_emails = ["you@example.com"]

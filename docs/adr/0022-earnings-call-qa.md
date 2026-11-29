@@ -172,8 +172,9 @@ Seven real transcripts (Microsoft, Alphabet, JPMorgan, Bank of America, J&J, Pep
    twice real time).
 4. **Stored, never served.** The text goes to MongoDB (`call_transcripts`, keyed by the source
    URL), a row to Postgres (`call_transcripts`: company, call date, source URL, size). The API and
-   website show only our summaries and the link. MongoDB deletes the text a year after storing it
-   (ADR-0006, "How long the working copies are kept"; added 2026-11-18), while the Postgres row
+   website show only our summaries and the link. MongoDB deletes the text half a year after
+   storing it (a year until 2026-11-29; ADR-0006, "How long the working copies are kept"; added
+   2026-11-18), while the Postgres row
    and the summaries stay. Test fixtures are written for the tests in each
    real format; no real transcript is committed (FactSet's and LSEG's notices bar republishing).
 5. **Splitting by rules** (`filings_common.transcripts`): exchanges start at the operator's
@@ -232,9 +233,10 @@ On the laptop, against the real sites and the local model only (no Gemini):
 
 ## Consequences
 
-- Coverage is 16 of the 300 watchlist companies: 7 of the first 35, 3 of the 64 added on
+- Coverage is 16 of the 500 watchlist companies: 7 of the first 35, 3 of the 64 added on
   2026-11-06 (Ford, Dell, TD SYNNEX), and 6 of the 201 added on 2026-11-18 and 2026-11-21 (JLL,
-  W. R. Berkley, Cleveland-Cliffs, GE Aerospace, GE Vernova, ADP). Adding one means reading its
+  W. R. Berkley, Cleveland-Cliffs, GE Aerospace, GE Vernova, ADP). The 200 added on 2026-11-29
+  haven't been surveyed. Adding one means reading its
   terms first (runbook, "Earnings-call transcripts").
 - _Added 2026-11-25:_ the nightly summaries stop starting new calls after 3 hours, and one call
   took about 70 minutes on the VM (Ford's, 9 exchanges, 2026-11-19). Sixteen companies' calls

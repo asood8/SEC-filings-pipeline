@@ -241,7 +241,8 @@ that at 200:
 - **MongoDB** deletes each parsed payload a year after it was last parsed (a TTL index on
   `parsed_at`, set by the parser at startup) and each call transcript a year after it was
   stored (`stored_at`, set by `fetch-transcripts`). MongoDB's own TTL monitor does the deleting,
-  about once a minute; no job of ours runs. A changed retention updates the index in place.
+  about once a minute; no job of ours runs. A changed retention drops the index and creates it
+  again (changing it in place, collMod, needs a role the app's database user doesn't have).
 - **R2** deletes each raw filing a year after upload, through a bucket lifecycle rule
   (Terraform's `raw_retention_days`, which a test keeps equal to the Python default), like the
   backups' 30-day rule.
@@ -263,6 +264,13 @@ deleting by size instead of age (keeps the most history, but needs a measurement
 that the M0 tier limits, and an age is easier to reason about); keeping raw filings longer than
 the parsed copies (raw filings can be fetched again from EDGAR, which keeps them forever, so a
 longer R2 retention buys little).
+
+**Half a year from 2026-11-29.** With the watchlist at 500 companies, a year of documents would
+fill about 425 MB of Atlas's 512 MB (0.85 MB per company a year, runbook "Capacity planning") and
+about 5 GB of R2's 10 GB. The retention is now 180 days for both: about 210 MB and 2.5 GB. The
+oldest documents were then about 45 days old, so nothing was deleted by the change. What stops
+working for filings older than half a year is the same list as above. A daily job now measures
+Atlas's use as Atlas counts it, data plus indexes (`filings-atlas-usage`), and alerts past half.
 
 ## Alternatives considered
 

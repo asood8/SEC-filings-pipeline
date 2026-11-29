@@ -1,15 +1,18 @@
-# Companies discovery polls on EDGAR (300):
+# Companies discovery polls on EDGAR (500):
 #
 # - The Fortune 100 (the 2026 list, ranked by 2025 revenue) that trade on a market, plus 7 widely
 #   followed companies below the top 100 (Adobe, AMD, Mastercard, McDonald's, Netflix, Salesforce,
 #   Visa). Not here: the 7 customer-owned insurers on the list (State Farm, New York Life,
 #   Nationwide, USAA, TIAA, Liberty Mutual, MassMutual), which have no stock and so no insider
 #   trades, and Publix, which has stock but no ticker.
-# - The next 201 largest by 2025 revenue, ranked from the companies' own SEC filings by
+# - The next 401 largest by 2025 revenue, ranked from the companies' own SEC filings by
 #   scripts/rank_companies.py: US companies on a US exchange that file 10-Ks and whose insiders
-#   file Form 4s, roughly the Fortune 101-300. 100 were added on 2026-11-18 and 101 on 2026-11-21
-#   (Santander Holdings USA was skipped: only its preferred stock trades). Each group below lists
-#   the Fortune 100 first, then the 2026-11-18 additions, then the 2026-11-21 ones.
+#   file Form 4s, roughly the Fortune 101-500. 100 were added on 2026-11-18, 101 on 2026-11-21 and
+#   200 on 2026-11-29. Skipped: Santander Holdings USA and American National Group (only their
+#   preferred stock trades), and Cheniere Energy Partners and MPLX (controlled and consolidated
+#   by Cheniere and Marathon Petroleum, already here, whose officers are their insiders). Each
+#   group below lists the Fortune 100 first, then the 2026-11-18 additions, then the 2026-11-21
+#   ones, then the 2026-11-29 ones.
 #
 # They file Form 4s (insider trades) and 8-Ks (major events) often, so the pipeline always has
 # activity.
@@ -24,6 +27,9 @@ tickers = [
     "TMUS", "QCOM", "MU", "HPE", "AMAT", "LRCX", "APH", "JBL", "FLEX", "ARW",
     "AVT", "CDW", "SKYD", "LYV",
     "SMCI", "CTSH", "INTU", "TXN", "OMC", "LDOS", "FOXA", "GLW", "KD", "ECHO",
+    "DASH", "NOW", "DXC", "LUMN", "KLAC", "MSI", "BAH", "EBAY", "ADI", "CNXC",
+    "WDAY", "WDC", "PANW", "ANET", "CACI", "OPTU", "SIRI", "NWSA", "NSIT", "MRVL",
+    "SANM", "ROP", "SNDK", "SAIC", "ADSK",
     # Financials
     "JPM", "BAC", "GS", "V", "MA", "BRK-B", "C", "WFC", "MS", "AXP",
     "COF", "PGR", "ALL", "MET", "PRU", "TRV", "FNMA", "FMCC", "SNEX", "GLXY",
@@ -31,11 +37,17 @@ tickers = [
     "MRSH", "APO", "BLK", "PYPL", "XYZ", "CBRE", "JLL",
     "FISV", "KKR", "AMP", "CRBG", "L", "LNC", "AFL", "LPLA", "RJF", "PFG",
     "MKL", "SPGI", "CNA", "WRB", "FCNCA", "BX", "FNF",
+    "NTRS", "AJG", "MTB", "UNM", "FITB", "AIZ", "ICE", "CINF", "HBAN", "CFG",
+    "EQH", "KEY", "GOLD", "WELL", "JEF", "FIS", "AMT", "IEP", "RF", "EQIX",
+    "ORI", "PLD", "BEN", "NDAQ", "VOYA", "AFG", "ALLY", "MCO", "GPN", "FAF",
+    "TROW", "GNW", "COIN",
     # Health care
     "UNH", "JNJ", "LLY", "PFE", "CVS", "MCK", "COR", "CI", "CAH", "ELV",
     "CNC", "HUM", "HCA", "MRK", "ABBV", "BMY",
     "MOH", "TMO", "ABT", "AMGN", "GILD", "SYK", "DHR", "MDLN",
     "BDX", "THC", "GEHC", "BSX", "UHS", "IQV", "REGN",
+    "VTRS", "LH", "DVA", "HSIC", "BTSG", "CYH", "VRTX", "OSCR", "BAX", "DGX",
+    "ISRG", "BIIB", "ZTS", "SOLV", "ZBH",
     # Consumer
     "WMT", "COST", "KO", "PEP", "MCD", "NKE", "DIS", "HD", "KR", "TGT",
     "LOW", "PG", "SYY", "ACI", "TJX", "PFGC", "TSN", "ADM", "F", "GM",
@@ -45,12 +57,19 @@ tickers = [
     "BJ", "CL", "CVNA", "DLTR", "MUSA", "AZO", "ARMK", "PPC", "GIS", "ABG",
     "RCL", "ORLY", "CASY", "MGM", "PHM", "DKS", "KDP", "KMB", "SFD", "KSS",
     "TSCO", "WHR", "GAP", "SAH", "EXPE", "EL",
+    "LKQ", "DRI", "TAP", "LVS", "CHWY", "W", "ULTA", "ABNB", "HRL", "HLT",
+    "CMG", "YUMC", "HSY", "BURL", "CZR", "CAG", "ANDE", "TOL", "MHK", "NVR",
+    "CPB", "NCLH", "STZ", "SEB", "VFC", "THO", "QSR", "SJM", "PVH", "SFM",
+    "AAP", "MNST", "QVCG", "YUM", "POST", "RL", "TPR", "WSM", "ARKO", "SGI",
+    "BBWI", "COKE", "INGR", "NWL", "PII", "WYNN", "CLX",
     # Energy and utilities
     "XOM", "CVX", "PSX", "MPC", "VLO", "COP", "ET", "EPD",
     "PAGP", "SUNC", "OKE", "SLB", "BKR", "PBF", "DINO", "EOG", "WKC", "NRG",
     "DUK", "SO", "NEE", "CEG", "EXC", "PCG",
     "HAL", "AEP", "OXY", "LNG", "EIX", "GLP", "VST", "DVN", "ED", "TRGP",
     "KMI", "D", "FE", "FANG", "WMB",
+    "VG", "SRE", "ES", "ETR", "AES", "PEG", "EXE", "DK", "WEC", "CNP",
+    "PPL", "OVV", "AEE", "NOV", "EQT", "CMS", "PARR", "UGI", "CVI",
     # Industrials, materials and transport
     "BA", "CAT", "UPS", "FDX", "RTX", "LMT", "GD", "DAL", "UAL", "AAL",
     "GE", "DE", "NOC", "HON", "GEV", "CMI", "PCAR", "PWR", "LUV", "UNP",
@@ -59,4 +78,11 @@ tickers = [
     "CARR", "LHX", "ADP", "PH", "RSG", "CLF", "GT", "STLD", "EMR", "MAN",
     "GWW", "CTVA", "EME", "CHRW", "ACM", "URI", "ECL", "ITW", "PPG", "FLR",
     "BLDR", "SWK", "TXT", "OTIS", "AMTM", "BWA",
+    "MTZ", "RS", "ALK", "CSX", "SCCO", "GXO", "BALL", "AA", "R", "HII",
+    "CCK", "NSC", "MOS", "APD", "J", "JBHT", "CAR", "CTAS", "WLK", "WAB",
+    "SUNB", "EXPD", "IFF", "ALV", "OSK", "VRT", "OC", "AGCO", "CE", "WCN",
+    "JBLU", "XYL", "PKG", "AVY", "TDG", "FDXF", "EMN", "ABM", "GPK", "HTZ",
+    "ROK", "HWM", "FAST", "XPO", "DOV", "VMC", "APG", "RPM", "CMC", "KBR",
+    "IR", "CNM", "PRIM", "MAS", "SON", "DAN", "REZI", "KNX", "RUSHA", "AME",
+    "WSO",
 ]

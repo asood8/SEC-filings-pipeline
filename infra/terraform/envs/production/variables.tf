@@ -152,7 +152,7 @@ variable "r2_location" {
 variable "raw_retention_days" {
   description = "Days R2 keeps each raw filing (keep equal to DOCUMENT_RETENTION_DAYS)."
   type        = number
-  default     = 365
+  default     = 180
 }
 
 variable "backup_retention_days" {

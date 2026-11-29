@@ -116,6 +116,17 @@ def test_display_name(name: str, shown: str) -> None:
         ("PULTEGROUP INC/MI/", "PulteGroup Inc"),
         ("CNA FINANCIAL CORP", "CNA Financial Corp"),
         ("BORGWARNER INC", "BorgWarner Inc"),
+        # Added 2026-11-29 with the companies ranked 301-500.
+        ("CSX CORP", "CSX Corp"),
+        ("MASTEC INC", "MasTec Inc"),
+        ("DAVITA INC.", "DaVita Inc."),
+        ("KEYCORP /NEW/", "KeyCorp"),
+        ("EBAY INC", "eBay Inc"),
+        ("SIRIUS XM HOLDINGS INC.", "Sirius XM Holdings Inc."),
+        ("MOODYS CORP /DE/", "Moody's Corp"),
+        ("WEC ENERGY GROUP, INC.", "WEC Energy Group, Inc."),
+        ("CENTERPOINT ENERGY INC", "CenterPoint Energy Inc"),
+        ("JETBLUE AIRWAYS CORP", "JetBlue Airways Corp"),
         # Whole names: a brand in a name not all in capitals, a surname, nicknames.
         ("CVS HEALTH Corp", "CVS Health Corp"),
         ("LOWES COMPANIES INC", "Lowe's Companies Inc"),
@@ -130,10 +141,18 @@ def test_display_name(name: str, shown: str) -> None:
         ("COLGATE PALMOLIVE CO", "Colgate-Palmolive Co"),
         ("BERKLEY W R CORP", "W. R. Berkley Corp"),  # last name first
         ("FIRST CITIZENS BANCSHARES INC /DE/", "First Citizens BancShares Inc"),
+        ("HUNT J B TRANSPORT SERVICES INC", "J.B. Hunt Transport Services Inc"),
+        ("PRICE T ROWE GROUP INC", "T. Rowe Price Group Inc"),
+        ("V F CORP", "VF Corp"),
+        ("BALL Corp", "Ball Corp"),
+        ("TransDigm Group INC", "TransDigm Group Inc"),
         # A state tag with backslashes, and one run in without separators.
         ("US BANCORP \\DE\\", "U.S. Bancorp"),
         ("US BANCORP DE", "U.S. Bancorp"),
         ("NEWMONT Corp /DE/", "Newmont Corp"),
+        ("VERTEX PHARMACEUTICALS INC / MA", "Vertex Pharmaceuticals Inc"),  # with a space
+        ("AMETEK INC/", "AMETEK Inc"),  # a slash alone
+        ("SOUTHERN COPPER CORP/", "Southern Copper Corp"),
         ("BOOKING COM", "Booking.com"),
         ("COM DEV INTERNATIONAL", "Com Dev International"),  # made up: a first word stays one
     ],

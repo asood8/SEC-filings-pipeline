@@ -110,7 +110,7 @@ resource "cloudflare_r2_bucket" "backups" {
   storage_class = var.r2_storage_class
 }
 
-# Raw filings expire after raw_retention_days (a year), as their parsed copies do in MongoDB, so
+# Raw filings expire after raw_retention_days (half a year), as their parsed copies do in MongoDB, so
 # storage stays bounded however long the project runs: within that time a filing can be parsed
 # again without asking SEC; after it, the site keeps everything it shows (in Postgres) and links
 # the original on EDGAR.

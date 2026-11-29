@@ -103,15 +103,15 @@ def test_queries_get_a_shorter_embedding_timeout(monkeypatch: pytest.MonkeyPatch
     assert EmbeddingSettings(_env_file=None).query_timeout_seconds == 0.5
 
 
-def test_documents_are_kept_a_year_as_long_as_raw_filings_in_r2() -> None:
-    assert DocumentRetentionSettings(_env_file=None).retention == timedelta(days=365)
+def test_documents_are_kept_half_a_year_as_long_as_raw_filings_in_r2() -> None:
+    assert DocumentRetentionSettings(_env_file=None).retention == timedelta(days=180)
     # The R2 lifecycle rule for raw filings is Terraform's; the two should expire together.
     terraform = Path(__file__).parents[3] / "infra/terraform"
     for variables in ("modules/cloudflare/variables.tf", "envs/production/variables.tf"):
         text = (terraform / variables).read_text()
         match = re.search(r'variable "raw_retention_days" \{.*?default\s*=\s*(\d+)', text, re.S)
         assert match is not None, variables
-        assert int(match.group(1)) == 365, variables
+        assert int(match.group(1)) == 180, variables
 
 
 @pytest.mark.parametrize("days", [7, 731])

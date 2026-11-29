@@ -40,16 +40,18 @@ def _span(collection: Collection[dict[str, Any]], operation: str) -> AbstractCon
 def expire_after(collection: Collection[dict[str, Any]], field: str, retention: timedelta) -> None:
     """Have MongoDB delete each document `retention` after the time in its `field` (a TTL index,
     named `<field>_ttl`; MongoDB's TTL monitor deletes expired documents about once a minute).
-    Idempotent; a changed retention updates the index in place (collMod)."""
+
+    Idempotent. A changed retention drops the index and creates it again: changing it in place
+    (collMod) needs the dbAdmin role, and the app's database user has only readWrite, which can
+    drop and create indexes. Nothing expires in the moment between."""
     name = f"{field}_ttl"
     seconds = int(retention.total_seconds())
     current = collection.index_information().get(name)
-    if current is None:
-        collection.create_index([(field, ASCENDING)], name=name, expireAfterSeconds=seconds)
-    elif current.get("expireAfterSeconds") != seconds:
-        collection.database.command(
-            "collMod", collection.name, index={"name": name, "expireAfterSeconds": seconds}
-        )
+    if current is not None and current.get("expireAfterSeconds") == seconds:
+        return
+    if current is not None:
+        collection.drop_index(name)
+    collection.create_index([(field, ASCENDING)], name=name, expireAfterSeconds=seconds)
 
 
 class ParsedFilingStore:

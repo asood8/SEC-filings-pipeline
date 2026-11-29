@@ -1,8 +1,11 @@
+import uuid
 from datetime import timedelta
 from typing import Any
 
 import pytest
+from pymongo import MongoClient
 from pymongo.database import Database
+from pymongo.errors import OperationFailure
 
 from filings_common.mongo import ParsedFilingStore, TranscriptStore
 
@@ -66,7 +69,40 @@ def test_documents_expire_after_the_retention(mongo_db: Database[dict[str, Any]]
         assert (index["key"], index["expireAfterSeconds"]) == ([(field, 1)], year)
 
 
-def test_a_changed_retention_updates_the_expiry_in_place(
+def test_a_changed_retention_needs_only_the_readwrite_role(
+    mongo_db: Database[dict[str, Any]],
+) -> None:
+    # Production's database user has readWrite on its database, and no collMod: a changed
+    # retention must work with what that role allows.
+    user, password = f"rw_{uuid.uuid4().hex[:8]}", uuid.uuid4().hex
+    mongo_db.command(
+        "createUser", user, pwd=password, roles=[{"role": "readWrite", "db": mongo_db.name}]
+    )
+    address = mongo_db.client.address
+    assert address is not None
+    host, port = address
+    limited: MongoClient[dict[str, Any]] = MongoClient(
+        host, port, username=user, password=password, authSource=mongo_db.name
+    )
+    try:
+        database = limited[mongo_db.name]
+        store = ParsedFilingStore(database)
+        store.ensure_indexes(timedelta(days=365))
+        with pytest.raises(OperationFailure, match="not authorized"):
+            database.command(
+                "collMod",
+                "parsed_filings",
+                index={"name": "parsed_at_ttl", "expireAfterSeconds": 90 * 86400},
+            )
+        store.ensure_indexes(timedelta(days=90))
+        indexes = database["parsed_filings"].index_information()
+        assert indexes["parsed_at_ttl"]["expireAfterSeconds"] == 90 * 86400
+    finally:
+        limited.close()
+        mongo_db.command("dropUser", user)
+
+
+def test_a_changed_retention_updates_the_expiry(
     mongo_db: Database[dict[str, Any]],
 ) -> None:
     store = ParsedFilingStore(mongo_db)

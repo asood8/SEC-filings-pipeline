@@ -99,6 +99,7 @@ def defined_metrics(_metric_reader: "InMemoryMetricReader") -> set[str]:
         metrics.CONSUMER_LAG_VALUES,
         metrics.DLQ_DEPTH_VALUES,
         metrics.R2_FREE_TIER_VALUES,
+        metrics.ATLAS_FREE_TIER_VALUES,
         metrics.BACKUP_SIZE_VALUES,
         metrics.TRANSCRIPTS_OVERDUE_VALUES,
         metrics.OCI_UNEXPECTED_VALUES,

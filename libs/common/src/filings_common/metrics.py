@@ -222,6 +222,19 @@ R2_FREE_TIER_USED = meter.create_observable_gauge(
     ),
 )
 
+# --- MongoDB Atlas's free tier (filings-atlas-usage, a daily job) --------------------------------
+
+ATLAS_FREE_TIER_VALUES = LatestValues()
+ATLAS_FREE_TIER_USED = meter.create_observable_gauge(
+    "filings.atlas.free_tier.used",
+    callbacks=[ATLAS_FREE_TIER_VALUES.observe],
+    unit="{fraction}",
+    description=(
+        "Fraction of the free MongoDB Atlas cluster's 512 MB used (data plus indexes, as Atlas "
+        "counts it); at 1 Atlas refuses writes. Measured once a day."
+    ),
+)
+
 # --- The Oracle account (filings-oci-inventory, a daily job) -------------------------------------
 
 OCI_UNEXPECTED_VALUES = LatestValues()

@@ -20,6 +20,8 @@ applying, reaching the cluster, Terraform state).
 - [Alert: Pipeline service not reporting](#alert-pipeline-service-not-reporting)
 - [Alert: R2 free tier half used](#alert-r2-free-tier-half-used)
 - [Alert: R2 usage not measured](#alert-r2-usage-not-measured)
+- [Alert: Atlas free tier half used](#alert-atlas-free-tier-half-used)
+- [Alert: Atlas usage not measured](#alert-atlas-usage-not-measured)
 - [Alert: Postgres backup missing](#alert-postgres-backup-missing)
 - [Alert: Postgres backup shrank](#alert-postgres-backup-shrank)
 - [Alert: Earnings-call transcript overdue](#alert-earnings-call-transcript-overdue)
@@ -200,6 +202,31 @@ above can't fire. `kubectl -n filings get cronjob r2-usage` (last schedule) and 
 log, as above. A 400 or 403 from Cloudflare's analytics API means the `cloudflare-analytics`
 token was revoked or lost its Account Analytics: Read permission ([Rotating
 secrets](#rotating-secrets)).
+
+## Alert: Atlas free tier half used
+
+Warning. The daily `atlas-usage` job (06:53 UTC) found over half of the free MongoDB Atlas
+cluster's 512 MB used: data plus indexes, as Atlas counts it. Past 512 MB Atlas refuses writes,
+and the parser dead-letters every new filing.
+
+```
+kubectl -n filings logs job/<the newest atlas-usage job>   # "MongoDB Atlas: 52.10% ... (266.8 MB of 512 MB ...)"
+```
+
+Documents expire after `DOCUMENT_RETENTION_DAYS`, so the use should level off at about that
+many days of filings (see [Capacity planning](#capacity-planning)). If it keeps
+growing past that, or the watchlist grew: lower `DOCUMENT_RETENTION_DAYS` in
+deploy/k8s/base/config.env (MongoDB deletes the now-expired documents within minutes of the
+parser's next start; they can be parsed again from R2 while R2 keeps them, `raw_retention_days`).
+Freeing space shows in dbStats at once, so the next day's run clears the alert.
+
+## Alert: Atlas usage not measured
+
+Warning. The `atlas-usage` job reported in the last week but not in the last 50 hours, so the
+alert above can't fire. `kubectl -n filings get cronjob atlas-usage` (last schedule) and the
+latest job's log. "couldn't read MongoDB Atlas's usage: ServerSelectionTimeoutError" means Atlas
+can't be reached from the VM: the same cause stops the parser (its IP access list, see
+[Oracle](#oracle-idle-reclamation-and-capacity-errors), or an Atlas outage).
 
 ## Alert: Postgres backup missing
 
@@ -1140,7 +1167,7 @@ times that.
 - **VM memory:** 8.97 of the 9 GiB budget, at limits (ADR-0017). A new workload means trimming
   another.
 
-Where to look: Atlas UI (Metrics, data size); `rclone size r2:filings-raw` and
+Where to look: the `atlas-usage` job's log, or the Atlas UI (Metrics, data size); `rclone size r2:filings-raw` and
 `rclone size r2:filings-backups`; in psql, `SELECT pg_size_pretty(pg_database_size('filings'));`;
 `kubectl -n filings exec redpanda-0 -- df -h /var/lib/redpanda/data`; Grafana Cloud's usage
 dashboards.

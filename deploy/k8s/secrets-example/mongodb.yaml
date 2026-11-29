@@ -2,7 +2,7 @@
 # (deploy/k8s/README.md, "Secrets").
 #
 # MongoDB Atlas (M0): the connection string of a database user limited to the filings database.
-# Used by: parser, summarizer.
+# Used by: parser, summarizer, call-transcripts, atlas-usage.
 apiVersion: v1
 kind: Secret
 metadata:

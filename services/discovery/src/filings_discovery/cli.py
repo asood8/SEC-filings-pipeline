@@ -170,4 +170,7 @@ def _fetch_transcripts(settings: DiscoverySettings, sessions: sessionmaker[Sessi
         len(report.failed),
         len(report.overdue),
     )
-    return 1 if report.failed else 0
+    # A site that failed tonight (a DNS hiccup, a 503) is logged above and tried again tomorrow;
+    # one that keeps failing fires the overdue alert. Failing the step would also stop the job's
+    # summarize step, so no transcript would be summarized while any one site is down.
+    return 0

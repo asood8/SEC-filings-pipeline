@@ -5,9 +5,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from sqlalchemy.orm import sessionmaker
 
 from filings_discovery import cli
 from filings_discovery.cli import main
+from filings_discovery.config import DiscoverySettings
+from filings_discovery.transcripts import FetchReport
 
 
 @pytest.fixture(autouse=True)
@@ -55,3 +58,44 @@ def test_sigterm_stops_a_run_but_still_exports_its_telemetry(
     assert telemetry.shut_down  # the spans buffered so far were exported...
     # ...and a second SIGTERM couldn't have interrupted that (it is ignored, PID 1 or not).
     assert telemetry.sigterm_handler_while_exporting == signal.SIG_IGN
+
+
+def test_a_failed_transcript_site_does_not_fail_the_fetch_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The nightly job summarizes only after the fetch step succeeds: one site's DNS failure
+    # (PepsiCo's, 2026-11-27) must not hold back the summaries of the transcripts just stored.
+    class Closable:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            pass
+
+        def __getitem__(self, name: str) -> object:
+            return object()
+
+        def __enter__(self) -> "Closable":
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    class Store:
+        def __init__(self, db: object) -> None:
+            pass
+
+        def ensure_indexes(self, retention: object) -> None:
+            pass
+
+    monkeypatch.setattr(cli, "load_sources", lambda path: ["PEP", "JLL"])
+    monkeypatch.setattr(cli, "MongoClient", Closable)
+    monkeypatch.setattr(cli, "TranscriptStore", Store)
+    monkeypatch.setattr(cli, "SiteClient", Closable)
+    monkeypatch.setattr(
+        cli,
+        "fetch_transcripts",
+        lambda *args, **kwargs: FetchReport(stored=["JLL"], failed=["PEP"]),
+    )
+    settings = DiscoverySettings()
+    assert cli._fetch_transcripts(settings, sessionmaker()) == 0

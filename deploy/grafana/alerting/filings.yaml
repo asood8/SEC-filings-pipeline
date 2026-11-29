@@ -300,6 +300,79 @@ groups:
             can't fire. Check the r2-usage CronJob's runs and logs (its token, Cloudflare's
             analytics API).
 
+      # MongoDB Atlas's free cluster refuses writes past 512 MB, and then new filings can't be
+      # parsed (filings_common.atlas_usage). Documents expire after DOCUMENT_RETENTION_DAYS, so the
+      # use levels off; this fires past half, with time to lower the retention or trim.
+      - uid: filings-atlas-free-tier-half-used
+        title: Atlas free tier half used
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: max(max_over_time(filings_atlas_free_tier_used[26h]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.5] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        dashboardUid: filings-pipeline
+        panelId: 36
+        labels:
+          severity: warning
+        annotations:
+          summary: MongoDB Atlas is past half of its free 512 MB
+          description: >-
+            Over half of the free Atlas cluster's 512 MB is used, and Atlas refuses writes past
+            all of it. The filings-atlas-usage job's log has the numbers. See the runbook, "Alert:
+            Atlas free tier half used", before it reaches 100%.
+
+      # As for R2: the check above can only fire if its job runs.
+      - uid: filings-atlas-usage-not-measured
+        title: Atlas usage not measured
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                count by (job) (last_over_time(target_info{job=~"(.+/)?filings-atlas-usage"}[7d]))
+                unless
+                count by (job) (last_over_time(target_info{job=~"(.+/)?filings-atlas-usage"}[50h]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: MongoDB Atlas's free-tier use hasn't been measured in two days
+          description: >-
+            The daily filings-atlas-usage job hasn't reported for 50 hours, so the free-tier alert
+            can't fire. Check the atlas-usage CronJob's runs and logs (Atlas's IP access list,
+            the mongodb Secret).
+
       # Oracle bills a Pay As You Go account past Always Free and has no spending cap; its budget
       # alert is evaluated once a day on day-old costs. The daily filings-oci-inventory job lists
       # what exists instead (filings_common.oci_inventory); max_over_time keeps its once-a-day

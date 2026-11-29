@@ -1,0 +1,68 @@
+# Daily check of MongoDB Atlas's free tier (filings-atlas-usage,
+# libs/common/src/filings_common/atlas_usage.py): reads dbStats for the app's database and exports
+# the fraction of the free cluster's 512 MB used. Atlas refuses writes past it, so new filings
+# would stop being parsed: the "Atlas free tier half used" alert (deploy/grafana) fires past half,
+# and "Atlas usage not measured" if this job stops reporting. One command to Atlas, no writes.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: atlas-usage
+spec:
+  # Clear of the other daily jobs (backup 03:30, call-transcripts 03:40, load-companies 05:17,
+  # r2-usage 06:47, oci-inventory 07:23), so at most one overlaps discovery (the VM's memory
+  # budget counts two jobs at once).
+  schedule: "53 6 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: atlas-usage
+            app.kubernetes.io/component: operations
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          # Time for the final telemetry export, as for discovery.
+          terminationGracePeriodSeconds: 45
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: atlas-usage
+              # Any service image has filings-common's commands; discovery's is the jobs' image.
+              image: filings-discovery
+              command: ["filings-atlas-usage"]
+              envFrom:
+                - configMapRef:
+                    name: filings-config
+                - secretRef:
+                    name: mongodb
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  cpu: 250m
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir: {}

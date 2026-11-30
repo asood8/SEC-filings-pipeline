@@ -134,6 +134,12 @@ class Measured:
             if wanted <= attrs.items()
         }
 
+    def values(self, name: str) -> list[Any]:
+        """Each data point's value, one per data point the SDK keeps: two data points whose
+        attributes look alike (a StrEnum and its str value) are exported as two series with the
+        same labels, of which Grafana keeps one."""
+        return [point.value for point in self._matching(name, None)]
+
     def attribute_sets(self, name: str) -> list[dict[str, Any]]:
         """The distinct attribute sets (time series) a metric recorded."""
         self.read()

@@ -133,7 +133,10 @@ def run_consumer(
     message may legitimately take; the heartbeat allows that much before each attempt. By default
     it is the poll interval, past which the broker gives the partition away anyway.
     """
-    topics = [topic] if isinstance(topic, str) else list(topic)
+    # Plain strings. The SDK keeps a Topic (a StrEnum) and its value apart as metric attributes:
+    # two data points with the same labels, of which Grafana keeps one, so counting messages under
+    # the broker's plain topic name next to a Topic recorded at the start lost every count.
+    topics = [str(t) for t in ([topic] if isinstance(topic, str) else topic)]
     source.subscribe(topics)
     monitor = OffsetMonitor(source, topics, consumer_group, interval=offsets_interval)
     for name in topics:

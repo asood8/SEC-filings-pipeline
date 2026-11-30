@@ -193,6 +193,32 @@ is set up. An email alert would never arrive, and nothing would say so. `API_EMA
 alerts are kept. Turning email on is the two settings together: `EMAIL_BACKEND=smtp` with its
 Secret, and `API_EMAIL_ALERTS=true`.
 
+### Sending email: OCI Email Delivery (added 2026-11-30)
+
+The sender is Oracle Cloud's Email Delivery, in the account that already runs the VM: SMTP with
+STARTTLS, which the notifier speaks, free up to 100 emails a day and 3,000 a month (Oracle's price
+list). The account is Pay As You Go, so more would be billed; the quota policy caps the tenancy
+at 95 a day (`max-emails-day`, which Oracle's Limits API lists as quota-capable), so a flood of
+alerts fails instead, and the daily inventory check requires that statement. Terraform
+(`email_alerts`, modules/oci/email.tf) sets up:
+
+- the domain and its DKIM key (`filingwire-iad-20261130._domainkey`, a CNAME to Oracle's key),
+  and one approved sender, `Filingwire <alerts@filingwire.app>`, replies to which go to the
+  site's contact address (`EMAIL_REPLY_TO`: alerts@ takes no mail);
+- a user that can only send (a group allowed `use email-family`, and of the user's
+  capabilities only SMTP credentials), whose credentials are made by hand in the console, so the
+  password never enters Terraform's state;
+- the DNS: the domain's one SPF record, which Cloudflare Email Routing made for contact@ and
+  Terraform now owns (imported), lists both senders; DMARC `p=none`.
+
+Messages also carry `Date` and `Message-ID`, which `EmailMessage` leaves out and spam filters
+count. Turning email on is then the notifier's `EMAIL_BACKEND=smtp` with the `smtp` Secret, and
+`API_EMAIL_ALERTS=true`.
+
+Alternatives: Cloudflare Email Routing only forwards mail to verified addresses; a separate email
+service (Resend, Brevo, Amazon SES) would be a new account and credentials for the same free
+volume.
+
 ## Alternatives considered
 
 - **Dedupe in Redis.** It's lost on eviction or restart, and can't show what was delivered. The

@@ -15,6 +15,7 @@ import ssl
 from dataclasses import dataclass
 from datetime import date
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 from typing import Any, Protocol
 
 import httpx2
@@ -210,10 +211,17 @@ class SlackSender:
         _post(self._http, target, payload, "Slack")
 
 
-def _email_message(target: str, alert: Alert, sender: str) -> EmailMessage:
+def _email_message(
+    target: str, alert: Alert, sender: str, reply_to: str | None = None
+) -> EmailMessage:
     message = EmailMessage()
     message["From"] = sender
     message["To"] = target
+    if reply_to is not None:
+        message["Reply-To"] = reply_to  # the sending address takes no mail
+    # RFC 5322 wants both, and mail providers' spam checks count a message without them.
+    message["Date"] = formatdate(usegmt=True)
+    message["Message-ID"] = make_msgid(domain=parseaddr(sender)[1].rpartition("@")[2] or None)
     # One line: a line break would make the header invalid (FilingSummary already removes them).
     message["Subject"] = " ".join(f"[{alert.ticker}] {alert.headline}".split())
     if alert.unsubscribe_url is not None:
@@ -254,10 +262,12 @@ class SmtpEmailSender:
         username: str,
         password: str,
         sender: str,
+        reply_to: str | None = None,
         timeout: float = 20.0,
     ) -> None:
         self._host, self._port, self._timeout = host, port, timeout
         self._username, self._password, self._sender = username, password, sender
+        self._reply_to = reply_to
 
     def send(self, target: str, alert: Alert) -> None:
         if not target_is_valid(Channel.EMAIL, target):
@@ -268,7 +278,7 @@ class SmtpEmailSender:
                 # the credentials and the alert to anyone on the network path.
                 smtp.starttls(context=ssl.create_default_context())
                 smtp.login(self._username, self._password)
-                smtp.send_message(_email_message(target, alert, self._sender))
+                smtp.send_message(_email_message(target, alert, self._sender, self._reply_to))
         except smtplib.SMTPRecipientsRefused as exc:
             # The codes only: the refusal is keyed by the recipient's (personal) address.
             codes = ", ".join(str(code) for code, _ in exc.recipients.values())

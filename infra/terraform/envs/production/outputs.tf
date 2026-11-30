@@ -99,3 +99,13 @@ output "oci_inventory_user" {
   description = "The read-only inventory user's OCID and key fingerprint, for the oci-inventory Secret (null without a key)."
   value       = module.oci.inventory_user
 }
+
+output "email" {
+  description = "The notifier's email settings (EMAIL_SMTP_HOST, EMAIL_SENDER) and the SMTP user to make credentials for in the console; null without email alerts."
+  value = module.oci.email == null ? null : {
+    smtp_host      = "smtp.email.${var.oci_region}.oci.oraclecloud.com"
+    smtp_port      = 587
+    sender         = module.oci.email.sender
+    smtp_user_ocid = module.oci.email.smtp_user_ocid
+  }
+}

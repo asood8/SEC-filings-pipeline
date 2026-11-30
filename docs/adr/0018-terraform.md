@@ -58,6 +58,7 @@ public IP into the Atlas access list. Another environment would be another direc
 | oci | VCN, public subnet, internet gateway, route table, security list, emptied default security list | Networking objects are free. No NAT gateway, service gateway, load balancer, or reserved IP. |
 | oci | One `VM.Standard.A1.Flex` instance, 2 OCPU, 12 GB, Ubuntu 24.04 aarch64, 50 GB boot volume | The whole Always Free A1 allowance. |
 | oci | One 100 GB block volume at Balanced performance (10 VPUs/GB), paravirtualized attachment | Boot + data = 150 of 200 free GB. No volume backups (Always Free has five); backups go to R2. |
+| oci | Since 2026-11-30, with `email_alerts`: an Email Delivery domain, its DKIM key, the approved sender `alerts@<domain>`, and a send-only SMTP user (group, policy `use email-family`, capabilities: SMTP credentials only) | Email Delivery is free up to 100 emails a day (3,000 a month); the quota policy caps it at 95 a day whether or not email is on. Identity is free. |
 | cloudflare | Remotely managed tunnel, its routing (`api.<domain>` to `http://api.filings.svc.cluster.local:8000`), proxied CNAME | Tunnel and DNS are free. |
 | cloudflare | R2 buckets `filings-raw` and `filings-backups` (Standard class), backups expire after 30 days | 10 GB-month of Standard storage free; the expiry keeps backups bounded. |
 | cloudflare | Pages project (root `web/`, `npm ci && npm run build`, output `web/dist`, `VITE_API_BASE_URL`, `GOOGLE_CLIENT_ID`), custom domain `app.<domain>` | Pages is free (500 builds a month); builds run only when `web/**` changes, and previews are off. |
@@ -90,7 +91,10 @@ Four layers, all of which run without credentials:
    `oci_limits_quota`, `oci_budget_budget`, and `oci_budget_alert_rule` (2026-10-25, below),
    which are free and exist to keep everything else free; and `grafana_contact_point` and
    `grafana_notification_policy` (2026-11-29, ADR-0016), where alerts go: Grafana Cloud's free
-   tier includes alerting and its email notifications.
+   tier includes alerting and its email notifications; and `oci_email_email_domain`,
+   `oci_email_dkim`, `oci_email_sender` and `oci_identity_user_capabilities_management`
+   (2026-11-30, ADR-0012), email alerts within Email Delivery's free daily allowance, which the
+   quota caps.
 4. **Tests** (`terraform test`, below) prove the first two layers work: each paid configuration
    (`ocpus = 4`, 24 GB, a non-A1 shape, 250 GB of volumes, Higher Performance storage, `M10`, a
    dedicated Atlas provider, Infrequent Access storage, SSH or Atlas open to the internet) must

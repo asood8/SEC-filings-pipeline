@@ -60,3 +60,10 @@ grafana_url = "https://replace-me.grafana.net"
 # grafana_datasource_uids = { prometheus = "grafanacloud-prom", loki = "grafanacloud-logs", tempo = "grafanacloud-traces" }
 # Who gets an email when an alert fires (without it, alerts reach nobody):
 # grafana_alert_emails = ["you@example.com"]
+
+# Email alerts through OCI Email Delivery (ADR-0012). The SMTP user's email must differ from the
+# other users'; the SPF import id is "<zone id>/<record id>" of the SPF record Cloudflare Email
+# Routing made, if any (Cloudflare API: GET /zones/<zone>/dns_records?type=TXT).
+# email_alerts             = true
+# oci_smtp_user_email      = "you+smtp@example.com"
+# cloudflare_spf_import_id = "<zone id>/<record id>"

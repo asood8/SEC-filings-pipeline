@@ -37,6 +37,9 @@ locals {
   # The Always Free Ampere A1 allowance (brief §9), for the whole tenancy.
   free_a1_ocpus      = 2
   free_a1_memory_gbs = 12
+  # Email Delivery's free allowance is 100 emails a day, 3,000 a month (Oracle's price list);
+  # 95 a day stays under both, even in a 31-day month (2,945).
+  free_emails_per_day = 95
 
   # Services this project doesn't use, each of which can cost money. All of them support quotas
   # (checked with Oracle's Limits API, 2026-10-25). Not here: what the project uses or may need
@@ -104,6 +107,13 @@ locals {
       "set block-storage quota total-storage-gb to ${var.free_block_storage_gbs} ${local.storage_scope}",
       # The boot volume and the data volume.
       "set block-storage quota volume-count to 2 ${local.storage_scope}",
+      # Email alerts (email.tf): sending past the free allowance fails instead of being billed;
+      # one domain, its sender, and none of the dedicated-IP features.
+      "set email-delivery quota max-emails-day to ${local.free_emails_per_day} in tenancy",
+      "set email-delivery quota email-domain-count to 1 in tenancy",
+      "set email-delivery quota approved-sender-count to 2 in tenancy",
+      "set email-delivery quota email-ip-pool-count to 0 in tenancy",
+      "set email-delivery quota email-delivery-config-ip-association-count to 0 in tenancy",
     ],
     [for service in local.unused_services : "zero ${service} quotas in tenancy"],
   )

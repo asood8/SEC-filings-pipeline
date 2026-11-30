@@ -216,3 +216,29 @@ variable "redirect_apex_to_web" {
   type        = bool
   default     = true
 }
+
+variable "spf_includes" {
+  description = "Hosts whose SPF records the domain's one SPF record includes (every service that sends email for the domain). Empty: the module leaves SPF alone."
+  type        = list(string)
+  default     = []
+}
+
+variable "dkim_record" {
+  description = "The DKIM CNAME an email provider gives for the domain ({ name, value }). Null: none."
+  type = object({
+    name  = string
+    value = string
+  })
+  default = null
+}
+
+variable "dmarc_policy" {
+  description = "The domain's DMARC policy (none, quarantine or reject). Null: no DMARC record."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.dmarc_policy == null || contains(["none", "quarantine", "reject"], coalesce(var.dmarc_policy, "none"))
+    error_message = "dmarc_policy must be none, quarantine or reject."
+  }
+}

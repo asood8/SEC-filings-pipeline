@@ -227,6 +227,47 @@ resource "cloudflare_dns_record" "web" {
   comment = "Cloudflare Pages: the filings website (Terraform)"
 }
 
+# --- Email authentication -----------------------------------------------------------------------
+# Mail providers trust email alerts from the domain when its DNS says who may send for it. One SPF
+# record lists every sender: Cloudflare Email Routing's (contact@ forwarding, which made the
+# record first; it was imported, envs/production) and Oracle Email Delivery's. A second SPF
+# record would make both invalid. The DKIM CNAME points at the key Oracle signs with. DMARC tells
+# providers the domain checks both; "none" only asks them to apply their own judgement.
+
+resource "cloudflare_dns_record" "spf" {
+  count = local.has_domain && length(var.spf_includes) > 0 ? 1 : 0
+
+  zone_id = data.cloudflare_zone.main[0].id
+  name    = var.zone_name
+  type    = "TXT"
+  content = "\"v=spf1 ${join(" ", [for host in var.spf_includes : "include:${host}"])} ~all\""
+  ttl     = 1
+  comment = "SPF: who may send email for the domain (Terraform)"
+}
+
+resource "cloudflare_dns_record" "dkim" {
+  count = local.has_domain && var.dkim_record != null ? 1 : 0
+
+  zone_id = data.cloudflare_zone.main[0].id
+  name    = var.dkim_record.name
+  type    = "CNAME"
+  content = var.dkim_record.value
+  proxied = false # DNS only: mail providers look the key up through it
+  ttl     = 1
+  comment = "DKIM: Oracle Email Delivery's signing key (Terraform)"
+}
+
+resource "cloudflare_dns_record" "dmarc" {
+  count = local.has_domain && var.dmarc_policy != null ? 1 : 0
+
+  zone_id = data.cloudflare_zone.main[0].id
+  name    = "_dmarc.${var.zone_name}"
+  type    = "TXT"
+  content = "\"v=DMARC1; p=${var.dmarc_policy}\""
+  ttl     = 1
+  comment = "DMARC (Terraform)"
+}
+
 # --- The bare domain ------------------------------------------------------------------------------
 # People type filingwire.app without the www. A redirect rule (free plan: up to 10) answers at
 # Cloudflare's edge, so the record it hangs on points nowhere: 100:: is the discard prefix,

@@ -288,3 +288,62 @@ run "refuses_a_malformed_domain" {
 
   expect_failures = [var.zone_name]
 }
+
+run "email_authentication_records" {
+  command = plan
+
+  module {
+    source = "../../modules/cloudflare"
+  }
+
+  variables {
+    spf_includes = ["_spf.mx.cloudflare.net", "rp.oracleemaildelivery.com"]
+    dkim_record = {
+      name  = "example-iad-20261130._domainkey.example.com"
+      value = "example-iad-20261130.example.com.dkim.iad1.oracleemaildelivery.com"
+    }
+    dmarc_policy = "none"
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.spf[0].name == "example.com" && cloudflare_dns_record.spf[0].content == "\"v=spf1 include:_spf.mx.cloudflare.net include:rp.oracleemaildelivery.com ~all\""
+    error_message = "One SPF record on the domain must list every sender, quoted as Cloudflare stores TXT records."
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.dkim[0].type == "CNAME" && !cloudflare_dns_record.dkim[0].proxied
+    error_message = "The DKIM CNAME must be DNS only: mail providers resolve the key through it."
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.dmarc[0].name == "_dmarc.example.com" && cloudflare_dns_record.dmarc[0].content == "\"v=DMARC1; p=none\""
+    error_message = "DMARC lives at _dmarc.<domain>."
+  }
+}
+
+run "no_email_records_by_default" {
+  command = plan
+
+  module {
+    source = "../../modules/cloudflare"
+  }
+
+  assert {
+    condition     = length(cloudflare_dns_record.spf) == 0 && length(cloudflare_dns_record.dkim) == 0 && length(cloudflare_dns_record.dmarc) == 0
+    error_message = "Without email settings the module leaves SPF, DKIM and DMARC alone."
+  }
+}
+
+run "refuses_an_unknown_dmarc_policy" {
+  command = plan
+
+  module {
+    source = "../../modules/cloudflare"
+  }
+
+  variables {
+    dmarc_policy = "monitor"
+  }
+
+  expect_failures = [var.dmarc_policy]
+}

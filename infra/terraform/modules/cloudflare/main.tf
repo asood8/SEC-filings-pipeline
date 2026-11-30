@@ -249,7 +249,7 @@ resource "cloudflare_dns_record" "dkim" {
   count = local.has_domain && var.dkim_record != null ? 1 : 0
 
   zone_id = data.cloudflare_zone.main[0].id
-  name    = var.dkim_record.name
+  name    = trimsuffix(var.dkim_record.name, ".") # Oracle's ends in a dot; Cloudflare stores none
   type    = "CNAME"
   content = var.dkim_record.value
   proxied = false # DNS only: mail providers look the key up through it

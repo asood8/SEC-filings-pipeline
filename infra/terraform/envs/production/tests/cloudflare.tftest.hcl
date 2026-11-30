@@ -299,7 +299,7 @@ run "email_authentication_records" {
   variables {
     spf_includes = ["_spf.mx.cloudflare.net", "rp.oracleemaildelivery.com"]
     dkim_record = {
-      name  = "example-iad-20261130._domainkey.example.com"
+      name  = "example-iad-20261130._domainkey.example.com." # as Oracle gives it
       value = "example-iad-20261130.example.com.dkim.iad1.oracleemaildelivery.com"
     }
     dmarc_policy = "none"
@@ -313,6 +313,11 @@ run "email_authentication_records" {
   assert {
     condition     = cloudflare_dns_record.dkim[0].type == "CNAME" && !cloudflare_dns_record.dkim[0].proxied
     error_message = "The DKIM CNAME must be DNS only: mail providers resolve the key through it."
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.dkim[0].name == "example-iad-20261130._domainkey.example.com"
+    error_message = "The DKIM name without Oracle's trailing dot, as Cloudflare stores it (or every plan rewrites it)."
   }
 
   assert {

@@ -23,6 +23,7 @@ from filings_common.consumer import (
     run_consumer,
     topic_depth,
 )
+from filings_common.events import Topic
 from filings_common.health import Heartbeat
 from filings_common.kafka import KafkaPublisher, ensure_topics
 from filings_common.outbox import OutboundMessage
@@ -440,6 +441,24 @@ def test_settled_messages_are_counted_by_group_and_topic(measured: Any) -> None:
     group = {"messaging.consumer.group.name": "parser", "messaging.destination.name": TOPIC}
     assert measured.attribute_sets("filings.consumer.messages") == [group]
     assert measured.total("filings.consumer.messages", group) == 2
+
+
+def test_a_topic_enum_and_the_brokers_topic_string_are_one_series(measured: Any) -> None:
+    # Services pass Topic members; the broker gives the topic as a plain string. The SDK keeps
+    # those apart, and production then showed the count stuck at 0 (2026-11-30).
+    assert TOPIC == Topic.FILINGS_DISCOVERED
+    stop = threading.Event()
+    run_consumer(
+        FakeSource(stop, message(0, "a"), message(1, "b")),
+        Topic.FILINGS_DISCOVERED,
+        lambda received: None,
+        RecordingPublisher(),
+        stop,
+        consumer_group="parser",
+        offsets_interval=0,
+    )
+    assert measured.values("filings.consumer.messages") == [2]
+    assert measured.values("filings.dlq.messages") == [0]
 
 
 @pytest.mark.integration

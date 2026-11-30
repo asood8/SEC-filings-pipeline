@@ -63,6 +63,10 @@ EXPECTED: dict[str, int | None] = {
     # The guardrails.
     "Quota": 1,
     "Budget": 1,
+    # Email alerts (modules/oci/email.tf): free within the quota's daily cap.
+    "EmailDomain": 1,
+    "EmailDkim": 1,
+    "EmailSender": 1,
     # Identity: free.
     "App": None,
     "Compartment": None,
@@ -79,6 +83,8 @@ REQUIRED_STATEMENTS = (
     "zero compute-memory quotas in tenancy",
     "zero block-storage quotas in tenancy",
     "zero database quotas in tenancy",
+    # Email Delivery bills past its free 100 a day.
+    "set email-delivery quota max-emails-day to 95 in tenancy",
 )
 
 

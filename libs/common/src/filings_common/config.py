@@ -310,8 +310,9 @@ class OciInventorySettings(BaseSettings):
     private_key: SecretStr  # PEM
     quota_name: str = "filings-always-free"
     budget_name: str = "filings-stay-free"
-    # The policy has 44 statements, or 46 once storage is pinned to one availability domain.
-    min_quota_statements: int = 44
+    # The policy has 49 statements (44 before the email cap of 2026-11-30); pinning storage to one
+    # availability domain changes their wording, not their number.
+    min_quota_statements: int = 49
     max_budget: float = 1.0
 
 

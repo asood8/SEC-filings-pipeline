@@ -62,6 +62,25 @@ variable "grafana_alert_emails" {
   sensitive   = true
 }
 
+variable "email_alerts" {
+  description = "Send email alerts through OCI Email Delivery from the domain: the email domain, DKIM, sender, a send-only SMTP user, and the SPF/DKIM/DMARC records (ADR-0012)."
+  type        = bool
+  default     = false
+}
+
+variable "oci_smtp_user_email" {
+  description = "Email of the send-only SMTP user (Oracle requires one per user, different from other users'). Set in production.tfvars."
+  type        = string
+  default     = null
+  sensitive   = true
+}
+
+variable "cloudflare_spf_import_id" {
+  description = "<zone id>/<record id> of an SPF record that already exists (Cloudflare Email Routing makes one), imported so Terraform owns the domain's only SPF record. Set in production.tfvars; null once imported or if none exists."
+  type        = string
+  default     = null
+}
+
 variable "oci_pin_storage_to_availability_domain" {
   description = "Allow block storage only in the VM's availability domain. Set it to true once the VM exists (ADR-0018)."
   type        = bool

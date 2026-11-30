@@ -209,6 +209,25 @@ kubectl create secret generic oci-inventory -n filings --dry-run=client -o yaml 
   | kubeseal --cert "$cert" --format yaml > "$out/oci-inventory.yaml"
 ```
 
+## Email alerts
+
+`email_alerts = true` (production.tfvars, with `oci_smtp_user_email` and, the first time,
+`cloudflare_spf_import_id`) sets up OCI Email Delivery (ADR-0012): the domain, its DKIM key, the
+approved sender `alerts@<domain>`, a user that can hold SMTP credentials and do nothing else, and
+the SPF, DKIM and DMARC records. The quota policy caps sending at 95 a day in every case, under
+Oracle's free 100. The SMTP credentials are made by hand, so their password never enters the
+state:
+
+1. In the console: Identity & Security, Domains, Default, User management, Users, `filings-smtp`;
+   SMTP credentials (under "Tokens and keys" in the newer console), Generate credentials. The
+   password is shown once.
+2. Put both in `~/.config/filings/production.env` as `EMAIL_SMTP_USERNAME` and
+   `EMAIL_SMTP_PASSWORD`, then seal them as the `smtp` Secret (below) and set the notifier's
+   `EMAIL_BACKEND=smtp` with `terraform output email` (deploy/k8s/overlays/production/config.env).
+
+DKIM shows as active in the console (Email Delivery, Email Domains) once Oracle has seen the
+CNAME, usually within hours. Before that, mail is sent but unsigned.
+
 ## Secrets into the cluster
 
 Terraform's generated secrets reach the cluster as SealedSecrets committed to git, never through

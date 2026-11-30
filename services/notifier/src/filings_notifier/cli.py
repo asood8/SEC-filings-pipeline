@@ -60,6 +60,8 @@ class EmailSettings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
     sender: str | None = None
+    # Where replies go: the sender's address takes no mail (production: the site's contact address).
+    reply_to: str | None = None
 
 
 def email_sender(settings: EmailSettings) -> Sender:
@@ -77,6 +79,7 @@ def email_sender(settings: EmailSettings) -> Sender:
         username=settings.smtp_username,
         password=settings.smtp_password.get_secret_value(),
         sender=settings.sender,
+        reply_to=settings.reply_to or None,
     )
 
 

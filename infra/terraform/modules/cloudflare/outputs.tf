@@ -38,3 +38,8 @@ output "r2_backup_bucket" {
   description = "Name of the backups bucket."
   value       = cloudflare_r2_bucket.backups.name
 }
+
+output "zone_id" {
+  description = "The zone's ID, null without a domain."
+  value       = local.has_domain ? data.cloudflare_zone.main[0].id : null
+}

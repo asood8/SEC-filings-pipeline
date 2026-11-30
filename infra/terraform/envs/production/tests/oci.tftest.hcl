@@ -394,6 +394,16 @@ run "quotas_cap_the_tenancy_at_the_free_allowance" {
   }
 
   assert {
+    condition = alltrue([
+      for statement in [
+        "set email-delivery quota max-emails-day to 95 in tenancy",
+        "set email-delivery quota email-ip-pool-count to 0 in tenancy",
+      ] : contains(oci_limits_quota.always_free.statements, statement)
+    ])
+    error_message = "Email Delivery must be capped under its free 100 a day (3,000 a month), with or without email alerts."
+  }
+
+  assert {
     condition     = oci_limits_quota.always_free.compartment_id == "ocid1.tenancy.oc1..mock"
     error_message = "Quotas live in the root compartment, so they cover the whole tenancy."
   }
@@ -496,4 +506,72 @@ run "a_budget_alerts_at_the_first_cent" {
     condition     = oci_budget_alert_rule.forecast[0].type == "FORECAST" && oci_budget_alert_rule.forecast[0].threshold == 100
     error_message = "A second alert when the month's forecast reaches the budget."
   }
+}
+
+run "email_alerts_get_a_domain_a_sender_and_a_send_only_user" {
+  command = plan
+
+  module {
+    source = "../../modules/oci"
+  }
+
+  variables {
+    email_domain    = "example.com"
+    dkim_selector   = "example-iad-20261130"
+    smtp_user_email = "smtp@example.com"
+  }
+
+  assert {
+    condition     = oci_email_email_domain.main[0].name == "example.com" && oci_email_dkim.main[0].name == "example-iad-20261130"
+    error_message = "The domain and its DKIM key must be created."
+  }
+
+  assert {
+    condition     = oci_email_sender.alerts[0].email_address == "alerts@example.com"
+    error_message = "The one approved sender is alerts@<domain>."
+  }
+
+  assert {
+    condition = (
+      oci_identity_user_capabilities_management.smtp[0].can_use_smtp_credentials
+      && !oci_identity_user_capabilities_management.smtp[0].can_use_api_keys
+      && !oci_identity_user_capabilities_management.smtp[0].can_use_auth_tokens
+      && !oci_identity_user_capabilities_management.smtp[0].can_use_console_password
+      && !oci_identity_user_capabilities_management.smtp[0].can_use_customer_secret_keys
+    )
+    error_message = "The SMTP user may hold SMTP credentials and nothing else."
+  }
+
+  assert {
+    condition     = tolist(oci_identity_policy.smtp[0].statements) == tolist(["allow group filings-smtp to use email-family in tenancy"])
+    error_message = "The SMTP user's group may only send email."
+  }
+}
+
+run "without_an_email_domain_nothing_is_set_up_for_email" {
+  command = plan
+
+  module {
+    source = "../../modules/oci"
+  }
+
+  assert {
+    condition     = length(oci_email_email_domain.main) == 0 && length(oci_identity_user.smtp) == 0 && output.email == null
+    error_message = "Without email_domain there is no email setup."
+  }
+}
+
+run "refuses_email_without_a_dkim_selector" {
+  command = plan
+
+  module {
+    source = "../../modules/oci"
+  }
+
+  variables {
+    email_domain    = "example.com"
+    smtp_user_email = "smtp@example.com"
+  }
+
+  expect_failures = [oci_email_email_domain.main]
 }

@@ -3,7 +3,8 @@ import logging
 import smtplib
 import ssl
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import Any, ClassVar
 
 import httpx2
@@ -181,11 +182,20 @@ def test_smtp_email(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
     FakeSmtp.sent, FakeSmtp.refuse = [], False
     sender = SmtpEmailSender(
-        host="smtp", port=587, username="u", password="p", sender="alerts@example.com"
+        host="smtp",
+        port=587,
+        username="u",
+        password="p",
+        sender="Filingwire <alerts@example.com>",
+        reply_to="contact@example.com",
     )
     sender.send("ops@example.com", ALERT)
     [message] = FakeSmtp.sent
     assert message["Subject"] == f"[AAPL] {ALERT.headline}"
+    assert message["Reply-To"] == "contact@example.com"
+    # Date and Message-ID, which spam filters expect; the ID in the sender's own domain.
+    assert parsedate_to_datetime(message["Date"]).utcoffset() == timedelta(0)
+    assert message["Message-ID"].endswith("@example.com>")
     assert ALERT.url in message.get_content()
     # The mail server's certificate and name are checked (smtplib's default checks neither).
     assert FakeSmtp.tls is not None

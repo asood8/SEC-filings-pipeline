@@ -10,6 +10,8 @@
 
 locals {
   repo_root = "${path.root}/../../../.."
+  # Email alerts (ADR-0012): OCI Email Delivery, sending from the domain.
+  email = var.email_alerts && var.domain != null
 }
 
 module "oci" {
@@ -31,6 +33,10 @@ module "oci" {
   inventory_public_key_path          = var.oci_inventory_public_key_path
   inventory_user_email               = var.oci_inventory_user_email
 
+  email_domain    = local.email ? var.domain : null
+  dkim_selector   = local.email ? "filingwire-iad-20261130" : null
+  smtp_user_email = var.oci_smtp_user_email
+
   freeform_tags = {
     project    = "sec-filings-pipeline"
     managed-by = "terraform"
@@ -51,6 +57,12 @@ module "cloudflare" {
   google_client_id         = var.google_client_id
   # The same Node.js as CI and local development.
   node_version = trimspace(file("${local.repo_root}/web/.nvmrc"))
+
+  # Cloudflare Email Routing (contact@ forwarding) and, with email alerts, Oracle Email Delivery's
+  # SPF for the Americas regions (docs.oracle.com, "Configuring SPF").
+  spf_includes = local.email ? ["_spf.mx.cloudflare.net", "rp.oracleemaildelivery.com"] : []
+  dkim_record  = local.email ? module.oci.email.dkim_record : null
+  dmarc_policy = local.email ? "none" : null
 }
 
 module "atlas" {

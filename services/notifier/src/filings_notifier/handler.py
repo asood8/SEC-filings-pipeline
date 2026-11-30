@@ -97,9 +97,13 @@ class NotificationHandler:
         site_url: str | None = None,
         api_url: str | None = None,
         unsubscribe_secret: str | None = None,
+        email_daily_limit: int | None = None,
     ) -> None:
         self._sessions = sessions
         self._senders = senders
+        # At most this many emails in any 24 hours (EMAIL_DAILY_LIMIT): Email Delivery bills past
+        # its free 100 a day. Oracle's quota caps it too, but doesn't report what it counts.
+        self._email_daily_limit = email_daily_limit
         # The website's address (ALERTS_SITE_URL): alerts link its page for the filing or call.
         self._site_url = site_url.rstrip("/") if site_url else None
         # Email alerts' one-click unsubscribe (ADR-0012): the API's address (ALERTS_API_URL) and
@@ -261,6 +265,12 @@ class NotificationHandler:
             )
         return outcome != "retry"
 
+    def _email_limit_reached(self, session: Session) -> bool:
+        """Whether the last 24 hours' sent emails reach the limit: a rolling day, so no calendar
+        day can pass it either."""
+        limit = self._email_daily_limit
+        return limit is not None and _emails_sent_since(session, 24) >= limit
+
     def _deliver_once(
         self, subscription_id: int, alert: Alert, span: Span
     ) -> tuple[DeliveryOutcome, Channel | None]:
@@ -299,6 +309,12 @@ class NotificationHandler:
             try:
                 if not target_is_valid(subscription.channel, subscription.target):
                     raise PermanentDeliveryError(f"invalid {subscription.channel} target")
+                if channel is Channel.EMAIL and self._email_limit_reached(session):
+                    # Failed, not retried: retrying would only dead-letter the event, and the
+                    # other channels' alerts still go out.
+                    raise PermanentDeliveryError(
+                        f"the daily email limit ({self._email_daily_limit}) is reached"
+                    )
                 reason = alert_reason(
                     alert.form_type,
                     alert.ticker,
@@ -334,6 +350,22 @@ class NotificationHandler:
             notification.sent_at = sa.func.now()
             notification.last_error = None
             return "sent", channel
+
+
+def _emails_sent_since(session: Session, hours: int) -> int:
+    return (
+        session.scalar(
+            sa.select(sa.func.count())
+            .select_from(Notification)
+            .join(Subscription, Subscription.id == Notification.subscription_id)
+            .where(
+                Subscription.channel == Channel.EMAIL,
+                Notification.status == NotificationStatus.SENT,
+                Notification.sent_at >= sa.func.now() - sa.func.make_interval(0, 0, 0, 0, hours),
+            )
+        )
+        or 0
+    )
 
 
 def _trade_lines(session: Session, accession_no: str) -> list[TradeLine]:

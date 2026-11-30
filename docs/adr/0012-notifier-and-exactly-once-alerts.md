@@ -219,6 +219,13 @@ Alternatives: Cloudflare Email Routing only forwards mail to verified addresses;
 service (Resend, Brevo, Amazon SES) would be a new account and credentials for the same free
 volume.
 
+Turned on 2026-11-30. Oracle accepted the quota statement but reports no usage for
+`max-emails-day` (its resource-availability API returns nothing for that limit, while it does for
+the others), so its enforcement couldn't be checked. The notifier keeps its own limit too:
+`EMAIL_DAILY_LIMIT` (90) emails in any 24 hours, counted from the notifications table, past which
+an email alert fails with that reason (retrying would only dead-letter the event, and the other
+channels' alerts still go out).
+
 ## Alternatives considered
 
 - **Dedupe in Redis.** It's lost on eviction or restart, and can't show what was delivered. The

@@ -195,6 +195,53 @@ def test_alerts_each_matching_subscription_exactly_once(
     assert filing_status(clean_db) is FilingStatus.NOTIFIED
 
 
+def test_email_alerts_stop_at_the_daily_limit(clean_db: Engine, world: dict[str, int]) -> None:
+    # Email Delivery bills past its free 100 a day: past the limit (any 24 hours), an email alert
+    # fails with the reason instead, and the other channels' alerts still go out.
+    with session_factory(clean_db).begin() as session:
+        session.add(
+            Notification(
+                subscription_id=world["apple"],
+                accession_no=FORM4,
+                status=NotificationStatus.SENT,
+                sent_at=sa.func.now() - sa.text("interval '23 hours'"),
+            )
+        )
+    fakes = senders()
+    handler = NotificationHandler(session_factory(clean_db), fakes, email_daily_limit=1)
+    handler(ready_event(world["summary_id"]))
+
+    assert fakes[Channel.EMAIL].sent == []
+    assert fakes[Channel.DISCORD].sent == [(DISCORD, FORM4)]
+    assert notifications(clean_db)[world["berkshire_email"]][0] is NotificationStatus.FAILED
+    with session_factory(clean_db)() as session:
+        failed = session.scalars(
+            sa.select(Notification.last_error).where(
+                Notification.subscription_id == world["berkshire_email"]
+            )
+        ).one()
+    assert failed == "the daily email limit (1) is reached"
+
+
+def test_emails_older_than_a_day_dont_count_toward_the_limit(
+    clean_db: Engine, world: dict[str, int]
+) -> None:
+    with session_factory(clean_db).begin() as session:
+        session.add(
+            Notification(
+                subscription_id=world["apple"],
+                accession_no=FORM4,
+                status=NotificationStatus.SENT,
+                sent_at=sa.func.now() - sa.text("interval '25 hours'"),
+            )
+        )
+    fakes = senders()
+    NotificationHandler(session_factory(clean_db), fakes, email_daily_limit=1)(
+        ready_event(world["summary_id"])
+    )
+    assert fakes[Channel.EMAIL].sent == [("ops@example.com", FORM4)]
+
+
 def test_transient_failures_retry_only_what_is_pending(
     clean_db: Engine, world: dict[str, int]
 ) -> None:

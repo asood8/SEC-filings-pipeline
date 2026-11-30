@@ -62,7 +62,8 @@ export function PrivacyPage() {
           Cloudflare delivers the website and carries requests to the server;
         </li>
         <li>
-          Oracle Cloud hosts the server and the database that holds accounts;
+          Oracle Cloud hosts the server and the database that holds accounts,
+          and sends the email alerts (your address and the alert);
         </li>
         <li>Google verifies who you are when you sign in;</li>
         <li>

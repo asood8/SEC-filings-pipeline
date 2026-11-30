@@ -6,4 +6,4 @@ export const SITE_NAME = 'Filingwire'
 export const CONTACT_EMAIL = 'contact@filingwire.app'
 
 /** When the privacy policy and the terms last changed. */
-export const POLICIES_UPDATED = 'November 11, 2026'
+export const POLICIES_UPDATED = 'November 30, 2026'

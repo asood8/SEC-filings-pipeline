@@ -3,9 +3,9 @@
 import logging
 import signal
 import threading
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import AnyHttpUrl, SecretStr, field_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from filings_common.config import DatabaseSettings, KafkaSettings, UnsubscribeSettings
@@ -62,6 +62,8 @@ class EmailSettings(BaseSettings):
     sender: str | None = None
     # Where replies go: the sender's address takes no mail (production: the site's contact address).
     reply_to: str | None = None
+    # Emails sent in any 24 hours, at most: under Email Delivery's free 100 a day (ADR-0012).
+    daily_limit: int = Field(default=90, ge=1)
 
 
 def email_sender(settings: EmailSettings) -> Sender:
@@ -88,10 +90,11 @@ def main() -> int:
     telemetry = setup_telemetry(PROCESS_NAME)
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     kafka = KafkaSettings()
+    email = EmailSettings()
     senders: dict[Channel, Sender] = {
         Channel.DISCORD: DiscordSender(),
         Channel.SLACK: SlackSender(),
-        Channel.EMAIL: email_sender(EmailSettings()),
+        Channel.EMAIL: email_sender(email),
     }
 
     stop = threading.Event()
@@ -104,10 +107,11 @@ def main() -> int:
         sessions = session_factory(engine)
         alerts = AlertSettings()
         secret = UnsubscribeSettings().secret
-        links: dict[str, str | None] = {
+        links: dict[str, Any] = {
             "site_url": str(alerts.site_url) if alerts.site_url is not None else None,
             "api_url": str(alerts.api_url) if alerts.api_url is not None else None,
             "unsubscribe_secret": secret.get_secret_value() if secret is not None else None,
+            "email_daily_limit": email.daily_limit,
         }
         run_consumer(
             make_consumer(kafka.bootstrap_servers, CONSUMER_GROUP),

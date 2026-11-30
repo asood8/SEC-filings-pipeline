@@ -29,6 +29,7 @@ applying, reaching the cluster, Terraform state).
 - [Deploys and rollbacks](#deploys-and-rollbacks)
 - [Pausing Argo CD for hands-on work](#pausing-argo-cd-for-hands-on-work)
 - [Rotating secrets](#rotating-secrets)
+- [Email alerts: delivery and the daily limit](#email-alerts-delivery-and-the-daily-limit)
 - [Dependency audit fails](#dependency-audit-fails)
 - [Updating a GitHub Action](#updating-a-github-action)
 - [Dependency update pull requests](#dependency-update-pull-requests)
@@ -457,6 +458,34 @@ kubectl apply -k deploy/argocd
 kubectl -n filings patch cronjob discovery -p '{"spec":{"suspend":false}}'
 kubectl -n filings patch cronjob load-companies -p '{"spec":{"suspend":false}}'
 ```
+
+## Email alerts: delivery and the daily limit
+
+Email alerts go out through Oracle Cloud Email Delivery from `Filingwire <alerts@filingwire.app>`
+(replies go to contact@), signed with DKIM (ADR-0012). Two limits keep it inside the free 100 a
+day: the notifier sends at most `EMAIL_DAILY_LIMIT` (90) in any 24 hours and marks the rest
+failed ("the daily email limit (90) is reached"), and Oracle's quota stops at 95 a day.
+
+```
+kubectl -n filings logs deploy/notifier --since=24h | grep -i "email\|smtp"
+kubectl -n filings exec -i postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT n.status, n.last_error, count(*)
+FROM notifications n JOIN subscriptions s ON s.id = n.subscription_id
+WHERE s.channel = 'email' AND n.created_at > now() - interval '2 days'
+GROUP BY 1, 2;
+SQL
+```
+
+- **The limit was reached:** someone's alerts match more than 90 filings a day (a keyword alert on
+  every company, in earnings season). Those emails are lost, not delayed; the Discord and Slack
+  ones still go. Raising the limit costs money past 100 a day, so narrow the alert instead.
+- **SMTP 535 (authentication):** the credentials were revoked or rotated. Make new ones for
+  `filings-smtp` (infra/terraform/README.md, "Email alerts") and reseal the `smtp` Secret.
+- **Mail lands in spam:** check the console's Email Delivery, Email Domains page shows DKIM
+  active, and that `dig TXT filingwire.app` has one SPF record including
+  `rp.oracleemaildelivery.com`.
+- **Turn email off:** `EMAIL_BACKEND=log` and `API_EMAIL_ALERTS=false` in
+  deploy/k8s/overlays/production/config.env.
 
 ## Rotating secrets
 

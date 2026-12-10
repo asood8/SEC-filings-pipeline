@@ -1,0 +1,81 @@
+"""`filings-timeline`: build the dataset of companies' filing timelines (ADR-0024).
+
+    filings-timeline download [--refresh]   # SEC's bulk files, through the EDGAR client
+    filings-timeline build                  # the dataset, from the downloads (no network)
+    filings-timeline stats                  # a report on the dataset (report.md)
+
+Everything lives under `--data-dir` (default ~/.cache/filings/timeline): `raw/` for the
+downloads (a few GB), `dataset/` for the output. Downloading needs the SEC settings
+(SEC_CONTACT_EMAIL) and Valkey for the shared rate limit, like discovery.
+"""
+
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+from filings_timeline.sources import RawFiles
+
+DEFAULT_DATA_DIR = Path.home() / ".cache" / "filings" / "timeline"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="filings-timeline", description=__doc__.split("\n")[0])
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    commands = parser.add_subparsers(dest="command", required=True)
+    download = commands.add_parser("download", help="fetch SEC's bulk files")
+    download.add_argument(
+        "--refresh",
+        action="store_true",
+        help="fetch the submissions archive and the newest quarter again",
+    )
+    build_command = commands.add_parser("build", help="build the dataset from the downloads")
+    build_command.add_argument(
+        "--min-periodic",
+        type=int,
+        default=None,
+        help="annual or quarterly reports since 2006 a company needs to be included (default 4)",
+    )
+    commands.add_parser("stats", help="write a report on the dataset")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+
+    raw = RawFiles(args.data_dir / "raw")
+    dataset = args.data_dir / "dataset"
+    if args.command == "download":
+        return _download(raw, refresh=args.refresh)
+    if args.command == "build":
+        from filings_timeline.build import MIN_PERIODIC, build
+
+        build(raw, dataset, min_periodic=args.min_periodic or MIN_PERIODIC)
+        return 0
+    from filings_timeline.stats import write_report
+
+    report = write_report(dataset)
+    print(report.read_text())
+    print(f"(written to {report})", file=sys.stderr)
+    return 0
+
+
+def _download(raw: RawFiles, *, refresh: bool) -> int:
+    # Imported here, so the rest of the command needs neither Redis nor the SEC settings.
+    import redis
+
+    from filings_common.config import EdgarSettings, RedisSettings
+    from filings_common.edgar import EdgarClient
+    from filings_timeline.sources import download
+
+    client = EdgarClient.from_settings(
+        EdgarSettings(), redis.Redis.from_url(RedisSettings().redis_url)
+    )
+    with client:
+        result = download(client, raw, refresh=refresh)
+    print(
+        f"downloaded {len(result.fetched)} files ({result.bytes / 1e9:,.2f} GB); "
+        f"{result.kept} already there"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

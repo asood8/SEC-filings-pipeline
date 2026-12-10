@@ -44,6 +44,7 @@ files = ["libs", "services", "scripts", "tests", "conftest.py"]
 explicit_package_bases = true
 mypy_path = [
     "libs/common/src",
+    "libs/timeline/src",
     "services/api/src",
     "services/discovery/src",
     "services/notifier/src",

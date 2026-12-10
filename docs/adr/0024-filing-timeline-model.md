@@ -1,0 +1,149 @@
+# ADR-0024: A learned model of companies' filing timelines
+
+- **Status:** Accepted (2026-12-10)
+- **Date:** 2026-12-10
+
+## Context
+
+Filingwire shows every filing from its watchlist the same way, and an alert can't tell a routine
+filing from a surprising one. Most insider trades are planned sales, shares withheld for tax, or
+awards; most 8-Ks are scheduled earnings releases. What makes a filing worth attention is how it
+compares with what this company and its insiders usually file, and when.
+
+SEC's own data describes that history: every company's list of filings (form, acceptance time,
+and for 8-Ks the item numbers) and, since 2006, structured data sets of every Form 3, 4 and 5.
+That is millions of events across thousands of companies, free, and needs no stock prices.
+
+## Decision
+
+Build a model of each company's **filing timeline** in six phases, each its own pull request
+with tests:
+
+| Phase | What |
+|---|---|
+| 0 | The dataset: `filings-timeline download`, `build`, `stats` (package `libs/timeline`) |
+| 1 | Classical baselines (constant rates, an earnings-calendar model, a Hawkes process) and the evaluation harness |
+| 2 | The neural model, trained on Kaggle |
+| 3 | Production scoring: a `company_events` table written by discovery, numpy inference, scores saved by the parser |
+| 4 | API, website and an "only unusual filings" alert filter |
+| 5 | Nightly forecasts and company embeddings, Grafana, the runbook |
+
+**The data (phase 0).** One event per filing a company makes about itself (10-K, 10-Q, proxy
+statements, registrations, delisting...), one per 8-K item, and one per Form 3/4/5 whose issuer is
+the company, with the Form 4's details: what kind of trade, the insider's role, its value, the
+share of their holdings it moves, whether it was under a 10b5-1 plan, and whether it was filed
+late. Times are SEC acceptance times. The sources are two of SEC's bulk files: the nightly
+archive of every company's filing list, and the quarterly insider data sets: about 85 requests
+in all, through the shared EDGAR client, instead of one request per company.
+
+- **What is left out, and why:**
+  - ownership schedules filed by other people about the company (13D, 13G): asset managers
+    file thousands a year about the companies they hold, and a company's filing list doesn't
+    say who filed them;
+  - prospectus supplements and free-writing prospectuses (one bank filed 39,517 structured-note
+    supplements), which would drown everything else;
+  - SEC comment letters and the company's replies, which are published weeks after their date
+    (a model would see them early);
+  - Form 144 and annual reports to shareholders (ARS), electronic only in recent years, so
+    their counts jump for reasons that have nothing to do with the companies;
+  - amendments of registration statements, proxy statements and tender offer schedules (the
+    first filing marks the event), employee plans' annual reports (11-K), conflict-minerals
+    reports (SD), and forms of foreign issuers and investment managers (6-K, 13F).
+
+  Merger and tender-offer filings (425, Schedule TO, 14D-9, 13E-3) are kept, whichever side of
+  the deal the company is on: they are among the events most worth predicting.
+- **Companies** are every issuer in the insider data sets since 2006 with at least four annual
+  or quarterly reports since 2006, including companies that later stopped filing, so the model
+  isn't trained only on survivors. Form 4s come from the insider data sets by issuer, not from
+  the company's own filing list, which also holds the Form 4s it files as a holder of other
+  companies' shares (4,072 in one company's list).
+- **The dataset ends where the newest insider data set ends** (the end of its quarter), so its
+  last weeks don't hold company filings without the insider filings beside them.
+- **Splits by time, never at random:** train 2006–2021, validate 2022–2023, test 2024 onward.
+
+**The model (phase 2)** is a small causal transformer over a company's last events (about
+2–4 million parameters), predicting the time to the next event, its type given that time, and
+its details: a neural temporal point process. It is trained with PyTorch, which lives in a
+dependency group of its own (`ml`) and never in an image, on **Kaggle's free notebooks**
+(training only; the data uploaded there is public SEC data, and no secret goes there).
+
+**The gate.** Phase 3 starts only if, on the test years, the neural model gives the
+non-routine events (everything but 10-K, 10-Q, earnings 8-Ks and proxy statements) a mean
+negative log-likelihood at least 0.05 nats lower than the Hawkes baseline (about 5% more
+probability on what actually happened), with calibration no worse. Otherwise the Hawkes model
+ships instead.
+
+**In production** the services get **numpy** (one new dependency) and run the model with a
+plain numpy forward pass, checked against PyTorch by a parity test. The weights (about 10 MB)
+are published as a **GitHub Release asset**, with their SHA-256 pinned in the repository; the
+image build downloads them and checks the hash. A filing whose scoring fails is saved without a
+score: the model never stops the pipeline.
+
+**Forecasts of adverse events are shown**, on the company page only, with careful wording:
+
+- They describe filings, never conduct: "8-Ks reporting that past financial statements can no
+  longer be relied on followed timelines like this one within 90 days in 2% of cases", never
+  "X may restate its financials".
+- Each number stands next to its base rate (all companies, and the company's industry) and the
+  model's measured calibration for that event type; small numbers are shown as "under 1%".
+- Only event types whose forecasts passed the calibration check on the test years are shown.
+- Never in alerts, and no ranking of companies by an adverse forecast.
+- The About page explains what the numbers are and aren't. They are not investment advice.
+
+### Phase 0 result (2026-12-10)
+
+- **7,647,065 events from 16,800 companies**, January 2006 to September 2026: train 6.03 million
+  events (15,970 companies), validation 0.70 million (7,325), test 0.91 million (6,745). 11,235 of
+  the companies stopped filing before 2026. Form 3/4/5 filings are 57% of the events.
+- The downloads are 2.4 GB (85 requests). The build takes 7 minutes and 1.3 GB of memory from
+  the zips, 2 minutes once each quarter's table is cached; the dataset is 55 MB.
+- **Checks.** 8-Ks are accepted mostly between 4 and 6 pm Eastern (51%) and between 6 and 10 am
+  (23%), never between midnight and 6 am: acceptance times are read in the right time zone.
+  42% of sales before April 2023 say in a footnote that they were under a 10b5-1 plan (48% by
+  the checkbox since); footnotes that mention a plan only to deny it are under 0.5% of mentions.
+  15 insider filings have no entry in their issuer's filing list and are timed by their date.
+- `filings-timeline stats` writes the full report (event types, gaps, Form 4 details) next to
+  the dataset.
+
+### In plain language
+
+- **A point process** is a model of when things happen. Instead of predicting a value, it
+  predicts how likely an event is at each moment, given everything before it. A **Hawkes
+  process** is the classical kind in which each event makes more events likely for a while
+  (one insider's purchase makes a second insider's purchase more likely).
+- **A transformer** is the neural network behind language models. Here its "words" are events,
+  so it learns patterns such as "this company's insiders sell in the two weeks after earnings"
+  without being told.
+- **numpy** is Python's standard library for arrays of numbers. **PyTorch** is a library for
+  training neural networks; it is large, so it's only installed where the model is trained.
+- **Kaggle** (owned by Google) offers free notebooks with a GPU, limited to a number of hours a
+  week, with no payment details.
+- **A GitHub Release asset** is a file attached to a tagged release of the repository: free,
+  public, and kept out of git history.
+
+## Alternatives considered
+
+- **The Hawkes model alone.** Simpler and easier to explain, but it can't learn interactions
+  between event types that nobody wrote down. It is built anyway, as the baseline the neural
+  model has to beat.
+- **Gradient-boosted trees on hand-made features.** Strong on tabular data, but every feature
+  ("days since the last purchase") would be written by hand, and they give no likelihood to
+  compare with the baselines.
+- **One request per company to SEC's submissions API** instead of the bulk archive: more than
+  20,000 requests (one per issuer, plus the older pages of long histories), over an hour at the
+  shared limit of 5 a second, against one.
+- **Training on the laptop's CPU.** Possible for a model this size, but slow to iterate on;
+  Kaggle's GPU is free.
+- **Weights in git, Git LFS, R2 or Hugging Face.** In git, every retrain adds megabytes to the
+  history; LFS has a small free quota; R2 would need a public bucket or a credential in CI;
+  Hugging Face is one more account. A release asset needs none of these.
+
+## Consequences
+
+- One more workspace package (`filings-timeline`) and, from phase 3, numpy in the parser and
+  discovery images.
+- 2.4 GB of downloads on the laptop (in `~/.cache/filings/timeline`, not in the repository).
+- The model has to be retrained as new quarters arrive (phase 5 adds a calibration check that
+  says when it has drifted).
+- Forecasts of adverse events about named companies carry a reputational risk; the wording rules
+  above are the mitigation, and they are part of the review of phase 4.

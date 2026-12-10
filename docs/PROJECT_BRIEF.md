@@ -174,6 +174,15 @@ Each phase ends with something runnable, tests passing, and docs updated. Check 
   - Backups, data retention, runbook. _Done: the nightly backup CronJob and a restore drill (`make backup-drill`), outbox pruning and a retention and capacity analysis (runbook, "Capacity planning", with every regular query measured on 10 years of synthetic data for 500 companies and the slow ones fixed), and the runbook (`docs/runbook.md`). The first production backup and restore drill wait for Phase 7._
   - README with architecture diagram and real metrics, ADRs complete. _The README has the diagram and the load-test and benchmark numbers; production metrics wait for Phase 7; ADR-0018 and ADR-0019 were accepted on 2026-10-22._
 
+- [ ] **Phase 9: Timeline model** ([ADR-0024](adr/0024-filing-timeline-model.md)).
+  - [x] The dataset: every company's filing timeline since 2006 from SEC's bulk files (`filings-timeline`). _Done 2026-12-10: 7.6 million events from 16,800 companies, including the 11,235 that stopped filing before 2026 (ADR-0024, "Phase 0 result")._
+  - [ ] Classical baselines (constant rates, an earnings-calendar model, a Hawkes process) and the evaluation harness.
+  - [ ] The neural model (a transformer point process), trained on Kaggle; the gate against the Hawkes baseline.
+  - [ ] Production scoring: events written by discovery, numpy inference, scores saved by the parser.
+  - [ ] API, website and an "only unusual filings" alert filter.
+  - [ ] Nightly forecasts and company embeddings, Grafana, the runbook.
+  - _Done when:_ new filings carry an unusual-filing score with a reason, and forecasts on the company pages pass their calibration check.
+
 ## 9. Free-tier facts (checked October 2026; re-verify)
 
 - **Oracle Cloud Always Free**
@@ -191,6 +200,7 @@ Each phase ends with something runnable, tests passing, and docs updated. Check 
   - Flash-class models with per-model requests/minute, tokens/minute, and requests/day caps. Limits have changed several times, so check AI Studio for current numbers.
   - Free-tier inputs/outputs may be used by Google, which is fine because SEC filings are public.
   - Handle 429s with backoff and let the queue absorb delays.
+- **Kaggle notebooks:** free, with a weekly quota of GPU hours and no payment details; used only to train the timeline model (ADR-0024), on public SEC data.
 - **Cloudflare free plan:** R2 (free tier, no egress fees), Tunnel, Pages. A stable Tunnel hostname needs a domain.
 - **Avoid as the backbone:**
   - AWS: new accounts' Free plan ends after 6 months or when credits run out.

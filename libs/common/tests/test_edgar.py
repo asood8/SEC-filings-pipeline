@@ -1,4 +1,6 @@
 import random
+from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -161,3 +163,54 @@ def test_each_attempt_is_measured_by_status_class_with_429s_counted_on_their_own
     assert measured.total("filings.sec.throttled") == 1
     assert measured.count("filings.sec.rate_limit.wait") == 4  # every attempt waits its turn
     assert measured.attribute_sets("filings.sec.rate_limit.wait") == [{}]
+
+
+class BreaksMidway(httpx2.SyncByteStream):
+    """A body whose transfer fails after its first chunk."""
+
+    def __iter__(self) -> Iterator[bytes]:
+        yield b"first half"
+        raise httpx2.ReadError("connection reset")
+
+
+def test_download_streams_the_body_to_the_path(tmp_path: Path) -> None:
+    h = Harness(httpx2.Response(200, content=b"zip bytes"))
+    target = tmp_path / "bulk.zip"
+    assert h.client.download("https://www.sec.gov/bulk.zip", target) == 9
+    assert target.read_bytes() == b"zip bytes"
+    assert h.requests[0].headers["User-Agent"] == "Filingwire ops@example.com"
+    assert h.limiter.calls == 1
+    assert list(tmp_path.iterdir()) == [target]  # no .part left behind
+
+
+def test_download_retries_like_get(tmp_path: Path) -> None:
+    h = Harness(httpx2.Response(503), httpx2.Response(200, content=b"ok"))
+    target = tmp_path / "bulk.zip"
+    h.client.download("https://www.sec.gov/bulk.zip", target)
+    assert target.read_bytes() == b"ok"
+    assert len(h.sleeps) == 1
+    assert h.limiter.calls == 2
+
+
+def test_download_starts_over_when_the_transfer_breaks_midway(tmp_path: Path) -> None:
+    h = Harness(httpx2.Response(200, stream=BreaksMidway()), httpx2.Response(200, content=b"whole"))
+    target = tmp_path / "bulk.zip"
+    h.client.download("https://www.sec.gov/bulk.zip", target)
+    assert target.read_bytes() == b"whole"
+    assert len(h.requests) == 2
+
+
+def test_a_failed_download_leaves_neither_the_file_nor_a_part(tmp_path: Path) -> None:
+    h = Harness(httpx2.Response(200, stream=BreaksMidway()), max_attempts=1)
+    target = tmp_path / "bulk.zip"
+    with pytest.raises(httpx2.ReadError):
+        h.client.download("https://www.sec.gov/bulk.zip", target)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_download_does_not_retry_a_missing_file(tmp_path: Path) -> None:
+    h = Harness(httpx2.Response(404))
+    with pytest.raises(httpx2.HTTPStatusError):
+        h.client.download("https://www.sec.gov/missing.zip", tmp_path / "missing.zip")
+    assert h.sleeps == []
+    assert list(tmp_path.iterdir()) == []

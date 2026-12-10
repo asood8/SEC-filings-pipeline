@@ -13,6 +13,7 @@ import logging
 import random
 import time
 from collections.abc import Callable
+from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
 from urllib.parse import urlsplit
@@ -37,6 +38,7 @@ RATE_LIMIT_KEY = "ratelimit:sec"
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 BACKOFF_BASE_SECONDS = 1.0
 BACKOFF_MAX_SECONDS = 60.0
+DOWNLOAD_CHUNK_BYTES = 1 << 20
 
 
 def archive_url(cik: int, accession_no: str, filename: str) -> str:
@@ -93,6 +95,36 @@ class EdgarClient:
 
     def get(self, url: str) -> httpx2.Response:
         """GET a URL, retrying transient failures. Raises httpx2.HTTPStatusError otherwise."""
+        return self._send(url, lambda: self._http.get(url))
+
+    def download(self, url: str, path: Path) -> int:
+        """Stream a large file (one of SEC's bulk archives) to `path` without holding it in
+        memory, with the same rate limit and retries as `get`. Returns its size in bytes.
+
+        The body goes to `<path>.part` first and is renamed when complete, so an interrupted
+        download never leaves a truncated file under the final name. A transfer that breaks
+        midway is retried from the start, like any other network error.
+        """
+        part = path.with_name(path.name + ".part")
+
+        def request() -> httpx2.Response:
+            with self._http.stream("GET", url) as response:
+                if response.status_code == 200:
+                    with part.open("wb") as out:
+                        for chunk in response.iter_bytes(DOWNLOAD_CHUNK_BYTES):
+                            out.write(chunk)
+                return response
+
+        try:
+            self._send(url, request)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
+        part.replace(path)
+        return path.stat().st_size
+
+    def _send(self, url: str, request: Callable[[], httpx2.Response]) -> httpx2.Response:
+        """Run `request` (one GET of `url`) until it succeeds, under the rate limit."""
         attributes = {
             "http.request.method": "GET",
             "url.full": url,
@@ -111,7 +143,7 @@ class EdgarClient:
                 )
                 last_attempt = attempt == self._max_attempts
                 try:
-                    response = self._http.get(url)
+                    response = request()
                 except httpx2.TransportError as exc:
                     metrics.SEC_RESPONSES.add(1, {metrics.STATUS_CLASS: "error"})
                     if last_attempt:

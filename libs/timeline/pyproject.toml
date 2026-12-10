@@ -1,0 +1,19 @@
+[project]
+name = "filings-timeline"
+version = "0.1.0"
+description = "Companies' filing timelines from SEC bulk data, for the timeline model (ADR-0024)"
+requires-python = ">=3.12"
+dependencies = [
+    "filings-common",
+    "numpy>=2.3",
+]
+
+[project.scripts]
+filings-timeline = "filings_timeline.cli:main"
+
+[tool.uv.sources]
+filings-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"

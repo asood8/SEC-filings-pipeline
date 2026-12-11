@@ -5,9 +5,11 @@
 - `CalendarModel`: the rate, times factors for where the company is in its calendar: days since
   its last earnings release or periodic report, days since its last event, the 10-Qs since its
   last 10-K (or deregistered), and the month. Fitted by iterative proportional fitting.
-- `HawkesModel`: the calendar as background, plus excitation: every event raises every type's
+- `HawkesModel`: a calendar as background, plus excitation: every event raises every type's
   intensity for a while, by an amount learned for each pair of types, on three timescales.
-  Fitted by expectation-maximization. The neural model has to beat this one.
+  Fitted by expectation-maximization, which also refits the background's calendar tables on
+  the events the background explains (not the ones excitation does). The neural model has to
+  beat this one.
 
 Times are in days, so intensities are events per day.
 """
@@ -131,9 +133,12 @@ class CalendarModel(RateModel):
         self.quarterly = ids.get("10-Q", -1)
         self.collecting: str | None = None
 
-    def collect(self, table: str) -> None:
-        """Count observed and expected events by bucket of one table, in the next walk."""
+    def collect(self, table: str, *, weighted: bool = False) -> None:
+        """Count observed and expected events by bucket of one table, in the next walk. With
+        `weighted`, each event's count is left to the caller (a Hawkes model counts each event
+        by the share of its intensity that comes from the background), at `self.bucket`."""
         self.collecting = table
+        self.weighted = weighted
         types = len(self.prior_rate)
         self.observed = np.zeros((TABLES[table], types))
         self.expected = np.zeros((TABLES[table], types))
@@ -174,7 +179,9 @@ class CalendarModel(RateModel):
         for name, bucket in buckets.items():
             value = value * t[name][token, bucket]
         if self.collecting:
-            np.add.at(self.observed, (buckets[self.collecting], token), 1)
+            self.bucket = buckets[self.collecting]
+            if not self.weighted:
+                np.add.at(self.observed, (self.bucket, token), 1)
         return value
 
     def observe(self, rows: slice, at: np.ndarray, token: np.ndarray, index: np.ndarray) -> None:
@@ -245,6 +252,8 @@ class HawkesModel:
 
     def collect(self) -> None:
         types, _, kernels = self.alpha.shape
+        if not self.cached:
+            self.background_total = np.zeros(types)  # Σ background compensator, by type
         self.loglik = 0.0
         self.weights = np.zeros((types, kernels))  # Σ ∫ kernel, by source type
         self.from_events = np.zeros((types, types * kernels))  # Σ R/λ, by target type
@@ -298,6 +307,13 @@ class HawkesModel:
             self.from_background += np.bincount(
                 token, background / value, minlength=len(self.gamma)
             )
+            calendar = self.background
+            if calendar.collecting:  # a table refit: count each event by its background share
+                np.add.at(
+                    calendar.observed,
+                    (calendar.bucket, token),
+                    self.gamma[token] * background / value,
+                )
         return value
 
     def observe(self, rows: slice, at: np.ndarray, token: np.ndarray, index: np.ndarray) -> None:
@@ -376,16 +392,81 @@ def fit_hawkes(
     timescales: tuple[float, ...] = TIMESCALES,
     iterations: int = 30,
     tolerance: float = 1e-4,
+    refits: int = 2,
+    smoothing: float = 1.0,
+    tie_silence_below: float | None = None,
     log: Callable[[str], None] = print,
 ) -> HawkesModel:
     """Expectation-maximization: each event is shared out between the background and the
-    earlier events in proportion to what each adds to its intensity; gamma and alpha are then set to
-    the shares they explain over the compensators they integrate to."""
+    earlier events in proportion to what each adds to its intensity; gamma and alpha are then
+    set to the shares they explain over the compensators they integrate to.
+
+    The background starts as a copy of the fitted calendar (whose tables were fitted to every
+    event, bursts included). After EM converges, each of its tables is refitted in turn, as in
+    `fit_calendar` but counting each event by its background share, then EM runs again:
+    `refits` times. Every step is an EM step, so the likelihood never goes down.
+
+    The silence buckets shorter than `tie_silence_below` days (by default the longest
+    timescale) share one factor: what happens
+    in the weeks after an event is the excitation's to explain. Left free, those buckets and
+    the kernels describe nearly the same thing, and EM moves between them only very slowly."""
     types = timeline.types
+    tables = {name: table.copy() for name, table in background.tables.items()}
+    tied = _tied_silence(max(timescales) if tie_silence_below is None else tie_silence_below)
+    tables["silence"][:, tied] = tables["silence"][:, tied[-1:]]
+    calendar = CalendarModel(background, timeline.tokens, tables)
     alpha = np.full((types, types, len(timescales)), 1e-3)
-    model = HawkesModel(background, np.ones(types), alpha, timescales)
+    model = HawkesModel(calendar, np.ones(types), alpha, timescales)
     model.fit_mode(len(timeline.days))
-    background.collecting = None
+    calendar.collecting = None
+    for refit in range(refits + 1):
+        _expectation_maximization(
+            model,
+            timeline,
+            companies,
+            until=until,
+            iterations=iterations,
+            tolerance=tolerance,
+            log=log,
+        )
+        if refit == refits:
+            break
+        for name in TABLES:
+            model.cached = False  # the background changes with each table
+            calendar.collect(name, weighted=True)
+            model.collect()
+            totals = Totals()
+            walk(timeline, companies, score_from=0.0, until=until, model=model, sink=totals)
+            observed, expected = calendar.observed, model.gamma * calendar.expected
+            if name == "silence":  # one factor for the tied buckets
+                observed[tied] = observed[tied].sum(axis=0)
+                expected[tied] = expected[tied].sum(axis=0)
+            calendar.tables[name] *= ((observed + smoothing) / (expected + smoothing)).T
+            log(f"  hawkes background {refit + 1}, {name}: {totals.loglik / totals.events:.4f}")
+        calendar.collecting = None
+        model.cached = False
+    model.fitting = False
+    return model
+
+
+def _tied_silence(below: float) -> np.ndarray:
+    """The silence buckets that end at or before `below` days (the first is always one)."""
+    ends = np.r_[clocks.SILENCE_EDGES[1:], np.inf]
+    return np.arange(max(1, int(np.sum(ends <= below))))
+
+
+def _expectation_maximization(
+    model: HawkesModel,
+    timeline: Timeline,
+    companies: np.ndarray,
+    *,
+    until: float,
+    iterations: int,
+    tolerance: float,
+    log: Callable[[str], None],
+) -> None:
+    """EM for gamma and alpha with the background fixed: the first walk remembers the
+    background's values, the later ones reuse them."""
     previous = -np.inf
     for iteration in range(iterations):
         model.collect()
@@ -408,8 +489,6 @@ def fit_hawkes(
         if loglik - previous < tolerance:
             break
         previous = loglik
-    model.fitting = False
-    return model
 
 
 def save(model: RateModel | HawkesModel, path: Path) -> None:

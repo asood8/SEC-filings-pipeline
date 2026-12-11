@@ -203,10 +203,44 @@ def test_em_never_lowers_the_likelihood() -> None:
         until=500.0,
         iterations=15,
         tolerance=-1.0,
+        refits=2,
         log=lambda line: logged.append(float(line.rsplit(" ", 1)[1])),
     )
-    assert len(logged) == 15
+    # Three rounds of 15 EM iterations, with the four tables refitted between them
+    assert len(logged) == 3 * 15 + 2 * len(b.TABLES)
     assert all(later >= earlier - 1e-9 for earlier, later in itertools.pairwise(logged))
+
+
+def test_refitting_the_background_finds_the_true_one() -> None:
+    # A Hawkes process with a flat background: the calendar, fitted to every event, mistakes
+    # the bursts for a busy first days after each event; the Hawkes fit's background doesn't.
+    timeline = _hawkes_events(
+        np.random.default_rng(3), companies=300, days=1000.0, mu=0.02, alpha=0.5, scale=0.5
+    )
+    rate = b.RateModel(np.array([0.02]), prior_days=1e12, half_life=None)
+    calendar = b.fit_calendar(timeline, rate, np.arange(300), until=1000.0, log=lambda _: None)
+    fitted = {name: table.copy() for name, table in calendar.tables.items()}
+
+    def first_days(tables: dict[str, np.ndarray]) -> float:
+        silence = tables["silence"][0]
+        return float(silence[0] / silence[2:5].mean())  # under a day / 7-180 days
+
+    model = b.fit_hawkes(
+        timeline,
+        calendar,
+        np.arange(300),
+        until=1000.0,
+        timescales=(0.5,),
+        iterations=200,
+        tolerance=1e-7,
+        tie_silence_below=7.0,
+        log=lambda _: None,
+    )
+    assert first_days(calendar.tables) > 10
+    assert first_days(model.background.tables) == pytest.approx(1.0, abs=0.1)
+    assert model.alpha[0, 0, 0] == pytest.approx(0.5, abs=0.03)
+    # The calendar it started from is a baseline of its own, left as it was.
+    assert all(np.array_equal(calendar.tables[name], fitted[name]) for name in fitted)
 
 
 def test_the_calendar_finds_a_busy_month(poisson: Simulate) -> None:

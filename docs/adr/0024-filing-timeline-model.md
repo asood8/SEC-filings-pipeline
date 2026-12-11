@@ -135,25 +135,26 @@ scored by the same code (`filings_timeline.evaluate`).
   - *calendar*: the rate times factors for the days since the company's last earnings release
     or periodic report, the days since its last event, its 10-Qs since the last 10-K (or
     deregistered), and the month; fitted by iterative proportional fitting;
-  - *Hawkes*: the calendar as background, plus excitation between every pair of types on
-    three timescales (an hour, two days, a month), fitted by expectation-maximization. This is
-    "the Hawkes baseline" of the gate: the strongest of the three by construction.
+  - *Hawkes*: a calendar as background, plus excitation between every pair of types on
+    three timescales (an hour, two days, a month), fitted by expectation-maximization, which
+    also refits the background's tables on the events the background explains. This is "the
+    Hawkes baseline" of the gate: the strongest of the three by construction.
 - **Form 3/4/5 details** are scored apart from the gate, against how often each value came
   with each type in the training years. Models see the 10b5-1 detail as plan or no plan: the
   checkbox added in April 2023 made "not under a plan" explicit, so before then it was
   almost never stated, and three values would mean different things in different years.
 
-### Phase 1 result (2026-12-10)
+### Phase 1 result (2026-12-10, Hawkes background refitted 2026-12-11)
 
-Fitted on all 15,970 training companies in 31 minutes (2.5 GB of memory); scoring the saved
+Fitted on all 15,970 training companies in 42 minutes (2.5 GB of memory); scoring the saved
 models again takes under a minute (`filings-timeline baselines --rescore`). The rate model's
 chosen settings: 90 days of the all-company rate as its prior, a one-year half-life.
 
-| Model | NLL per non-routine event, validation / test | Calibration error, validation / test |
-|---|---|---|
-| rate | 5.366 / 5.285 | 0.167 / 0.171 |
-| calendar | 4.123 / 4.004 | 0.153 / 0.156 |
-| Hawkes | 1.874 / **1.773** | 0.119 / **0.125** |
+| Model | NLL per non-routine event, validation / test | After a quiet hour, test | Calibration error, validation / test |
+|---|---|---|---|
+| rate | 5.366 / 5.285 | 7.143 | 0.167 / 0.171 |
+| calendar | 4.123 / 4.004 | 6.909 | 0.153 / 0.156 |
+| Hawkes | 1.822 / **1.717** | **6.822** | 0.117 / **0.123** |
 
 Test: 6,731 companies, 756,747 non-routine events. Form 3/4/5 details from their training
 frequencies: 3.047 nats per insider event on test.
@@ -161,24 +162,33 @@ frequencies: 3.047 nats per insider event on test.
 - **Most of the Hawkes model's gain is inside bursts.** 55% of the non-routine test events come
   within an hour of the company's previous event: an 8-K's other items, directors' awards filed
   minutes apart, a merger's batch of S-8 amendments. There the Hawkes model scores -2.48 nats
-  per event against the calendar model's 1.61. On the events after a quiet hour, where a burst
-  starts, it is no better: 6.947 against 6.909 on test (7.010 against 7.015 on validation).
-  Its background is the calendar model times one factor per type; excitation takes the credit
-  for bursts, so EM shrinks those factors, and the first event of a burst gets less intensity
-  than the calendar model gives it (Form 4 awards most: the first award of a grant day).
-- **So the gate gets a third condition** (added here; the decision above had two): on the test
-  years the neural model's NLL after a quiet hour must also be at most the best classical
-  model's there, 6.909 (the calendar model). Unusual-filing scores depend on how a burst
-  starts; a model that only predicts bursts' later events better should not pass.
-- **The bar** (the test years): NLL per non-routine event at most **1.7233**, calibration error
-  at most **0.1352**, NLL after a quiet hour at most **6.9090**. `models/baselines.md`, next to
-  the dataset, has every number and the per-type tables.
+  per event against the calendar model's 1.61.
+- **As first fitted (PR #140) it was no better than the calendar model where a burst starts**:
+  6.947 against 6.909 after a quiet hour on test. Its background was the fitted calendar times
+  one factor per type, and the calendar's tables had been fitted to every event, bursts
+  included: its "days since the last event" factor for the first day was dozens of times the
+  later ones'. Excitation took the credit for the bursts, EM shrank the per-type factors, and
+  the first event of a burst got less intensity than the calendar gives it.
+- **The fix (2026-12-11):** the background's silence buckets under 30 days (the longest
+  kernel) share one factor, leaving the weeks after an event to the excitation, and after EM
+  converges each background table is refitted on the events' background shares, then EM runs
+  again (twice). Left free, the short silence buckets and the kernels describe nearly the same
+  thing: on a simulated process EM still found the true model, but only after about ten times
+  as many passes. Test NLL 1.773 -> 1.717, after a quiet hour 6.947 -> 6.822, calibration
+  0.125 -> 0.123; better on 14 of the 15 commonest types. Fitting takes 42 minutes instead of
+  31.
+- **So the gate gets a third condition** (added in phase 1; the decision above had two): on
+  the test years the neural model's NLL after a quiet hour must also be at most the best
+  classical model's there. Unusual-filing scores depend on how a burst starts; a model that
+  only predicts bursts' later events better should not pass.
+- **The bar** (the test years): NLL per non-routine event at most **1.6669**, calibration error
+  at most **0.1325**, NLL after a quiet hour at most **6.8218** (the Hawkes model's). They were
+  set before any neural model was scored. `models/baselines.md`, next to the dataset, has
+  every number and the per-type tables.
 - Some types were more common in 2024-2026 than the Hawkes model expected from its training
-  years (preliminary proxy statements 1.56 times, 8-K 3.01 delisting notices 1.43, 8-K 5.07
-  shareholder votes 1.40); the calibration error is worst for the burstiest types (Form 4
-  awards 0.26, S-8 POS 0.19).
-- Not tried: refitting the calendar tables inside EM, on the background's share of each event,
-  which would likely help the Hawkes model's burst starts and roughly double its fitting time.
+  years (preliminary proxy statements 1.55 times, 8-K 3.01 delisting notices 1.39, 8-K 5.07
+  shareholder votes 1.35); the calibration error is worst for the burstiest types (Form 4
+  awards 0.25, S-8 POS 0.19).
 
 ### In plain language
 

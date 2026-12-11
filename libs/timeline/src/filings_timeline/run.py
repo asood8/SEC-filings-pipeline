@@ -40,6 +40,7 @@ def run_baselines(
     *,
     sample: int | None = None,
     iterations: int = 30,
+    hawkes_refits: int = 2,
     log: Callable[[str], None] = print,
 ) -> Run:
     windows = timeline.windows()
@@ -65,7 +66,13 @@ def run_baselines(
     log(f"fitting on {len(companies):,} companies' training years")
     calendar = baselines.fit_calendar(timeline, rate, companies, until=train_end, log=log)
     hawkes = baselines.fit_hawkes(
-        timeline, calendar, companies, until=train_end, iterations=iterations, log=log
+        timeline,
+        calendar,
+        companies,
+        until=train_end,
+        iterations=iterations,
+        refits=hawkes_refits,
+        log=log,
     )
 
     for model in (rate, calendar, hawkes):
@@ -75,6 +82,8 @@ def run_baselines(
         "rate_half_life": rate.half_life,
         "fitted_on_companies": len(companies),
         "hawkes_timescales_days": list(baselines.TIMESCALES),
+        "hawkes_background_refits": hawkes_refits,
+        "hawkes_silence_tied_below_days": max(baselines.TIMESCALES),
         "fit_minutes": round((time.monotonic() - started) / 60, 1),
         "fitted_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }

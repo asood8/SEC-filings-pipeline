@@ -1,4 +1,5 @@
 import itertools
+import json
 from collections.abc import Callable
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import numpy as np
 import pytest
 
 from filings_timeline import baselines as b
-from filings_timeline.evaluate import Scores
+from filings_timeline.evaluate import Scores, evaluate
 from filings_timeline.timeline import Timeline
 from filings_timeline.walk import walk
 
@@ -234,11 +235,22 @@ def test_the_calendar_finds_a_busy_month(poisson: Simulate) -> None:
     assert months[0] / months[1:].mean() == pytest.approx(january, rel=0.1)
 
 
-def test_saved_parameters_round_trip(timeline: Timeline, tmp_path: Path) -> None:
-    hawkes = _models(timeline)[2]
-    assert isinstance(hawkes, b.HawkesModel)
-    b.save(hawkes, tmp_path / "hawkes.npz")
-    with np.load(tmp_path / "hawkes.npz") as saved:
-        assert str(saved["name"]) == "hawkes"
-        assert np.array_equal(saved["alpha"], hawkes.alpha)
-        assert np.array_equal(saved["table_month"], hawkes.background.tables["month"])
+def test_saved_models_load_and_score_the_same(timeline: Timeline, tmp_path: Path) -> None:
+    window = timeline.windows()["test"]
+    for model in _models(timeline):
+        b.save(model, tmp_path / f"{model.name}.npz")
+        loaded = b.load(tmp_path / f"{model.name}.npz", TOKENS)
+        assert loaded.name == model.name
+        assert type(loaded) is type(model)
+        # As JSON, so a NaN (a type with no events in the window) compares equal to itself
+        assert json.dumps(evaluate(loaded, timeline, window).to_json()) == json.dumps(
+            evaluate(model, timeline, window).to_json()
+        )
+
+
+def test_a_saved_model_for_another_vocabulary_is_refused(
+    timeline: Timeline, tmp_path: Path
+) -> None:
+    b.save(_models(timeline)[0], tmp_path / "rate.npz")
+    with pytest.raises(ValueError, match="types"):
+        b.load(tmp_path / "rate.npz", (*TOKENS, "8-K 9.99"))

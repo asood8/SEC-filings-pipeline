@@ -71,7 +71,8 @@ dependency group of its own (`ml`) and never in an image, on **Kaggle's free not
 non-routine events (everything but 10-K, 10-Q, earnings 8-Ks and proxy statements) a mean
 negative log-likelihood at least 0.05 nats lower than the Hawkes baseline (about 5% more
 probability on what actually happened), with calibration no worse. Otherwise the Hawkes model
-ships instead.
+ships instead. Phase 1 added a third condition: no worse than the best classical model on the
+events that start a burst (see "Phase 1 result").
 
 **In production** the services get **numpy** (one new dependency) and run the model with a
 plain numpy forward pass, checked against PyTorch by a parity test. The weights (about 10 MB)
@@ -141,6 +142,43 @@ scored by the same code (`filings_timeline.evaluate`).
   with each type in the training years. Models see the 10b5-1 detail as plan or no plan: the
   checkbox added in April 2023 made "not under a plan" explicit, so before then it was
   almost never stated, and three values would mean different things in different years.
+
+### Phase 1 result (2026-12-10)
+
+Fitted on all 15,970 training companies in 31 minutes (2.5 GB of memory); scoring the saved
+models again takes under a minute (`filings-timeline baselines --rescore`). The rate model's
+chosen settings: 90 days of the all-company rate as its prior, a one-year half-life.
+
+| Model | NLL per non-routine event, validation / test | Calibration error, validation / test |
+|---|---|---|
+| rate | 5.366 / 5.285 | 0.167 / 0.171 |
+| calendar | 4.123 / 4.004 | 0.153 / 0.156 |
+| Hawkes | 1.874 / **1.773** | 0.119 / **0.125** |
+
+Test: 6,731 companies, 756,747 non-routine events. Form 3/4/5 details from their training
+frequencies: 3.047 nats per insider event on test.
+
+- **Most of the Hawkes model's gain is inside bursts.** 55% of the non-routine test events come
+  within an hour of the company's previous event: an 8-K's other items, directors' awards filed
+  minutes apart, a merger's batch of S-8 amendments. There the Hawkes model scores -2.48 nats
+  per event against the calendar model's 1.61. On the events after a quiet hour, where a burst
+  starts, it is no better: 6.947 against 6.909 on test (7.010 against 7.015 on validation).
+  Its background is the calendar model times one factor per type; excitation takes the credit
+  for bursts, so EM shrinks those factors, and the first event of a burst gets less intensity
+  than the calendar model gives it (Form 4 awards most: the first award of a grant day).
+- **So the gate gets a third condition** (added here; the decision above had two): on the test
+  years the neural model's NLL after a quiet hour must also be at most the best classical
+  model's there, 6.909 (the calendar model). Unusual-filing scores depend on how a burst
+  starts; a model that only predicts bursts' later events better should not pass.
+- **The bar** (the test years): NLL per non-routine event at most **1.7233**, calibration error
+  at most **0.1352**, NLL after a quiet hour at most **6.9090**. `models/baselines.md`, next to
+  the dataset, has every number and the per-type tables.
+- Some types were more common in 2024-2026 than the Hawkes model expected from its training
+  years (preliminary proxy statements 1.56 times, 8-K 3.01 delisting notices 1.43, 8-K 5.07
+  shareholder votes 1.40); the calibration error is worst for the burstiest types (Form 4
+  awards 0.26, S-8 POS 0.19).
+- Not tried: refitting the calendar tables inside EM, on the background's share of each event,
+  which would likely help the Hawkes model's burst starts and roughly double its fitting time.
 
 ### In plain language
 

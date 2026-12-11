@@ -415,3 +415,20 @@ def fit_hawkes(
 def save(model: RateModel | HawkesModel, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(path, allow_pickle=False, name=np.array(model.name), **model.parameters())
+
+
+def load(path: Path, tokens: tuple[str, ...]) -> RateModel | HawkesModel:
+    """A model saved by `save`, for the same vocabulary."""
+    with np.load(path) as saved:
+        p = {name: saved[name] for name in saved.files}
+    if len(p["prior_rate"]) != len(tokens):
+        raise ValueError(f"{path.name} has {len(p['prior_rate'])} types, not {len(tokens)}")
+    rate = RateModel(p["prior_rate"], float(p["prior_days"]), float(p["half_life"]) or None)
+    name = str(p["name"])
+    if name == "rate":
+        return rate
+    tables = {k.removeprefix("table_"): v for k, v in p.items() if k.startswith("table_")}
+    calendar = CalendarModel(rate, tokens, tables)
+    if name == "calendar":
+        return calendar
+    return HawkesModel(calendar, p["gamma"], p["alpha"], tuple(float(t) for t in p["timescales"]))

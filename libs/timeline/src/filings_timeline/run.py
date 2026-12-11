@@ -8,7 +8,7 @@ with the Hawkes model's test score.
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,6 +24,7 @@ from filings_timeline.timeline import Timeline
 # prior, and the half-life (days) of the weight on a company's past events (None: no decay).
 PRIOR_DAYS = (90.0, 365.0)
 HALF_LIVES = (None, 365.0, 730.0, 1461.0)
+MODELS = ("rate", "calendar", "hawkes")
 
 
 @dataclass(frozen=True)
@@ -50,10 +51,10 @@ def run_baselines(
     for prior_days in PRIOR_DAYS:
         for half_life in HALF_LIVES:
             candidate = baselines.RateModel(prior, prior_days, half_life)
-            score = evaluate(candidate, timeline, windows["validation"]).nll_nonroutine
-            log(f"rate prior {prior_days:g} days, half-life {half_life}: {score:.4f}")
-            if best is None or score < best[0]:
-                best = (score, candidate)
+            nll = evaluate(candidate, timeline, windows["validation"]).nll_nonroutine
+            log(f"rate prior {prior_days:g} days, half-life {half_life}: {nll:.4f}")
+            if best is None or nll < best[0]:
+                best = (nll, candidate)
     assert best is not None
     rate = best[1]
 
@@ -67,25 +68,47 @@ def run_baselines(
         timeline, calendar, companies, until=train_end, iterations=iterations, log=log
     )
 
-    results = []
     for model in (rate, calendar, hawkes):
         baselines.save(model, out / f"{model.name}.npz")
-        for name in ("validation", "test"):
-            result = evaluate(model, timeline, windows[name])
-            log(
-                f"{model.name} on {name}: {result.nll_nonroutine:.4f} nats per non-routine "
-                f"event, calibration {result.calibration}"
-            )
-            results.append(result)
-    marks = {name: marks_reference(timeline, windows[name]) for name in ("validation", "test")}
     settings: dict[str, object] = {
         "rate_prior_days": rate.prior_days,
         "rate_half_life": rate.half_life,
         "fitted_on_companies": len(companies),
         "hawkes_timescales_days": list(baselines.TIMESCALES),
-        "minutes": round((time.monotonic() - started) / 60, 1),
-        "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "fit_minutes": round((time.monotonic() - started) / 60, 1),
+        "fitted_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
+    return score(timeline, out, [rate, calendar, hawkes], settings, log=log)
+
+
+def rescore(timeline: Timeline, out: Path, *, log: Callable[[str], None] = print) -> Run:
+    """Score the models saved in `out` again, without fitting (after a change to the scores)."""
+    models = [baselines.load(out / f"{name}.npz", timeline.tokens) for name in MODELS]
+    evaluation = out / "evaluation.json"
+    settings = json.loads(evaluation.read_text())["settings"] if evaluation.exists() else {}
+    return score(timeline, out, models, settings, log=log)
+
+
+def score(
+    timeline: Timeline,
+    out: Path,
+    models: Sequence[baselines.RateModel | baselines.HawkesModel],
+    settings: dict[str, object],
+    *,
+    log: Callable[[str], None] = print,
+) -> Run:
+    windows = timeline.windows()
+    results = []
+    for model in models:
+        for name in ("validation", "test"):
+            result = evaluate(model, timeline, windows[name])
+            log(
+                f"{model.name} on {name}: {result.nll_nonroutine:.4f} nats per non-routine "
+                f"event ({_num(result.nll_after_quiet)} after a quiet hour, "
+                f"{_num(result.nll_in_burst)} in a burst), calibration {_num(result.calibration)}"
+            )
+            results.append(result)
+    marks = {name: marks_reference(timeline, windows[name]) for name in ("validation", "test")}
     run = Run(results, marks, settings)
     out.mkdir(parents=True, exist_ok=True)
     (out / "evaluation.json").write_text(
@@ -100,3 +123,7 @@ def run_baselines(
     )
     (out / "baselines.md").write_text(render(run.results, run.marks, run.settings))
     return run
+
+
+def _num(value: float | None) -> str:
+    return "-" if value is None else f"{value:.4f}"

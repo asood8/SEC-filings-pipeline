@@ -327,7 +327,7 @@ uv run filings-rebuild-key-fields --form-type 4  # refill Form 4 key fields from
 | `uv run python scripts/measure_queries.py --database-url <throwaway>` | Time and explain every regular query on it, flagging sequential scans of large tables |
 | `uv run python scripts/rank_companies.py [--count 100] [--cache DIR]` | Rank the US companies not on the watchlist by 2025 revenue from their own SEC filings (XBRL frames, through the shared EDGAR client), listing the ones it leaves out and why |
 | `uv run filings-timeline download` / `build` / `stats` | The timeline model's dataset (ADR-0024): fetch SEC's bulk files (the submissions archive and the quarterly insider data sets, about 2.4 GB, through the shared EDGAR client), build every company's filing timeline since 2006 from them, and write a report on it; everything under `~/.cache/filings/timeline` |
-| `uv run filings-timeline baselines [--sample N]` | Fit the timeline model's classical baselines (rate, calendar, Hawkes) on 2006-2021 and score them on 2022-2023 and 2024 on (`models/baselines.md`): the bar the neural model has to clear |
+| `uv run filings-timeline baselines [--sample N] [--rescore]` | Fit the timeline model's classical baselines (rate, calendar, Hawkes) on 2006-2021 and score them on 2022-2023 and 2024 on (`models/baselines.md`, about 30 minutes): the bar the neural model has to clear; `--rescore` scores the saved models again without fitting |
 | `uv run filings-admin grant <email>` | Make a signed-in account the admin who reviews company suggestions (`revoke` undoes it) |
 | `uv run filings-oci-inventory` | List what exists in the Oracle account and check its spending guardrails with a read-only key (`OCI_INVENTORY_*`); a daily job in production |
 | `make oci-status` / `make oci-stop` / `make oci-off` | The Oracle account's off switch, with your own key: what could be billed and what was spent; stop every VM; or delete every VM and volume after a typed confirmation |
@@ -353,7 +353,7 @@ Details and memory budget: [ADR-0003](docs/adr/0003-local-development-stack.md).
 ```
 libs/common/          shared code (filings_common): settings, events, EDGAR client, rate limiter,
                       object store, database models + migrations, outbox relay, consume loop
-libs/timeline/        the timeline model's dataset (filings_timeline, ADR-0024)
+libs/timeline/        the timeline model's dataset, baselines and evaluation (filings_timeline, ADR-0024)
 services/             one package per pipeline stage: discovery, parser, summarizer, notifier, api
 config/               watchlist.toml: the companies discovery follows
 web/                  the website: Vite + React + TypeScript, static files for Cloudflare Pages

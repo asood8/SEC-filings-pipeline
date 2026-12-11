@@ -4,6 +4,7 @@
     filings-timeline build                  # the dataset, from the downloads (no network)
     filings-timeline stats                  # a report on the dataset (report.md)
     filings-timeline baselines [--sample N] # fit and score the classical models (phase 1)
+    filings-timeline baselines --rescore    # score the saved models again
 
 Everything lives under `--data-dir` (default ~/.cache/filings/timeline): `raw/` for the
 downloads (a few GB), `dataset/` for the dataset, `models/` for fitted models and scores.
@@ -57,6 +58,9 @@ def main(argv: list[str] | None = None) -> int:
     baselines_command.add_argument(
         "--iterations", type=int, default=30, help="most EM iterations for the Hawkes model"
     )
+    baselines_command.add_argument(
+        "--rescore", action="store_true", help="score the saved models again, without fitting"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -70,11 +74,15 @@ def main(argv: list[str] | None = None) -> int:
         build(raw, dataset, min_periodic=args.min_periodic or MIN_PERIODIC)
         return 0
     if args.command == "baselines":
-        from filings_timeline.run import run_baselines
+        from filings_timeline.run import rescore, run_baselines
         from filings_timeline.timeline import Timeline
 
         out = args.data_dir / "models"
-        run_baselines(Timeline.load(dataset), out, sample=args.sample, iterations=args.iterations)
+        timeline = Timeline.load(dataset)
+        if args.rescore:
+            rescore(timeline, out)
+        else:
+            run_baselines(timeline, out, sample=args.sample, iterations=args.iterations)
         print((out / "baselines.md").read_text())
         return 0
     from filings_timeline.stats import write_report

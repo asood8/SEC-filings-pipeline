@@ -14,6 +14,14 @@ short, so the distribution of u is estimated with Kaplan-Meier, and the calibrat
 its mean distance from uniform at u = 0.05, 0.10, ..., 0.95, averaged over the non-routine
 types by their number of events. 0 is perfect. Alongside it, per type, observed events over
 expected (the compensator summed over the window), which should be close to 1.
+
+**Bursts.** Many events come in bursts: the items of one 8-K, directors' awards filed minutes
+apart, a merger's batch of S-8 amendments. Once a burst has started, the rest of it is easy to
+predict, and that is where most of the Hawkes model's gain comes from. Unusual-filing scores
+depend on the event that starts a burst, so the gate's measure is also split in two: events
+after an hour with nothing from the company, and events within an hour of its previous one.
+Each event takes the compensator of the stretch that ends with it (the stretch after a
+company's last event counts as quiet), so the two parts add up to the whole.
 """
 
 import math
@@ -27,18 +35,31 @@ from filings_timeline.walk import Model, walk
 
 GRID = np.round(np.arange(0.05, 1.0, 0.05), 2)
 MIN_AT_RISK = 10  # a grid point counts only while this many gaps are still at risk
+QUIET_DAYS = 1 / 24  # an event after this long without one from the company starts a burst
 
 
 class Scores:
     """A walk's sink: log-likelihood and compensator by type, and every rescaled gap."""
 
-    def __init__(self, companies: int, types: int):
+    def __init__(
+        self,
+        companies: int,
+        types: int,
+        *,
+        days: np.ndarray | None = None,
+        nonroutine: np.ndarray | None = None,
+    ):
         self.types = types
         self.loglik = np.zeros(types)  # Σ log λ at the events
         self.events = np.zeros(types, dtype=np.int64)
         self.compensator = np.zeros(types)
         self.since = np.zeros((companies, types))  # compensator since each type's last event
         self._gaps: list[tuple[np.ndarray, np.ndarray, bool]] = []
+        # The non-routine NLL split: [after a quiet hour, within a burst]
+        self.days = days
+        self.nonroutine = nonroutine
+        self.split_nll = np.zeros(2)
+        self.split_events = np.zeros(2, dtype=np.int64)
 
     def step(
         self,
@@ -54,8 +75,19 @@ class Scores:
         self.events += np.bincount(token, minlength=self.types)
         self._gaps.append((token, self.since[rows, token].copy(), True))
         self.since[rows, token] = 0.0
+        if self.days is not None and self.nonroutine is not None:
+            # A scored event is never a company's first, so index - 1 is its previous event.
+            burst = (self.days[index] - self.days[index - 1] < QUIET_DAYS).astype(np.intp)
+            counted = self.nonroutine[token]
+            cost = compensator[:, self.nonroutine].sum(axis=1) - np.where(
+                counted, np.log(intensity), 0.0
+            )
+            self.split_nll += np.bincount(burst, cost, minlength=2)
+            self.split_events += np.bincount(burst[counted], minlength=2)
 
     def finish(self, rows: np.ndarray, compensator: np.ndarray) -> None:
+        if self.nonroutine is not None:
+            self.split_nll[0] += compensator[:, self.nonroutine].sum()
         self.compensator += compensator.sum(axis=0)
         self.since[rows] += compensator
         token = np.tile(np.arange(self.types), len(rows))
@@ -105,6 +137,9 @@ class Result:
     nonroutine_events: int
     nll: float  # nats per event, all types
     nll_nonroutine: float  # the gate's measure
+    nll_after_quiet: float | None  # ... for events after an hour with nothing from the company
+    nll_in_burst: float | None  # ... for events within an hour of the company's previous one
+    events_after_quiet: int  # non-routine events after a quiet hour
     calibration: float | None  # rescaling error, non-routine types
     counts_off: float | None  # mean |log(observed / expected)|, non-routine types
     types: list[TypeResult]
@@ -117,7 +152,9 @@ def evaluate(model: Model, timeline: Timeline, window: Window) -> Result:
     """Score `model` on `window`, for the companies active in the year before it, each
     conditioned on its whole earlier history."""
     companies = timeline.active(window)
-    scores = Scores(len(companies), timeline.types)
+    scores = Scores(
+        len(companies), timeline.types, days=timeline.days, nonroutine=~timeline.routine()
+    )
     walk(
         timeline,
         companies,
@@ -171,6 +208,9 @@ def summarize(
         nonroutine_events=nr_events,
         nll=float(-loglik.sum() / events) if events else math.nan,
         nll_nonroutine=float(-loglik[nonroutine].sum() / nr_events) if nr_events else math.nan,
+        nll_after_quiet=_per_event(scores.split_nll[0], scores.split_events[0]),
+        nll_in_burst=_per_event(scores.split_nll[1], scores.split_events[1]),
+        events_after_quiet=int(scores.split_events[0]),
         calibration=(
             sum(w * c for w, c in calibration) / sum(w for w, _ in calibration)
             if calibration
@@ -181,6 +221,10 @@ def summarize(
         ),
         types=types,
     )
+
+
+def _per_event(total: float, events: int) -> float | None:
+    return float(total / events) if events else None
 
 
 def insider_types(tokens: tuple[str, ...]) -> np.ndarray:

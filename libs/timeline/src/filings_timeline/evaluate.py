@@ -1,0 +1,214 @@
+"""Scoring a model on a window: the numbers the gate compares (ADR-0024).
+
+**Log-likelihood.** For a point process with an intensity λ_k(t) per event type k, the
+log-likelihood of what happened in a window is, per type, the log intensity at each of its
+events minus the intensity integrated over the window (the compensator). Summed over the
+non-routine types and divided by their number of events, it is the gate's measure: nats per
+non-routine event (in days as the time unit; differences between models don't depend on it).
+Routine events still shape every model's intensities; their own terms are reported apart.
+
+**Calibration.** By the time-rescaling theorem, under the true model the compensator between
+a company's consecutive events of one type is exponentially distributed with mean 1. So
+u = 1 - exp(-gap) is uniform on [0, 1]. The window's end cuts the last gap of each company
+short, so the distribution of u is estimated with Kaplan-Meier, and the calibration error is
+its mean distance from uniform at u = 0.05, 0.10, ..., 0.95, averaged over the non-routine
+types by their number of events. 0 is perfect. Alongside it, per type, observed events over
+expected (the compensator summed over the window), which should be close to 1.
+"""
+
+import math
+from dataclasses import asdict, dataclass
+
+import numpy as np
+
+from filings_timeline.timeline import Timeline, Window
+from filings_timeline.vocab import INSIDER_FORMS
+from filings_timeline.walk import Model, walk
+
+GRID = np.round(np.arange(0.05, 1.0, 0.05), 2)
+MIN_AT_RISK = 10  # a grid point counts only while this many gaps are still at risk
+
+
+class Scores:
+    """A walk's sink: log-likelihood and compensator by type, and every rescaled gap."""
+
+    def __init__(self, companies: int, types: int):
+        self.types = types
+        self.loglik = np.zeros(types)  # Σ log λ at the events
+        self.events = np.zeros(types, dtype=np.int64)
+        self.compensator = np.zeros(types)
+        self.since = np.zeros((companies, types))  # compensator since each type's last event
+        self._gaps: list[tuple[np.ndarray, np.ndarray, bool]] = []
+
+    def step(
+        self,
+        rows: np.ndarray,
+        compensator: np.ndarray,
+        token: np.ndarray,
+        intensity: np.ndarray,
+        index: np.ndarray,
+    ) -> None:
+        self.compensator += compensator.sum(axis=0)
+        self.since[rows] += compensator
+        self.loglik += np.bincount(token, np.log(intensity), minlength=self.types)
+        self.events += np.bincount(token, minlength=self.types)
+        self._gaps.append((token, self.since[rows, token].copy(), True))
+        self.since[rows, token] = 0.0
+
+    def finish(self, rows: np.ndarray, compensator: np.ndarray) -> None:
+        self.compensator += compensator.sum(axis=0)
+        self.since[rows] += compensator
+        token = np.tile(np.arange(self.types), len(rows))
+        self._gaps.append((token, self.since[rows].ravel().copy(), False))
+
+    def gaps(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Every rescaled gap: its type, its compensator, and whether it ended in an event."""
+        token = np.concatenate([t for t, _, _ in self._gaps])
+        gap = np.concatenate([g for _, g, _ in self._gaps])
+        ended = np.concatenate([np.full(len(t), e) for t, _, e in self._gaps])
+        return token, gap, ended
+
+
+def rescaling_error(gap: np.ndarray, ended: np.ndarray) -> float | None:
+    """Mean distance of the Kaplan-Meier distribution of u = 1 - exp(-gap) from uniform."""
+    if not ended.any():
+        return None
+    u = -np.expm1(-gap)
+    order = np.argsort(u, kind="stable")
+    u, ended = u[order], ended[order]
+    at_risk = len(u) - np.arange(len(u))
+    survival = np.cumprod(np.where(ended, 1 - 1 / at_risk, 1.0))
+    last = np.searchsorted(u, GRID, side="right") - 1
+    cdf = np.where(last >= 0, 1 - survival[np.maximum(last, 0)], 0.0)
+    usable = len(u) - np.searchsorted(u, GRID, side="left") >= MIN_AT_RISK
+    if not usable.any():
+        return None
+    return float(np.abs(cdf - GRID)[usable].mean())
+
+
+@dataclass(frozen=True)
+class TypeResult:
+    token: str
+    routine: bool
+    events: int
+    nll: float | None  # nats per event of this type
+    observed_over_expected: float | None
+    calibration: float | None
+
+
+@dataclass(frozen=True)
+class Result:
+    model: str
+    window: str
+    companies: int
+    events: int
+    nonroutine_events: int
+    nll: float  # nats per event, all types
+    nll_nonroutine: float  # the gate's measure
+    calibration: float | None  # rescaling error, non-routine types
+    counts_off: float | None  # mean |log(observed / expected)|, non-routine types
+    types: list[TypeResult]
+
+    def to_json(self) -> dict[str, object]:
+        return asdict(self)
+
+
+def evaluate(model: Model, timeline: Timeline, window: Window) -> Result:
+    """Score `model` on `window`, for the companies active in the year before it, each
+    conditioned on its whole earlier history."""
+    companies = timeline.active(window)
+    scores = Scores(len(companies), timeline.types)
+    walk(
+        timeline,
+        companies,
+        score_from=window.start,
+        until=window.end,
+        model=model,
+        sink=scores,
+    )
+    return summarize(scores, timeline, model.name, window, len(companies))
+
+
+def summarize(
+    scores: Scores, timeline: Timeline, model: str, window: Window, companies: int
+) -> Result:
+    routine = timeline.routine()
+    loglik = scores.loglik - scores.compensator
+    token, gap, ended = scores.gaps()
+    by_type = np.argsort(token, kind="stable")
+    bounds = np.searchsorted(token[by_type], np.arange(timeline.types + 1))
+    types = []
+    for k, name in enumerate(timeline.tokens):
+        events = int(scores.events[k])
+        part = by_type[bounds[k] : bounds[k + 1]]
+        expected = scores.compensator[k]
+        types.append(
+            TypeResult(
+                token=name,
+                routine=bool(routine[k]),
+                events=events,
+                nll=-loglik[k] / events if events else None,
+                observed_over_expected=events / expected if expected > 0 else None,
+                calibration=rescaling_error(gap[part], ended[part]),
+            )
+        )
+    nonroutine = ~routine
+    events = int(scores.events.sum())
+    nr_events = int(scores.events[nonroutine].sum())
+    weighted = [
+        (t.events, t.calibration, t.observed_over_expected)
+        for t in types
+        if not t.routine and t.events
+    ]
+    weight = sum(w for w, _, _ in weighted)
+    calibration = [(w, c) for w, c, _ in weighted if c is not None]
+    ratios = [(w, r) for w, _, r in weighted if r]
+    return Result(
+        model=model,
+        window=window.name,
+        companies=companies,
+        events=events,
+        nonroutine_events=nr_events,
+        nll=float(-loglik.sum() / events) if events else math.nan,
+        nll_nonroutine=float(-loglik[nonroutine].sum() / nr_events) if nr_events else math.nan,
+        calibration=(
+            sum(w * c for w, c in calibration) / sum(w for w, _ in calibration)
+            if calibration
+            else None
+        ),
+        counts_off=(
+            sum(w * abs(math.log(r)) for w, r in ratios) / weight if ratios and weight else None
+        ),
+        types=types,
+    )
+
+
+def insider_types(tokens: tuple[str, ...]) -> np.ndarray:
+    """Per type: True for Forms 3, 4 and 5 (which carry details)."""
+    return np.array([t in INSIDER_FORMS or t.startswith("4 ") for t in tokens])
+
+
+def marks_reference(timeline: Timeline, window: Window) -> float | None:
+    """Nats per insider event of the Form 3/4/5 details in `window`, predicted by how often each
+    value came with each type in the training years: the bar for the neural model's details."""
+    if not timeline.marks:
+        return None
+    insider = insider_types(timeline.tokens)[timeline.token]
+    train = insider & (timeline.days < timeline.validation_start)
+    company = timeline.company_of()
+    scored = (
+        insider
+        & (timeline.days >= window.start)
+        & (timeline.days < window.end)
+        & np.isin(company, timeline.active(window))
+    )
+    if not scored.any():
+        return None
+    nll = 0.0
+    for values in timeline.marks.values():
+        size = int(values.max()) + 1
+        counts = np.zeros((timeline.types, size))
+        np.add.at(counts, (timeline.token[train], values[train]), 1)
+        probability = (counts + 1) / (counts.sum(axis=1, keepdims=True) + size)
+        nll -= float(np.log(probability[timeline.token[scored], values[scored]]).sum())
+    return nll / int(scored.sum())

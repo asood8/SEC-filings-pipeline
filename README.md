@@ -133,7 +133,7 @@ Example headlines from that run (public filings):
 | 6. Observability | OpenTelemetry traces, metrics, Grafana dashboards and alerts | Done |
 | 7. Production | Terraform, k3s on Oracle Cloud's free tier, Argo CD, multi-arch images | In progress: CI builds and publishes arm64 and amd64 images; Kubernetes manifests (sealed secrets, Argo CD) are written and validated; Terraform has created everything except the VM, which is waiting on Oracle's capacity ([ADR-0020](docs/adr/0020-start-small-grow-later.md)). Nothing runs on a cluster yet |
 | 8. Hardening | Load tests, local-model benchmark, backups, runbook | In progress: k6 load test, model benchmark tool, search-quality evaluation, backup restore drill, outbox pruning and capacity planning, runbook, dependency audit, weekly dependency updates (Dependabot); the runs on the production VM (benchmark, load test, first backup) are still to do |
-| 9. Timeline model | A learned model of companies' filing timelines: unusual-filing scores, forecasts, similar companies ([ADR-0024](docs/adr/0024-filing-timeline-model.md)) | In progress: the dataset (`filings-timeline`) |
+| 9. Timeline model | A learned model of companies' filing timelines: unusual-filing scores, forecasts, similar companies ([ADR-0024](docs/adr/0024-filing-timeline-model.md)) | In progress: the dataset and the classical baselines (`filings-timeline`) |
 
 The full plan is in the [project brief](docs/PROJECT_BRIEF.md#8-build-plan).
 
@@ -327,6 +327,7 @@ uv run filings-rebuild-key-fields --form-type 4  # refill Form 4 key fields from
 | `uv run python scripts/measure_queries.py --database-url <throwaway>` | Time and explain every regular query on it, flagging sequential scans of large tables |
 | `uv run python scripts/rank_companies.py [--count 100] [--cache DIR]` | Rank the US companies not on the watchlist by 2025 revenue from their own SEC filings (XBRL frames, through the shared EDGAR client), listing the ones it leaves out and why |
 | `uv run filings-timeline download` / `build` / `stats` | The timeline model's dataset (ADR-0024): fetch SEC's bulk files (the submissions archive and the quarterly insider data sets, about 2.4 GB, through the shared EDGAR client), build every company's filing timeline since 2006 from them, and write a report on it; everything under `~/.cache/filings/timeline` |
+| `uv run filings-timeline baselines [--sample N]` | Fit the timeline model's classical baselines (rate, calendar, Hawkes) on 2006-2021 and score them on 2022-2023 and 2024 on (`models/baselines.md`): the bar the neural model has to clear |
 | `uv run filings-admin grant <email>` | Make a signed-in account the admin who reviews company suggestions (`revoke` undoes it) |
 | `uv run filings-oci-inventory` | List what exists in the Oracle account and check its spending guardrails with a read-only key (`OCI_INVENTORY_*`); a daily job in production |
 | `make oci-status` / `make oci-stop` / `make oci-off` | The Oracle account's off switch, with your own key: what could be billed and what was spent; stop every VM; or delete every VM and volume after a typed confirmation |

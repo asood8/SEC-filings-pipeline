@@ -105,12 +105,55 @@ score: the model never stops the pipeline.
 - `filings-timeline stats` writes the full report (event types, gaps, Form 4 details) next to
   the dataset.
 
+### Phase 1: the baselines and the evaluation (2026-12-10)
+
+`filings-timeline baselines` fits three models and scores them; the neural model will be
+scored by the same code (`filings_timeline.evaluate`).
+
+- **Protocol.** Parameters are fitted on 2006-2021; settings (the rate model's prior strength
+  and half-life) are chosen on 2022-2023; test (2024 on) is reported, never tuned on. A window
+  is scored for the companies with an event in the year before it starts (chosen from the
+  past only), each conditioned on its whole earlier history; a company that stops filing
+  during the window is still scored, on its silence. A company's first event starts its
+  history and isn't scored.
+- **The measure.** Each model gives an intensity for every type at every moment. A window's
+  log-likelihood per type is the log intensity at each of its events minus the intensity
+  integrated over the window. The gate's number is minus their sum over the non-routine types,
+  divided by the number of non-routine events: nats per non-routine event, with time in days.
+  Events of one filing (an 8-K's items) share a timestamp; each is scored at the intensity
+  left by the ones before it.
+- **Calibration** uses the time-rescaling theorem: under the true model, the intensity of one
+  type integrated between a company's consecutive events of that type is exponential with
+  mean 1. The calibration error is the mean distance of those rescaled gaps' distribution
+  (Kaplan-Meier, since the window's end cuts the last gap short) from the exponential, read
+  at 19 points and averaged over the non-routine types by event count. **"No worse"** in the
+  gate means at most 0.01 above the Hawkes model's.
+- **The baselines**, each building on the one before:
+  - *rate*: each type at the company's own recent rate (events weighted by a half-life),
+    shrunk toward all companies' rate;
+  - *calendar*: the rate times factors for the days since the company's last earnings release
+    or periodic report, the days since its last event, its 10-Qs since the last 10-K (or
+    deregistered), and the month; fitted by iterative proportional fitting;
+  - *Hawkes*: the calendar as background, plus excitation between every pair of types on
+    three timescales (an hour, two days, a month), fitted by expectation-maximization. This is
+    "the Hawkes baseline" of the gate: the strongest of the three by construction.
+- **Form 3/4/5 details** are scored apart from the gate, against how often each value came
+  with each type in the training years. Models see the 10b5-1 detail as plan or no plan: the
+  checkbox added in April 2023 made "not under a plan" explicit, so before then it was
+  almost never stated, and three values would mean different things in different years.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it
   predicts how likely an event is at each moment, given everything before it. A **Hawkes
   process** is the classical kind in which each event makes more events likely for a while
   (one insider's purchase makes a second insider's purchase more likely).
+- **Expectation-maximization (EM)** fits a Hawkes model by turns: share each event out
+  between its possible causes (the background, or each earlier event) in proportion to what
+  each adds to its intensity, then set every parameter to what its share explains. Each round
+  can only improve the fit.
+- **Iterative proportional fitting** sets a table of factors one table at a time, so the
+  events the model expects in each cell match the events seen there.
 - **A transformer** is the neural network behind language models. Here its "words" are events,
   so it learns patterns such as "this company's insiders sell in the two weeks after earnings"
   without being told.

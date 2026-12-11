@@ -3,18 +3,27 @@
     filings-timeline download [--refresh]   # SEC's bulk files, through the EDGAR client
     filings-timeline build                  # the dataset, from the downloads (no network)
     filings-timeline stats                  # a report on the dataset (report.md)
+    filings-timeline baselines [--sample N] # fit and score the classical models (phase 1)
+    filings-timeline baselines --rescore    # score the saved models again
 
 Everything lives under `--data-dir` (default ~/.cache/filings/timeline): `raw/` for the
-downloads (a few GB), `dataset/` for the output. Downloading needs the SEC settings
-(SEC_CONTACT_EMAIL) and Valkey for the shared rate limit, like discovery.
+downloads (a few GB), `dataset/` for the dataset, `models/` for fitted models and scores.
+Downloading needs the SEC settings (SEC_CONTACT_EMAIL) and Valkey for the shared rate limit,
+like discovery.
 """
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
-from filings_timeline.sources import RawFiles
+# The models multiply small matrices thousands of times; one thread each is faster than
+# numpy's default of one per core. Set before numpy is imported.
+for _variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_variable, "1")
+
+from filings_timeline.sources import RawFiles  # noqa: E402
 
 DEFAULT_DATA_DIR = Path.home() / ".cache" / "filings" / "timeline"
 
@@ -37,6 +46,21 @@ def main(argv: list[str] | None = None) -> int:
         help="annual or quarterly reports since 2006 a company needs to be included (default 4)",
     )
     commands.add_parser("stats", help="write a report on the dataset")
+    baselines_command = commands.add_parser(
+        "baselines", help="fit the rate, calendar and Hawkes models and score them"
+    )
+    baselines_command.add_argument(
+        "--sample",
+        type=int,
+        default=None,
+        help="fit the calendar and Hawkes models on this many companies (default: all)",
+    )
+    baselines_command.add_argument(
+        "--iterations", type=int, default=30, help="most EM iterations for the Hawkes model"
+    )
+    baselines_command.add_argument(
+        "--rescore", action="store_true", help="score the saved models again, without fitting"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -48,6 +72,18 @@ def main(argv: list[str] | None = None) -> int:
         from filings_timeline.build import MIN_PERIODIC, build
 
         build(raw, dataset, min_periodic=args.min_periodic or MIN_PERIODIC)
+        return 0
+    if args.command == "baselines":
+        from filings_timeline.run import rescore, run_baselines
+        from filings_timeline.timeline import Timeline
+
+        out = args.data_dir / "models"
+        timeline = Timeline.load(dataset)
+        if args.rescore:
+            rescore(timeline, out)
+        else:
+            run_baselines(timeline, out, sample=args.sample, iterations=args.iterations)
+        print((out / "baselines.md").read_text())
         return 0
     from filings_timeline.stats import write_report
 

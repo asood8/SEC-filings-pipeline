@@ -176,7 +176,7 @@ Each phase ends with something runnable, tests passing, and docs updated. Check 
 
 - [ ] **Phase 9: Timeline model** ([ADR-0024](adr/0024-filing-timeline-model.md)).
   - [x] The dataset: every company's filing timeline since 2006 from SEC's bulk files (`filings-timeline`). _Done 2026-12-10: 7.6 million events from 16,800 companies, including the 11,235 that stopped filing before 2026 (ADR-0024, "Phase 0 result")._
-  - [ ] Classical baselines (constant rates, an earnings-calendar model, a Hawkes process) and the evaluation harness.
+  - [x] Classical baselines (constant rates, an earnings-calendar model, a Hawkes process) and the evaluation harness. _Done 2026-12-10: the gate on the test years is NLL per non-routine event at most 1.7233, calibration error at most 0.1352, and at most 6.9090 after a quiet hour (ADR-0024, "Phase 1 result")._
   - [ ] The neural model (a transformer point process), trained on Kaggle; the gate against the Hawkes baseline.
   - [ ] Production scoring: events written by discovery, numpy inference, scores saved by the parser.
   - [ ] API, website and an "only unusual filings" alert filter.

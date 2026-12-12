@@ -190,6 +190,63 @@ frequencies: 3.047 nats per insider event on test.
   shareholder votes 1.35); the calibration error is worst for the burstiest types (Form 4
   awards 0.25, S-8 POS 0.19).
 
+### Phase 2: the neural model (2026-12-12)
+
+`filings-timeline train` (module `filings_timeline.training`) fits the model and scores it on
+the validation years; the test years are left for the gate. Its pieces:
+
+- **Inputs** (`filings_timeline.features`, numpy, so production computes the same): each event
+  as a few small integers, each with an embedding the model learns: its type and Form 3/4/5
+  details; the time since the company's previous event (the same moment, under a minute, ...,
+  two years); the hour, weekday and month in Eastern time; the calendar model's clocks after
+  the event (days since the last earnings release or periodic report; 10-Qs since the 10-K,
+  or deregistered); days since the last 10-K and the last proxy statement; and how many
+  events, insider filings and 8-Ks the company filed in the year before.
+- **The model** (`filings_timeline.neural`): a causal transformer reading at most 256 of a
+  company's consecutive events (4 layers, width 128: 1.1 million parameters by default).
+  Each attention head's weight on an earlier event fades with the time between the two, at a
+  rate the head learns. A company's longer history is read in overlapping windows; each
+  scores only events the window before didn't, so every event has at least 128 events of
+  history behind it, or all the company's history.
+- **Its output** after each event: every type's intensity, constant within each of 22 ranges
+  of time since the event (the first hour, 1-3 hours, ..., one to two years, over two years),
+  so the likelihood is exact, silence included. The first range is an hour, like the Hawkes
+  model's fastest kernel: events that share a timestamp, such as an 8-K's items, can't score
+  better through a finer range than the baselines have. A second head gives a Form 3/4/5's
+  seven details given its type, compared with the training years' frequencies (3.05 nats
+  per insider event). It starts as the all-company rate model: every type at its average rate.
+- **Training** maximizes the same log-likelihood the baselines are scored on, over the
+  training years (AdamW, a warm-up then a cosine schedule, gradients clipped at 1). After
+  each epoch it scores the validation years and keeps the best epoch by NLL per non-routine
+  event; it stops after 2 epochs without improvement.
+- **Scoring** goes through `evaluate`, the code that scored the baselines:
+  `filings_timeline.hazard.HazardModel` reads the model's intensities a batch of companies at
+  a time. A test checks the two give the same numbers.
+- **The weights** are saved as numpy arrays (`models/neural/weights.npz`) with the settings
+  (`config.json`), so phase 3 can run the model without PyTorch.
+- **PyTorch** is in the dependency group `ml` (`make sync` and CI install it), from PyTorch's
+  CPU-only package index: 760 MB installed instead of several GB with CUDA. Images never get
+  it: they install one package without development groups. Kaggle notebooks have their own,
+  with CUDA. `make audit` checks it as the PyPI release it's built from.
+- **On this laptop's CPU** one training step (32 windows of 256 events) takes about 0.75 s, so
+  an epoch on every training company would take about 18 minutes; a GPU is for the real run.
+- **A trial on the CPU** (2,000 training companies, the default model, 8 epochs, 22 minutes;
+  validation on 1,000 companies, the Hawkes model scored on the same ones):
+
+  | 2022-2023, 1,000 companies | Neural | Hawkes |
+  |---|---|---|
+  | NLL per non-routine event | **1.433** | 1.784 |
+  | After a quiet hour | 7.075 | **6.957** |
+  | In a burst | **-3.237** | -2.499 |
+  | Calibration error | **0.108** | 0.121 |
+  | Counts off | 0.134 | **0.074** |
+  | Form 3/4/5 details | **2.008** (training frequencies: 3.010) | |
+
+  Its whole gain is in bursts again: where a burst starts it is 0.12 nats worse than the Hawkes
+  model, so it would fail the gate's third condition. It was trained on an eighth of the
+  companies and still improving (best epoch 7 of 8), so this says the code works, not what the
+  full run will give.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it
@@ -205,6 +262,12 @@ frequencies: 3.047 nats per insider event on test.
 - **A transformer** is the neural network behind language models. Here its "words" are events,
   so it learns patterns such as "this company's insiders sell in the two weeks after earnings"
   without being told.
+- **Attention** is how a transformer reads: each event weighs every earlier one by how
+  relevant it looks and sums what they say. **Causal** means it only ever looks back.
+- **An embedding** is a short list of numbers the model learns for each value of an input
+  (each event type, each hour of the day), so similar values can end up with similar numbers.
+- **An epoch** is one pass over the training data. **Early stopping** keeps the model from the
+  epoch that did best on the validation years, before it starts memorizing the training years.
 - **numpy** is Python's standard library for arrays of numbers. **PyTorch** is a library for
   training neural networks; it is large, so it's only installed where the model is trained.
 - **Kaggle** (owned by Google) offers free notebooks with a GPU, limited to a number of hours a

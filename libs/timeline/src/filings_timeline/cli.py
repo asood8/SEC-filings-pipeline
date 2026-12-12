@@ -5,9 +5,11 @@
     filings-timeline stats                  # a report on the dataset (report.md)
     filings-timeline baselines [--sample N] # fit and score the classical models (phase 1)
     filings-timeline baselines --rescore    # score the saved models again
+    filings-timeline train [--sample N]     # fit the neural model, score validation (phase 2)
 
 Everything lives under `--data-dir` (default ~/.cache/filings/timeline): `raw/` for the
-downloads (a few GB), `dataset/` for the dataset, `models/` for fitted models and scores.
+downloads (a few GB), `dataset/` for the dataset, `models/` for fitted models and scores
+(`models/neural/` for the neural model; training needs the `ml` dependency group).
 Downloading needs the SEC settings (SEC_CONTACT_EMAIL) and Valkey for the shared rate limit,
 like discovery.
 """
@@ -26,6 +28,21 @@ for _variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 from filings_timeline.sources import RawFiles  # noqa: E402
 
 DEFAULT_DATA_DIR = Path.home() / ".cache" / "filings" / "timeline"
+# The neural model's settings `train` can change (neural.Config), with their types.
+TRAIN_SETTINGS: dict[str, type] = {
+    "epochs": int,
+    "context": int,
+    "width": int,
+    "layers": int,
+    "heads": int,
+    "dropout": float,
+    "batch": int,
+    "learning_rate": float,
+    "weight_decay": float,
+    "warmup": int,
+    "patience": int,
+    "seed": int,
+}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -61,6 +78,19 @@ def main(argv: list[str] | None = None) -> int:
     baselines_command.add_argument(
         "--rescore", action="store_true", help="score the saved models again, without fitting"
     )
+    train_command = commands.add_parser(
+        "train", help="fit the neural model and score it on the validation years"
+    )
+    train_command.add_argument("--sample", type=int, help="train on this many companies")
+    train_command.add_argument(
+        "--validation-sample", type=int, help="validate on this many companies (default: all)"
+    )
+    train_command.add_argument("--device", default="auto", help="auto, cpu or cuda")
+    train_command.add_argument("--threads", type=int, help="CPU threads (default: half the cores)")
+    train_command.add_argument("--steps-per-epoch", type=int, help="cap each epoch's steps")
+    train_command.add_argument("--out", type=Path, help="default: <data-dir>/models/neural")
+    for name, kind in TRAIN_SETTINGS.items():
+        train_command.add_argument(f"--{name.replace('_', '-')}", type=kind, dest=name)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
@@ -85,11 +115,41 @@ def main(argv: list[str] | None = None) -> int:
             run_baselines(timeline, out, sample=args.sample, iterations=args.iterations)
         print((out / "baselines.md").read_text())
         return 0
+    if args.command == "train":
+        return _train(args, dataset)
     from filings_timeline.stats import write_report
 
     report = write_report(dataset)
     print(report.read_text())
     print(f"(written to {report})", file=sys.stderr)
+    return 0
+
+
+def _train(args: argparse.Namespace, dataset: Path) -> int:
+    import torch
+
+    from filings_timeline.timeline import Timeline
+    from filings_timeline.training import run_training
+
+    # The cores this module kept from numpy, for PyTorch's larger matrices.
+    torch.set_num_threads(args.threads or max(1, (os.cpu_count() or 2) // 2))
+    if args.device == "auto":
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    else:
+        device = torch.device(args.device)
+    settings = {name: getattr(args, name) for name in TRAIN_SETTINGS if getattr(args, name)}
+    out = args.out or args.data_dir / "models" / "neural"
+    run_training(
+        Timeline.load(dataset),
+        out,
+        baselines_dir=args.data_dir / "models",
+        sample=args.sample,
+        validation_sample=args.validation_sample,
+        device=device,
+        settings=settings,
+        steps_per_epoch=args.steps_per_epoch,
+    )
+    print((out / "neural.md").read_text())
     return 0
 
 

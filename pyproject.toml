@@ -13,6 +13,21 @@ dev = [
     "pyyaml>=6",
     "ruff>=0.17.3",
 ]
+# Training the timeline model (ADR-0024): never in an image (they install --no-dev for one
+# package). `make sync` and CI install it; Kaggle notebooks bring their own (CUDA) PyTorch.
+ml = [
+    "torch>=2.15",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+# PyTorch's CPU-only builds: a tenth of the size of PyPI's, which bundle CUDA. Only torch
+# comes from here (explicit); everything else stays on PyPI.
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.ruff]
 line-length = 100

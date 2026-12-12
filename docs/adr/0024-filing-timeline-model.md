@@ -230,6 +230,22 @@ the validation years; the test years are left for the gate. Its pieces:
   with CUDA. `make audit` checks it as the PyPI release it's built from.
 - **On this laptop's CPU** one training step (32 windows of 256 events) takes about 0.75 s, so
   an epoch on every training company would take about 18 minutes; a GPU is for the real run.
+- **A trial on the CPU** (2,000 training companies, the default model, 8 epochs, 22 minutes;
+  validation on 1,000 companies, the Hawkes model scored on the same ones):
+
+  | 2022-2023, 1,000 companies | Neural | Hawkes |
+  |---|---|---|
+  | NLL per non-routine event | **1.433** | 1.784 |
+  | After a quiet hour | 7.075 | **6.957** |
+  | In a burst | **-3.237** | -2.499 |
+  | Calibration error | **0.108** | 0.121 |
+  | Counts off | 0.134 | **0.074** |
+  | Form 3/4/5 details | **2.008** (training frequencies: 3.010) | |
+
+  Its whole gain is in bursts again: where a burst starts it is 0.12 nats worse than the Hawkes
+  model, so it would fail the gate's third condition. It was trained on an eighth of the
+  companies and still improving (best epoch 7 of 8), so this says the code works, not what the
+  full run will give.
 
 ### In plain language
 

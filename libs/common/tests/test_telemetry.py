@@ -102,7 +102,7 @@ class FakeLogExporter(LogRecordExporter):
     def force_flush(self, timeout_millis: int = 30_000) -> bool:
         return True
 
-    def shutdown(self) -> None:
+    def shutdown(self, timeout_millis: float = 30_000, **kwargs: Any) -> None:
         pass
 
 
@@ -422,7 +422,7 @@ def test_log_lines_carry_the_active_trace(spans: InMemorySpanExporter) -> None:
 
 def exporting_logs() -> tuple[InMemoryLogRecordExporter, Telemetry]:
     """`export_logs` into a provider whose records the test can read. Shut it down afterwards."""
-    exporter = InMemoryLogRecordExporter()  # type: ignore[no-untyped-call]
+    exporter = InMemoryLogRecordExporter()
     provider = LoggerProvider()
     provider.add_log_record_processor(SimpleLogRecordProcessor(exporter))
     handler, sources = export_logs(provider)

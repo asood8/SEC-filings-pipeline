@@ -6,10 +6,12 @@
     filings-timeline baselines [--sample N] # fit and score the classical models (phase 1)
     filings-timeline baselines --rescore    # score the saved models again
     filings-timeline train [--sample N]     # fit the neural model, score validation (phase 2)
+    filings-timeline package --owner USER   # the training run's files for Kaggle (phase 2)
 
 Everything lives under `--data-dir` (default ~/.cache/filings/timeline): `raw/` for the
 downloads (a few GB), `dataset/` for the dataset, `models/` for fitted models and scores
-(`models/neural/` for the neural model; training needs the `ml` dependency group).
+(`models/neural/` for the neural model; training needs the `ml` dependency group), and
+`package` writes its upload folders to `kaggle/`.
 Downloading needs the SEC settings (SEC_CONTACT_EMAIL) and Valkey for the shared rate limit,
 like discovery.
 """
@@ -19,13 +21,15 @@ import logging
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from filings_timeline.sources import RawFiles
 
 # The models multiply small matrices thousands of times; one thread each is faster than
 # numpy's default of one per core. Set before numpy is imported.
 for _variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_variable, "1")
-
-from filings_timeline.sources import RawFiles  # noqa: E402
 
 DEFAULT_DATA_DIR = Path.home() / ".cache" / "filings" / "timeline"
 # The neural model's settings `train` can change (neural.Config), with their types.
@@ -91,14 +95,26 @@ def main(argv: list[str] | None = None) -> int:
     train_command.add_argument("--out", type=Path, help="default: <data-dir>/models/neural")
     for name, kind in TRAIN_SETTINGS.items():
         train_command.add_argument(f"--{name.replace('_', '-')}", type=kind, dest=name)
+    package_command = commands.add_parser(
+        "package", help="write the dataset and notebook folders to upload to Kaggle"
+    )
+    package_command.add_argument(
+        "--owner", help="your Kaggle username, for the dataset's and notebook's ids"
+    )
+    package_command.add_argument("--out", type=Path, help="default: <data-dir>/kaggle")
+    package_command.add_argument("--wheel", type=Path, help="this package's wheel, if built")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
 
-    raw = RawFiles(args.data_dir / "raw")
+    # Training and packaging import neither filings_common nor the SEC client: on Kaggle the
+    # package is installed without its dependencies.
     dataset = args.data_dir / "dataset"
-    if args.command == "download":
-        return _download(raw, refresh=args.refresh)
-    if args.command == "build":
+    if args.command in ("download", "build"):
+        from filings_timeline.sources import RawFiles
+
+        raw = RawFiles(args.data_dir / "raw")
+        if args.command == "download":
+            return _download(raw, refresh=args.refresh)
         from filings_timeline.build import MIN_PERIODIC, build
 
         build(raw, dataset, min_periodic=args.min_periodic or MIN_PERIODIC)
@@ -117,6 +133,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "train":
         return _train(args, dataset)
+    if args.command == "package":
+        return _package(args)
     from filings_timeline.stats import write_report
 
     report = write_report(dataset)
@@ -137,7 +155,9 @@ def _train(args: argparse.Namespace, dataset: Path) -> int:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     else:
         device = torch.device(args.device)
-    settings = {name: getattr(args, name) for name in TRAIN_SETTINGS if getattr(args, name)}
+    settings = {
+        name: getattr(args, name) for name in TRAIN_SETTINGS if getattr(args, name) is not None
+    }
     out = args.out or args.data_dir / "models" / "neural"
     run_training(
         Timeline.load(dataset),
@@ -153,7 +173,29 @@ def _train(args: argparse.Namespace, dataset: Path) -> int:
     return 0
 
 
-def _download(raw: RawFiles, *, refresh: bool) -> int:
+def _package(args: argparse.Namespace) -> int:
+    from filings_timeline import kaggle
+
+    out = args.out or args.data_dir / "kaggle"
+    owner = args.owner or kaggle.PLACEHOLDER_OWNER
+    manifest = kaggle.package(args.data_dir, out, owner=owner, wheel=args.wheel)
+    files = manifest["files"]
+    assert isinstance(files, dict)
+    size = sum(f["bytes"] for f in files.values()) / 1e6
+    print(f"{out / 'dataset'}: {len(files)} files, {size:.0f} MB, from commit {manifest['commit']}")
+    if manifest["uncommitted_changes"]:
+        print("  note: the timeline package has changes not yet committed")
+    print(f"{out / 'notebook'}: the notebook and its kernel-metadata.json")
+    if not args.owner:
+        print(f"  note: the ids name {owner!r}; run again with --owner <your Kaggle username>")
+    print(
+        f"upload: kaggle datasets create -p {out / 'dataset'}, "
+        f"then kaggle kernels push -p {out / 'notebook'}"
+    )
+    return 0
+
+
+def _download(raw: "RawFiles", *, refresh: bool) -> int:
     # Imported here, so the rest of the command needs neither Redis nor the SEC settings.
     import redis
 

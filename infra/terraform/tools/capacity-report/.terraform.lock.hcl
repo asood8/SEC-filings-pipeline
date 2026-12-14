@@ -2,23 +2,23 @@
 # Manual edits may be lost in future updates.
 
 provider "registry.terraform.io/oracle/oci" {
-  version     = "9.12.1"
+  version     = "9.16.0"
   constraints = ">= 9.8.0, < 10.0.0"
   hashes = [
-    "h1:dNqJMA0vcedxYBX1ALeWWwAGo/ZyWe48wOQFOYepPL0=",
-    "zh:17c0cdc64584dd50a8da06d4734f306d924b5e89356310503eca19d57ee2318a",
-    "zh:1b12eb48f63da39a176febfa163cda5a41f4bd990e6a4c094a4897a2e1232cde",
-    "zh:2b5cc3bda1e1b72b12315e9e4975c241a8d591853b7efc0b1c2cfa139c088f18",
-    "zh:512d90fb8a939972ca36f7f52275a99797873ebc167407977e121872ece78a8e",
-    "zh:6e0115431b3516768f8fc4280ab227aef85c4ea90fd1907cdade8e2e3b5ea3e5",
-    "zh:6f3a5f9088de87456cf7545690c933fbad043daebd76d0dffd61f7f4f93bc726",
-    "zh:7cdde32dc5ea895d6e3361147c2b97b506f76d050b1a2e7bcfe8c75b6b12d014",
-    "zh:813ea7e0549efb67a284a35bae5f97b22b29cfe6fe51490fe1c769aabd13a0c9",
+    "h1:EeOqXzse3lpNezH5mmQpRxDVOF8kOYaKvWn1ALu0OXw=",
+    "zh:02a653b8b4a8f33dc2c9f4095cdde66fa7e9da8e43ba04af8ac171058069afd3",
+    "zh:1821a816aa85336fcc154fe1bc3bd5416c45fd49e0ff5c8aca62dda9336f7ebf",
+    "zh:19af0d144ae225c9a85b5021aab84d98981de2d93484a415556df6e1ef7c360b",
+    "zh:324a3ecfad2cd8628bae43ed87bb8bea2eb8cb62d5eb8a2d8b0558f86024dc01",
+    "zh:4909484fa5024b20b063a76cad6e223339afe3593779cf13e02efe59861525ee",
+    "zh:5b195aaa900736d13df89eea9467741ca0af1b174e79bc7b64d83cafb69945b0",
+    "zh:5cf20fc73e9e36a1fad8f4d037b89473935f40908b45a45537ceabf75a3dbafc",
+    "zh:8746adbd2348242fbc1599301185de345397a40295892b8417b1421315a254b8",
+    "zh:92d73da8ee0cbcfd69af976e49e2a26515a0f11ec03f879c249bfaadcfff5408",
     "zh:9b12af85486a96aedd8d7984b0ff811a4b42e3d88dad1a3fb4c0b580d04fa425",
-    "zh:b8529ca8bf6651c1c98a2efdb3579bac1a89bbc7db8504f8ccd4946e2fbe43b8",
-    "zh:bd69d4c38214fb0230770adef394ad50b09f13c06602abce6dbd37171fc4ff51",
-    "zh:c502ada3107359330a21bd7615b36e1dcdb62b38393fd60cf5889c8cb6c3a01d",
-    "zh:e9af97bf173d1d78932c516bed4e5dd698a3bbd0ac9875e253bcadd2a7fe7b5d",
-    "zh:f6fae1d76deef579197b3700b95af6f12f4ccf28fbfd9566d56be64b4b9f62dc",
+    "zh:b88fe855e23e14b80a8ec2bbcd98f5be15774df7ef3a1cc9ad9790cb8461ec3d",
+    "zh:b951188640869eea157d93eaa0e6f7cb43dadd9a0bd24cc1e9f2c3825f56145a",
+    "zh:df2c426abb3d7a2b2654a3f14ab44a4473cec140afe545b98102ab259433367c",
+    "zh:f49b16c14546c2f8a6018aa0fa42b9607473ec2aea8a69b98e818857208169c3",
   ]
 }

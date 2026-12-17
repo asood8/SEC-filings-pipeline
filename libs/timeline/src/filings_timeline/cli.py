@@ -7,6 +7,7 @@
     filings-timeline baselines --rescore    # score the saved models again
     filings-timeline train [--sample N]     # fit the neural model, score validation (phase 2)
     filings-timeline package --owner USER   # the training run's files for Kaggle (phase 2)
+    filings-timeline gate                   # the chosen model on the test years, once
 
 Everything lives under `--data-dir` (default ~/.cache/filings/timeline): `raw/` for the
 downloads (a few GB), `dataset/` for the dataset, `models/` for fitted models and scores
@@ -24,6 +25,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    import torch
+
     from filings_timeline.sources import RawFiles
 
 # The models multiply small matrices thousands of times; one thread each is faster than
@@ -95,6 +98,19 @@ def main(argv: list[str] | None = None) -> int:
     train_command.add_argument("--out", type=Path, help="default: <data-dir>/models/neural")
     for name, kind in TRAIN_SETTINGS.items():
         train_command.add_argument(f"--{name.replace('_', '-')}", type=kind, dest=name)
+    gate_command = commands.add_parser(
+        "gate", help="score the chosen neural model on the test years against the bar, once"
+    )
+    gate_command.add_argument("--model", type=Path, help="default: <data-dir>/models/neural")
+    gate_command.add_argument("--device", default="auto", help="auto, cpu or cuda")
+    gate_command.add_argument("--threads", type=int, help="CPU threads (default: half the cores)")
+    gate_command.add_argument("--log", type=Path, help="default: <data-dir>/models/gate-log.jsonl")
+    gate_command.add_argument(
+        "--again",
+        metavar="REASON",
+        help="score a model although the log has others: a second look at the test years, "
+        "recorded with this reason",
+    )
     package_command = commands.add_parser(
         "package", help="write the dataset and notebook folders to upload to Kaggle"
     )
@@ -135,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
         return _train(args, dataset)
     if args.command == "package":
         return _package(args)
+    if args.command == "gate":
+        return _gate(args, dataset)
     from filings_timeline.stats import write_report
 
     report = write_report(dataset)
@@ -143,32 +161,60 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _train(args: argparse.Namespace, dataset: Path) -> int:
+def _device(args: argparse.Namespace) -> "torch.device":
     import torch
-
-    from filings_timeline.timeline import Timeline
-    from filings_timeline.training import run_training
 
     # The cores this module kept from numpy, for PyTorch's larger matrices.
     torch.set_num_threads(args.threads or max(1, (os.cpu_count() or 2) // 2))
     if args.device == "auto":
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    else:
-        device = torch.device(args.device)
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    return torch.device(args.device)
+
+
+def _gate(args: argparse.Namespace, dataset: Path) -> int:
+    from filings_timeline.gate import GateError, run_gate
+    from filings_timeline.timeline import Timeline
+
+    model_dir = args.model or args.data_dir / "models" / "neural"
+    try:
+        verdict = run_gate(
+            Timeline.load(dataset),
+            model_dir,
+            args.data_dir / "models",
+            device=_device(args),
+            log_path=args.log,
+            again=args.again,
+        )
+    except GateError as exc:
+        print(f"filings-timeline gate: {exc}", file=sys.stderr)
+        return 2
+    print((model_dir / "gate.md").read_text())
+    return 0 if verdict.passed else 1
+
+
+def _train(args: argparse.Namespace, dataset: Path) -> int:
+    from filings_timeline.timeline import Timeline
+    from filings_timeline.training import run_training
+
+    device = _device(args)
     settings = {
         name: getattr(args, name) for name in TRAIN_SETTINGS if getattr(args, name) is not None
     }
     out = args.out or args.data_dir / "models" / "neural"
-    run_training(
-        Timeline.load(dataset),
-        out,
-        baselines_dir=args.data_dir / "models",
-        sample=args.sample,
-        validation_sample=args.validation_sample,
-        device=device,
-        settings=settings,
-        steps_per_epoch=args.steps_per_epoch,
-    )
+    try:
+        run_training(
+            Timeline.load(dataset),
+            out,
+            baselines_dir=args.data_dir / "models",
+            sample=args.sample,
+            validation_sample=args.validation_sample,
+            device=device,
+            settings=settings,
+            steps_per_epoch=args.steps_per_epoch,
+        )
+    except FileExistsError as exc:
+        print(f"filings-timeline train: {exc}", file=sys.stderr)
+        return 2
     print((out / "neural.md").read_text())
     return 0
 

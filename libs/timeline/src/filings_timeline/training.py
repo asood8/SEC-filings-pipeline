@@ -4,6 +4,7 @@ the code that scored the baselines (ADR-0024, phase 2). The test years are left 
 Imports PyTorch (dependency group `ml`).
 """
 
+import hashlib
 import json
 import time
 from collections.abc import Callable
@@ -21,6 +22,7 @@ from filings_timeline.report import render_neural
 from filings_timeline.timeline import Timeline
 
 BATCH_COMPANIES = 200  # companies whose intensities are held at once while walking
+VALIDATION_SEED = 1  # the validation sample's generator (the training sample's is 0)
 
 
 def run_training(
@@ -37,17 +39,30 @@ def run_training(
 ) -> tuple[Result, dict[str, object]]:
     """Train on the training years, keep the epoch best on validation, save the model in `out`
     and write `training.json` and `neural.md` there. With a validation sample, the Hawkes
-    baseline (from `baselines_dir`) is scored again on the same companies, to compare."""
+    baseline (from `baselines_dir`) is scored again on the same companies, to compare.
+
+    Refuses an `out` the gate has scored (`gate.json`): new weights there would sit beside
+    another model's verdict."""
+    if (out / "gate.json").exists():
+        raise FileExistsError(
+            f"{out} holds a model scored on the test years ({out / 'gate.json'}); "
+            "train into another folder (--out)"
+        )
     started = time.monotonic()
     windows = timeline.windows()
-    rng = np.random.default_rng(0)
     train_companies = np.unique(timeline.company_of()[timeline.days < timeline.validation_start])
     if sample and sample < len(train_companies):
-        train_companies = np.sort(rng.choice(train_companies, sample, replace=False))
+        train_companies = np.sort(
+            np.random.default_rng(0).choice(train_companies, sample, replace=False)
+        )
+    # A generator of its own, so the validation companies depend only on `validation_sample`:
+    # runs with different training samples are compared on the same companies.
     validation_companies = timeline.active(windows["validation"])
     if validation_sample and validation_sample < len(validation_companies):
         validation_companies = np.sort(
-            rng.choice(validation_companies, validation_sample, replace=False)
+            np.random.default_rng(VALIDATION_SEED).choice(
+                validation_companies, validation_sample, replace=False
+            )
         )
     config = neural.default_config(timeline, **(settings or {}))
     data = neural.Data(timeline, config.marks)
@@ -88,6 +103,9 @@ def run_training(
         "marks_reference": reference,
         "hawkes_validation": compared.to_json() if compared else None,
         "validation_sampled": bool(validation_sample),
+        # Which companies: runs are compared on validation only if these match.
+        "validation_companies": len(validation_companies),
+        "validation_companies_sha256": companies_sha256(validation_companies),
     }
     (out / "training.json").write_text(json.dumps(summary, indent=1))
     (out / "neural.md").write_text(
@@ -99,6 +117,10 @@ def run_training(
         f"one hour on), calibration {result.calibration}"
     )
     return result, summary
+
+
+def companies_sha256(companies: np.ndarray) -> str:
+    return hashlib.sha256(np.asarray(companies, dtype="<i8").tobytes()).hexdigest()
 
 
 def _baseline(

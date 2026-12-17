@@ -36,6 +36,9 @@ INPUTS = {
     "dataset": ("events.npz", "meta.json"),
     "models": ("hawkes.npz", "evaluation.json"),
 }
+# Packaged when there is one: the gate's log, so the notebook's gate knows every model the
+# test years have judged, wherever it was scored.
+GATE_LOG = "gate-log.jsonl"
 
 
 def package(
@@ -65,6 +68,8 @@ def package(
     for kind, names in INPUTS.items():
         for name in names:
             shutil.copy2(data_dir / kind / name, dataset / name)
+    if (data_dir / "models" / GATE_LOG).exists():
+        shutil.copy2(data_dir / "models" / GATE_LOG, dataset / GATE_LOG)
     with tempfile.TemporaryDirectory() as scratch:
         built = wheel or _build_wheel(Path(scratch))
         shutil.copy2(built, dataset / built.name)

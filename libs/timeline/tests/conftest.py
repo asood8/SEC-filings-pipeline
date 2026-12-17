@@ -71,6 +71,10 @@ def poisson() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray]]:
 def data_dir(tmp_path: Path) -> Path:
     """A data directory with a small simulated dataset in `dataset/`, as the build writes it:
     40 companies' Poisson filings from 2006 to October 2026, with roles on the Form 4s."""
+    return make_data_dir(tmp_path)
+
+
+def make_data_dir(tmp_path: Path) -> Path:
     path = tmp_path / "dataset"
     tokens = ["10-K", "10-Q", "8-K 2.02", "8-K 1.01", "4 sell", "4 buy"]
     end = (datetime(2026, 10, 1, tzinfo=UTC) - datetime(2006, 1, 1, tzinfo=UTC)).days

@@ -268,9 +268,20 @@ The notebook runs in this order:
    built for CUDA 13. That build has no code for the P100, hence the T4.
 3. It installs the wheel without its dependencies. Training imports only numpy and PyTorch:
    `download` and `build` are the only commands that need the SEC client.
-4. It runs `filings-timeline train` with the arguments in its first code cell.
-5. It writes `run.json` to `/kaggle/working/neural` beside the weights and scores: versions,
-   the GPU, minutes, and each output's SHA-256.
+4. It runs `filings-timeline train` once for each entry of `RUNS`, in its first code cell (a
+   list of option lists; one run with the defaults unless changed). Each run goes to
+   `/kaggle/working/runs/run-N`, and the one with the lowest NLL per non-routine event on the
+   validation years is copied to `/kaggle/working/neural`. Runs are compared only on the same
+   validation companies: every run must have the same `--validation-sample`, checked before
+   any training. The validation sample is drawn apart from the training one, so `--sample`
+   doesn't change it, and `training.json` holds the companies' SHA-256 as a last check.
+5. It starts no further run if the longest so far (plus the gate's scoring) might not finish
+   within `HOURS` (8) of the start: Kaggle stops a session at its time limit, and the output
+   is lost with it.
+6. With `GATE` on (off by default), it runs `filings-timeline gate` on the kept model alone.
+7. It writes `run.json` to `/kaggle/working/neural` beside the weights and scores: every run's
+   options and validation scores, which was kept, the gate's verdict, versions, the GPU,
+   minutes, and each output's SHA-256.
 
 How it was checked:
 
@@ -298,6 +309,34 @@ How it was checked:
 
 The same can be done by hand on Kaggle's website. Kaggle limits GPU hours per week and the
 length of one run, and shows both in its settings.
+
+### Phase 2: the gate command (2026-12-16)
+
+`filings-timeline gate` judges one model on the test years, so they are never used to choose
+between models:
+
+- **What it needs:** a model `train` made and scored on validation (`training.json` beside
+  the weights) and the classical models' test scores (`models/evaluation.json`). It refuses
+  a model trained on a dataset with other filing types, and scores whose bar for a counted
+  condition is missing (saved before its measure existed: `baselines --rescore` adds it).
+- **What it scores:** the model on every company active on the test years, by the walk that
+  scored the baselines. The bar comes from the same code as `baselines.md`'s gate section
+  (`report.gate_conditions`), so the two can't disagree.
+- **What it writes:** `gate.md` and `gate.json` beside the model: every condition, its bar,
+  and passed or failed. The third condition is scored in the form `report.THIRD_CONDITION`
+  names ("whole stretch" until the owner decides; the other form is shown, not counted).
+- **One model:** every run is appended to `models/gate-log.jsonl` (the model's SHA-256, the
+  time, the verdict). The gate refuses:
+  - weights already in the log, wherever they are copied;
+  - a folder with a `gate.json` (and `train` refuses to train into one, so a verdict never
+    sits beside other weights);
+  - any further model, unless `--again REASON` gives the reason for a second look. The log
+    and `gate.md` record it ("model 2 scored there").
+
+  The package carries the local log to Kaggle. With `GATE` on, the notebook checks it, and
+  the bar, before any training. Its log is saved with the output, to be added to the local one
+  when the results are fetched.
+- **Exit status:** 0 passed, 1 failed (a result, not an error), 2 not scored.
 
 ### Phase 2: the third condition (2026-12-16, proposed, not decided)
 

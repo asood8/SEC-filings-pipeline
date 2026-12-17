@@ -19,7 +19,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from filings_common.db import CompanyEvent, EventSource, Filing, Form4Filing, Form4Transaction
+from filings_common.db import Filing, Form4Filing, Form4Transaction
 from filings_common.parsed import (
     Form4,
     Holding,
@@ -30,7 +30,7 @@ from filings_common.parsed import (
 )
 from filings_parser import amendments
 from filings_parser.documents import RawExhibit
-from filings_timeline import events
+from filings_timeline import events, store
 from filings_timeline import marks as m
 
 # Still 1 after amendments added `date_of_original_submission`: it is None for every Form 4, so
@@ -325,8 +325,7 @@ def _as_in_data_sets(value: float | None) -> float | None:
 
 
 def record_event(session: Session, accession_no: str, form: Form4) -> None:
-    """Replace the filing's event in its issuer's timeline: a reparse can find another headline
-    trade, and so another token."""
+    """Record the filing's event in its issuer's timeline, in place of any earlier one."""
     filing = session.get(Filing, accession_no)
     if filing is None:
         return
@@ -335,23 +334,11 @@ def record_event(session: Session, accession_no: str, form: Form4) -> None:
         at, timed_by_date = filing.accepted_at, False
     else:
         at, timed_by_date = events.acceptance("", filing.filed_at)
-    session.execute(
-        sa.delete(CompanyEvent).where(
-            CompanyEvent.accession_no == accession_no, CompanyEvent.source == EventSource.FORM4
-        )
-    )
-    values = {"at": at, "timed_by_date": timed_by_date, **event.mark_values()}
-    stmt = pg_insert(CompanyEvent).values(
+    store.replace_insider_event(
+        session,
         cik=form.issuer.cik,
         accession_no=accession_no,
-        token=event.token,
-        source=EventSource.FORM4,
-        **values,
-    )
-    # A seeded row for the same filing (the dataset's) gives way to the parsed one.
-    session.execute(
-        stmt.on_conflict_do_update(
-            index_elements=[CompanyEvent.cik, CompanyEvent.accession_no, CompanyEvent.token],
-            set_={**values, "source": EventSource.FORM4},
-        )
+        event=event,
+        at=at,
+        timed_by_date=timed_by_date,
     )

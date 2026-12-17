@@ -11,9 +11,10 @@ the parser use it without numpy.
   left out cost 0.07 nats per non-routine event (ADR-0024, "Phase 3: events in production").
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
+from typing import Any
 
 from filings_timeline import marks as m
 from filings_timeline.vocab import INSIDER_FORMS, filing_tokens, form4_token
@@ -35,6 +36,39 @@ class InsiderEvent:
     def mark_values(self) -> dict[str, int]:
         """The details as small integers, by `MARK_COLUMNS` name."""
         return {column: int(getattr(self.marks, column)) for column in MARK_COLUMNS}
+
+
+@dataclass(frozen=True)
+class ListedFiling:
+    """One filing in a company's list (SEC's submissions files)."""
+
+    accession_no: str
+    form: str
+    filed: date
+    accepted: str  # SEC's acceptance time as given; "" when it has none
+    items: str  # an 8-K's items, comma-separated ("2.02,9.01")
+
+
+def listed_filings(page: Mapping[str, Any]) -> list[ListedFiling]:
+    """The filings of one page of a company's list: `filings.recent` of its submissions file,
+    or one of the older pages it names (the same columns). Paper filings included (the timeline
+    counts them, at their filing date); a filing with an unreadable date is skipped."""
+    count = len(page["accessionNumber"])
+    listed = []
+    for accession_no, form, filed, accepted, items in zip(
+        page["accessionNumber"],
+        page["form"],
+        page["filingDate"],
+        page.get("acceptanceDateTime") or [""] * count,
+        page.get("items") or [""] * count,
+        strict=True,
+    ):
+        try:
+            filed_at = date.fromisoformat(filed)
+        except ValueError:
+            continue
+        listed.append(ListedFiling(accession_no, form, filed_at, accepted or "", items or ""))
+    return listed
 
 
 def normalize_form(form: str) -> str:

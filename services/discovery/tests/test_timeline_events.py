@@ -12,9 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Engine
 
 from filings_common.db import CompanyEvent, EventSource, session_factory
-from filings_discovery.job import record_events
-from filings_discovery.submissions import listed_filings
-from filings_timeline import build, events
+from filings_timeline import build, events, store
 from filings_timeline.vocab import INSIDER_FORMS, TOKENS
 
 FIXTURES = Path(__file__).parents[3] / "tests" / "fixtures" / "timeline" / "submissions"
@@ -22,9 +20,9 @@ FIXTURES = Path(__file__).parents[3] / "tests" / "fixtures" / "timeline" / "subm
 
 def _listed_events(submissions: dict[str, Any]) -> set[tuple[int, str]]:
     found = set()
-    for filing in listed_filings(submissions):
-        at, _ = events.acceptance(filing.accepted, filing.filed_at)
-        for token in events.listed_tokens(filing.form_type, filing.items):
+    for filing in events.listed_filings(submissions["filings"]["recent"]):
+        at, _ = events.acceptance(filing.accepted, filing.filed)
+        for token in events.listed_tokens(filing.form, filing.items):
             found.add((int(at.timestamp()), token))
     return found
 
@@ -63,10 +61,10 @@ def test_events_are_recorded_once_from_the_lookback(
     recent["items"] = ["5.02,9.01", "", "", "", ""]
     recent["acceptanceDateTime"][2] = ""  # timed by its filing date
     sessions = session_factory(clean_db)
-    listed = listed_filings(submissions)
+    listed = events.listed_filings(recent)
 
-    assert record_events(sessions, 320193, listed, since=date(2026, 9, 1)) == 2
-    assert record_events(sessions, 320193, listed, since=date(2026, 9, 1)) == 0
+    assert store.record_listed(sessions, 320193, listed, since=date(2026, 9, 1)) == 2
+    assert store.record_listed(sessions, 320193, listed, since=date(2026, 9, 1)) == 0
     with sessions() as session:
         rows = session.execute(
             sa.select(

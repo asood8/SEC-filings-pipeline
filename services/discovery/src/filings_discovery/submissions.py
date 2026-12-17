@@ -46,39 +46,6 @@ def recent_filings(submissions: dict[str, Any]) -> list[FilingRef]:
     ]
 
 
-@dataclass(frozen=True)
-class ListedFiling:
-    """A filing in the company's list as the timeline reads it (filings_timeline.events)."""
-
-    accession_no: str
-    form_type: str
-    filed_at: date
-    accepted: str  # SEC's acceptance time as given; "" when it has none
-    items: str  # an 8-K's items, comma-separated ("2.02,9.01")
-
-
-def listed_filings(submissions: dict[str, Any]) -> list[ListedFiling]:
-    """Every filing in `filings.recent`, paper filings included (the timeline counts them, at
-    their filing date). Filings with an unreadable date are skipped."""
-    recent = submissions["filings"]["recent"]
-    count = len(recent["accessionNumber"])
-    listed = []
-    for accession_no, form, filed, accepted, items in zip(
-        recent["accessionNumber"],
-        recent["form"],
-        recent["filingDate"],
-        recent.get("acceptanceDateTime", [""] * count),
-        recent.get("items", [""] * count),
-        strict=True,
-    ):
-        try:
-            filed_at = date.fromisoformat(filed)
-        except ValueError:
-            continue
-        listed.append(ListedFiling(accession_no, form, filed_at, accepted or "", items or ""))
-    return listed
-
-
 def industry(submissions: dict[str, Any]) -> str | None:
     """SEC's description of the company's SIC code ("Electronic Computers"); None when it has
     none (some funds and trusts)."""

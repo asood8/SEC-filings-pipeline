@@ -422,13 +422,14 @@ def test_a_form4_records_its_event_in_the_issuers_timeline(
     add_filings(sessions, [JOINT_PURCHASES])
     data = payload(JOINT_PURCHASES)
     form = Form4.model_validate(data)
-    # Another source had recorded the same event (the dataset's seed): the parsed one wins.
+    # The seed had recorded the filing from the dataset, as another trade: the parsed event
+    # takes its place.
     with sessions.begin() as session:
         session.add(
             CompanyEvent(
                 cik=form.issuer.cik,
                 accession_no=JOINT_PURCHASES,
-                token="4 buy",
+                token="4 sell",
                 at=datetime(2026, 9, 22, 21, tzinfo=UTC),
                 source=EventSource.DATASET,
             )

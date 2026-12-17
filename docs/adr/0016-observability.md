@@ -367,7 +367,7 @@ are added up with `max_over_time`, that panels don't overlap, and that the files
 
 ### Alerts
 
-Fifteen rules, in `deploy/grafana/alerting/filings.yaml`:
+Sixteen rules, in `deploy/grafana/alerting/filings.yaml`:
 
 | Rule | Fires when | After |
 |---|---|---|
@@ -386,6 +386,7 @@ Fifteen rules, in `deploy/grafana/alerting/filings.yaml`:
 | Postgres backup missing | the nightly backup reported an upload to R2 in the last 8 days, but not in the last 28 hours | at once |
 | Postgres backup shrank | the newest backup is under half the size of the largest in the last 8 days that left out the same tables | at once |
 | Earnings-call transcript overdue | the nightly `call-transcripts` job found a company whose earnings 8-K is three weeks old with no transcript of the call (ADR-0022) | at once |
+| Timeline scores failing | the parser couldn't score a filing with the timeline model in the last hour; the filing went on without a score (ADR-0024, phase 3) | at once |
 
 The fourth (critical) is not in the brief, but the other rules can't see a stopped consumer: its
 lag and dead-letter gauges simply disappear, and "no data" counts as fine. The R2 pair came

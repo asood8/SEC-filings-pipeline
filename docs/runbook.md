@@ -25,6 +25,7 @@ applying, reaching the cluster, Terraform state).
 - [Alert: Postgres backup missing](#alert-postgres-backup-missing)
 - [Alert: Postgres backup shrank](#alert-postgres-backup-shrank)
 - [Alert: Earnings-call transcript overdue](#alert-earnings-call-transcript-overdue)
+- [Alert: Timeline scores failing](#alert-timeline-scores-failing)
 - [Dead letters: inspect, fix, replay, trim](#dead-letters-inspect-fix-replay-trim)
 - [Deploys and rollbacks](#deploys-and-rollbacks)
 - [Pausing Argo CD for hands-on work](#pausing-argo-cd-for-hands-on-work)
@@ -291,6 +292,22 @@ kubectl -n filings logs job/<the newest call-transcripts job> -c fetch   # "no t
 Then follow [Earnings-call transcripts: checking and fixing a source](#earnings-call-transcripts-checking-and-fixing-a-source).
 The alert clears the night after the transcript is stored, or once the 8-K is past the lookback
 (120 days).
+
+## Alert: Timeline scores failing
+
+Warning. The parser couldn't score one or more filings with the timeline model in the last hour
+(ADR-0024, "Phase 3: scores"). Those filings were parsed, summarized and alerted on as usual,
+just without a score.
+
+```
+kubectl -n filings logs deploy/parser | grep "couldn't score"   # the error, with a traceback
+```
+
+A filing's company events that the model can't read (a new event type the vocabulary doesn't
+have, say) fail every time; a database hiccup fails once. After fixing the cause, score the
+missed filings again:
+`kubectl -n filings exec deploy/parser -- filings-timeline-score --days 7`. The alert clears an
+hour after the last failure.
 
 ## Dead letters: inspect, fix, replay, trim
 

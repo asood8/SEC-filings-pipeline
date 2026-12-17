@@ -643,3 +643,41 @@ groups:
           description: >-
             The call-transcripts job found no transcript for a recent earnings call. The job's
             log names the companies. See the runbook, "Alert: Earnings-call transcript overdue".
+
+      # The parser couldn't score a filing with the timeline model (ADR-0024, phase 3). The filing
+      # went on without a score, so nothing is held up; but every filing failing would leave the
+      # scores (and what reads them) silently empty. Clears an hour after the last failure.
+      - uid: filings-timeline-scores-failing
+        title: Timeline scores failing
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                sum(increase(filings_timeline_scores_total{filings_outcome="failed"}[1h]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        # The parser isn't reporting: "Pipeline service not reporting" covers that.
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        dashboardUid: filings-pipeline
+        panelId: 38
+        labels:
+          severity: warning
+        annotations:
+          summary: The parser couldn't score filings with the timeline model
+          description: >-
+            Filings were parsed and announced without a timeline score. The parser's log line
+            "couldn't score ..." has the error. See the runbook, "Alert: Timeline scores failing".

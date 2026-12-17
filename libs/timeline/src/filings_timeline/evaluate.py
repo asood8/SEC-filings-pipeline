@@ -60,6 +60,15 @@ class Scores:
         self.nonroutine = nonroutine
         self.split_nll = np.zeros(2)
         self.split_events = np.zeros(2, dtype=np.int64)
+        # Of the quiet part, the non-routine compensator in each stretch's first hour: the
+        # rest is the score from one hour on (see Result.nll_after_quiet_from_hour).
+        self.head_days = QUIET_DAYS if nonroutine is not None else None
+        self.quiet_head = 0.0
+        self._head = np.zeros(0)
+
+    def head(self, rows: np.ndarray, compensator: np.ndarray) -> None:
+        assert self.nonroutine is not None
+        self._head = compensator[:, self.nonroutine].sum(axis=1)
 
     def step(
         self,
@@ -84,10 +93,12 @@ class Scores:
             )
             self.split_nll += np.bincount(burst, cost, minlength=2)
             self.split_events += np.bincount(burst[counted], minlength=2)
+            self.quiet_head += float(self._head[burst == 0].sum())
 
     def finish(self, rows: np.ndarray, compensator: np.ndarray) -> None:
         if self.nonroutine is not None:
             self.split_nll[0] += compensator[:, self.nonroutine].sum()
+            self.quiet_head += float(self._head.sum())
         self.compensator += compensator.sum(axis=0)
         self.since[rows] += compensator
         token = np.tile(np.arange(self.types), len(rows))
@@ -101,6 +112,7 @@ class Scores:
         self._gaps += other._gaps
         self.split_nll += other.split_nll
         self.split_events += other.split_events
+        self.quiet_head += other.quiet_head
 
     def gaps(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Every rescaled gap: its type, its compensator, and whether it ended in an event."""
@@ -149,6 +161,9 @@ class Result:
     nll: float  # nats per event, all types
     nll_nonroutine: float  # the gate's measure
     nll_after_quiet: float | None  # ... for events after an hour with nothing from the company
+    # ... the same, scored from one hour after the previous event: when the next event comes,
+    # given that none came within the hour (the first hour's expected events left out)
+    nll_after_quiet_from_hour: float | None
     nll_in_burst: float | None  # ... for events within an hour of the company's previous one
     events_after_quiet: int  # non-routine events after a quiet hour
     calibration: float | None  # rescaling error, non-routine types
@@ -161,6 +176,7 @@ class Result:
     @classmethod
     def from_json(cls, data: dict[str, object]) -> "Result":
         values = dict(data)
+        values.setdefault("nll_after_quiet_from_hour", None)  # results saved before 2026-12-16
         values["types"] = [TypeResult(**t) for t in values["types"]]  # type: ignore[attr-defined]
         return cls(**values)  # type: ignore[arg-type]
 
@@ -242,6 +258,9 @@ def summarize(
         nll=float(-loglik.sum() / events) if events else math.nan,
         nll_nonroutine=float(-loglik[nonroutine].sum() / nr_events) if nr_events else math.nan,
         nll_after_quiet=_per_event(scores.split_nll[0], scores.split_events[0]),
+        nll_after_quiet_from_hour=_per_event(
+            scores.split_nll[0] - scores.quiet_head, scores.split_events[0]
+        ),
         nll_in_burst=_per_event(scores.split_nll[1], scores.split_events[1]),
         events_after_quiet=int(scores.split_events[0]),
         calibration=(

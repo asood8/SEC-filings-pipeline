@@ -60,7 +60,10 @@ def render(
         "The non-routine NLL in two parts: events after an hour with nothing from the company "
         "(where a burst starts: what unusual-filing scores depend on), and events within an "
         "hour of the company's previous one (the rest of a burst: an 8-K's other items, "
-        "directors' awards filed minutes apart).",
+        'directors\' awards filed minutes apart). "From one hour on" scores the same quiet '
+        "stretches from an hour after the previous event: when the next event comes, given that "
+        "none came within the hour. The difference is the first hour's expected events, which "
+        "a model that predicts bursts well is charged for where no burst followed.",
         "",
         _table(
             [
@@ -68,6 +71,7 @@ def render(
                 "Window",
                 "Events after a quiet hour",
                 "NLL after a quiet hour",
+                "From one hour on",
                 "Events in a burst",
                 "NLL in a burst",
             ],
@@ -77,6 +81,7 @@ def render(
                     r.window,
                     f"{r.events_after_quiet:,}",
                     _num(r.nll_after_quiet),
+                    _num(r.nll_after_quiet_from_hour),
                     f"{r.nonroutine_events - r.events_after_quiet:,}",
                     _num(r.nll_in_burst),
                 ]
@@ -107,6 +112,16 @@ def render(
                 f"**{_num(best_quiet.nll_after_quiet)}** (the best classical model there: "
                 f"{best_quiet.model}), so the gain is not only in bursts."
             )
+        hour_on = [r for r in quiet if r.nll_after_quiet_from_hour is not None]
+        best_hour_on = min(hour_on, key=lambda r: r.nll_after_quiet_from_hour or 0.0, default=None)
+        if best_hour_on:
+            parts += [
+                "",
+                'Proposed in place of the third condition (ADR-0024, "Phase 2: the third '
+                'condition"; not decided): NLL after a quiet hour from one hour on at most '
+                f"**{_num(best_hour_on.nll_after_quiet_from_hour)}** (the best classical model "
+                f"there: {best_hour_on.model}).",
+            ]
         parts.append("")
     if any(v is not None for v in marks.values()):
         parts += [
@@ -170,6 +185,7 @@ def render_neural(
                 f"{r.nonroutine_events:,}",
                 _num(r.nll_nonroutine),
                 _num(r.nll_after_quiet),
+                _num(r.nll_after_quiet_from_hour),
                 _num(r.nll_in_burst),
                 _num(r.calibration),
                 _num(r.counts_off),
@@ -189,6 +205,7 @@ def render_neural(
                 "Non-routine events",
                 "NLL non-routine",
                 "After a quiet hour",
+                "From one hour on",
                 "In a burst",
                 "Calibration error",
                 "Counts off",

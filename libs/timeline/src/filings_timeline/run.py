@@ -114,6 +114,7 @@ def score(
             log(
                 f"{model.name} on {name}: {result.nll_nonroutine:.4f} nats per non-routine "
                 f"event ({_num(result.nll_after_quiet)} after a quiet hour, "
+                f"{_num(result.nll_after_quiet_from_hour)} from one hour on, "
                 f"{_num(result.nll_in_burst)} in a burst), calibration {_num(result.calibration)}"
             )
             results.append(result)

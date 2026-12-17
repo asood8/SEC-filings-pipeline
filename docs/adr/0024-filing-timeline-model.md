@@ -184,7 +184,8 @@ frequencies: 3.047 nats per insider event on test.
 - **The bar** (the test years): NLL per non-routine event at most **1.6669**, calibration error
   at most **0.1325**, NLL after a quiet hour at most **6.8218** (the Hawkes model's). They were
   set before any neural model was scored. `models/baselines.md`, next to the dataset, has
-  every number and the per-type tables.
+  every number and the per-type tables. A change to the third condition is proposed in
+  "Phase 2: the third condition" below.
 - Some types were more common in 2024-2026 than the Hawkes model expected from its training
   years (preliminary proxy statements 1.55 times, 8-K 3.01 delisting notices 1.39, 8-K 5.07
   shareholder votes 1.35); the calibration error is worst for the burstiest types (Form 4
@@ -298,6 +299,50 @@ How it was checked:
 The same can be done by hand on Kaggle's website. Kaggle limits GPU hours per week and the
 length of one run, and shows both in its settings.
 
+### Phase 2: the third condition (2026-12-16, proposed, not decided)
+
+The CPU trial failed only the third condition. Splitting its score shows that the condition
+is at fault, not the model. On the validation years, for the trial's 1,000 companies:
+
+| After a quiet hour | Neural (trial) | Hawkes | Calendar |
+|---|---|---|---|
+| The whole stretch (the third condition) | 7.075 | **6.957** | 7.086 |
+| = the first hour's expected events | 1.158 | 0.688 | 0.055 |
+| + scored from one hour on | **5.917** | 6.269 | 7.031 |
+
+- **Why the condition misfires:**
+  - A stretch counts as "after a quiet hour" because of its outcome: no event came within
+    the hour.
+  - Its score still includes the events the model expected in that first hour.
+  - A model that predicts bursts well puts probability there: an 8-K's other items,
+    directors' awards minutes apart. It is then charged for it on exactly the stretches
+    where no burst followed.
+
+  So a model that predicts bursts better can fail the condition even while it forecasts
+  the start of a burst better. Scored from one hour on, the trial beats Hawkes by 0.35 nats.
+- **What it was meant to check** is when the next event comes, given that none came within
+  the hour. Scoring from one hour on measures exactly that: the first hour's survival is left
+  out, and the rest of the stretch and the event are kept. Whether a follow-up comes within
+  the hour is still judged by the first condition, with everything else.
+- **It changes phase 1's reading too.** Hawkes's gain looked to be "all inside bursts"
+  because it lost to the calendar model after a quiet hour (6.947 against 6.909 then). That
+  was the same effect. Scored from one hour on, Hawkes is far ahead (test years: 6.136
+  against 6.854).
+- **The classical models on the test years** (the neural model has not been scored there):
+
+  | After a quiet hour | Rate | Calendar | Hawkes |
+  |---|---|---|---|
+  | The whole stretch | 7.1434 | 6.9090 | **6.8218** |
+  | Scored from one hour on | 7.1346 | 6.8537 | **6.1356** |
+
+**The proposal:** the third condition becomes "NLL after a quiet hour, scored from one hour
+on, at most **6.1356**", the Hawkes model's, the best classical model either way. This is the
+owner's decision, and it must be made before the neural model is scored on the test years.
+Until then the gate stays as written above. Every report shows both numbers: the walk
+measures each stretch's first hour when the scoring asks (`head_days`), and
+`Result.nll_after_quiet_from_hour` holds the result. `filings-timeline baselines --rescore`
+adds it to saved scores (65 seconds; no number before changed).
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it
@@ -325,6 +370,9 @@ length of one run, and shows both in its settings.
   week, with no payment details.
 - **A GitHub Release asset** is a file attached to a tagged release of the repository: free,
   public, and kept out of git history.
+- **Selecting on the outcome** means judging a forecast only where things turned out a
+  certain way. Judging burst forecasts only where no burst came favors whoever predicted the
+  fewest bursts.
 - **A wheel** is the file Python packages are installed from: the code, ready to install with
   `pip`, without the rest of the repository.
 - **A SHA-256** is a fingerprint of a file: any change to the file gives a different one, so

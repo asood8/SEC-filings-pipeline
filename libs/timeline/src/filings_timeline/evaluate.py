@@ -93,8 +93,19 @@ class Scores:
         token = np.tile(np.arange(self.types), len(rows))
         self._gaps.append((token, self.since[rows].ravel().copy(), False))
 
+    def absorb(self, other: "Scores") -> None:
+        """Add another walk's scores (of other companies) to these."""
+        self.loglik += other.loglik
+        self.events += other.events
+        self.compensator += other.compensator
+        self._gaps += other._gaps
+        self.split_nll += other.split_nll
+        self.split_events += other.split_events
+
     def gaps(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Every rescaled gap: its type, its compensator, and whether it ended in an event."""
+        if not self._gaps:
+            return np.zeros(0, dtype=np.intp), np.zeros(0), np.zeros(0, dtype=bool)
         token = np.concatenate([t for t, _, _ in self._gaps])
         gap = np.concatenate([g for _, g, _ in self._gaps])
         ended = np.concatenate([np.full(len(t), e) for t, _, e in self._gaps])
@@ -147,23 +158,45 @@ class Result:
     def to_json(self) -> dict[str, object]:
         return asdict(self)
 
+    @classmethod
+    def from_json(cls, data: dict[str, object]) -> "Result":
+        values = dict(data)
+        values["types"] = [TypeResult(**t) for t in values["types"]]  # type: ignore[attr-defined]
+        return cls(**values)  # type: ignore[arg-type]
 
-def evaluate(model: Model, timeline: Timeline, window: Window) -> Result:
-    """Score `model` on `window`, for the companies active in the year before it, each
-    conditioned on its whole earlier history."""
-    companies = timeline.active(window)
-    scores = Scores(
-        len(companies), timeline.types, days=timeline.days, nonroutine=~timeline.routine()
+
+def evaluate(
+    model: Model, timeline: Timeline, window: Window, *, companies: np.ndarray | None = None
+) -> Result:
+    """Score `model` on `window`, for the companies active in the year before it (or the
+    given ones), each conditioned on its whole earlier history.
+
+    A model with a `prepare(companies, window)` method and a `batch_companies` size (the
+    neural model) is walked a batch of companies at a time, after preparing for each."""
+    if companies is None:
+        companies = timeline.active(window)
+    prepare = getattr(model, "prepare", None)
+    size = getattr(model, "batch_companies", None) if prepare else None
+    batches = (
+        [companies[i : i + size] for i in range(0, len(companies), size)] if size else [companies]
     )
-    walk(
-        timeline,
-        companies,
-        score_from=window.start,
-        until=window.end,
-        model=model,
-        sink=scores,
-    )
-    return summarize(scores, timeline, model.name, window, len(companies))
+    total = Scores(0, timeline.types, days=timeline.days, nonroutine=~timeline.routine())
+    for batch in batches:
+        if prepare:
+            prepare(batch, window)
+        scores = Scores(
+            len(batch), timeline.types, days=timeline.days, nonroutine=~timeline.routine()
+        )
+        walk(
+            timeline,
+            batch,
+            score_from=window.start,
+            until=window.end,
+            model=model,
+            sink=scores,
+        )
+        total.absorb(scores)
+    return summarize(total, timeline, model.name, window, len(companies))
 
 
 def summarize(
@@ -232,9 +265,12 @@ def insider_types(tokens: tuple[str, ...]) -> np.ndarray:
     return np.array([t in INSIDER_FORMS or t.startswith("4 ") for t in tokens])
 
 
-def marks_reference(timeline: Timeline, window: Window) -> float | None:
+def marks_reference(
+    timeline: Timeline, window: Window, *, companies: np.ndarray | None = None
+) -> float | None:
     """Nats per insider event of the Form 3/4/5 details in `window`, predicted by how often each
-    value came with each type in the training years: the bar for the neural model's details."""
+    value came with each type in the training years: the bar for the neural model's details.
+    For the companies active in the year before the window, or the given ones."""
     if not timeline.marks:
         return None
     insider = insider_types(timeline.tokens)[timeline.token]
@@ -244,7 +280,7 @@ def marks_reference(timeline: Timeline, window: Window) -> float | None:
         insider
         & (timeline.days >= window.start)
         & (timeline.days < window.end)
-        & np.isin(company, timeline.active(window))
+        & np.isin(company, timeline.active(window) if companies is None else companies)
     )
     if not scored.any():
         return None

@@ -1,7 +1,6 @@
 import json
 import math
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -170,42 +169,9 @@ def test_details_are_scored_by_their_training_frequencies() -> None:
     )
 
 
-def _write_dataset(path: Path, poisson: Simulate) -> None:
-    tokens = ["10-K", "10-Q", "8-K 2.02", "8-K 1.01", "4 sell", "4 buy"]
-    end = (datetime(2026, 10, 1, tzinfo=UTC) - datetime(2006, 1, 1, tzinfo=UTC)).days
-    company, days, token = poisson(
-        np.random.default_rng(9),
-        companies=40,
-        rates=[0.003, 0.008, 0.011, 0.004, 0.02, 0.005],
-        days=float(end),
-    )
-    start = datetime(2006, 1, 1, tzinfo=UTC).timestamp()
-    path.mkdir(parents=True)
-    np.savez_compressed(
-        path / "events.npz",
-        company=company.astype(np.int32),
-        time=(start + days * 86_400).astype(np.int64),
-        token=token.astype(np.int16),
-        role=np.where(token >= 4, 3, 0).astype(np.int8),
-        accession=np.arange(len(days)),
-    )
-    meta = {
-        "tokens": tokens,
-        "marks": {"role": ["UNKNOWN", "CEO", "CFO", "OFFICER", "DIRECTOR"]},
-        "splits": {
-            "start": "2006-01-01T00:00:00+00:00",
-            "end": "2026-10-01T00:00:00+00:00",
-            "validation_start": "2022-01-01T00:00:00+00:00",
-            "test_start": "2024-01-01T00:00:00+00:00",
-        },
-    }
-    (path / "meta.json").write_text(json.dumps(meta))
-
-
-def test_the_baselines_command(tmp_path: Path, poisson: Simulate) -> None:
-    _write_dataset(tmp_path / "dataset", poisson)
-    assert main(["--data-dir", str(tmp_path), "baselines", "--iterations", "3"]) == 0
-    models = tmp_path / "models"
+def test_the_baselines_command(data_dir: Path) -> None:
+    assert main(["--data-dir", str(data_dir), "baselines", "--iterations", "3"]) == 0
+    models = data_dir / "models"
     assert {p.name for p in models.iterdir()} == {
         "rate.npz",
         "calendar.npz",
@@ -224,6 +190,6 @@ def test_the_baselines_command(tmp_path: Path, poisson: Simulate) -> None:
     assert "## After a quiet hour, and within a burst" in report
     assert "after a quiet hour is at most" in report
     # Scoring the saved models again gives the same numbers, keeping the fit's settings.
-    assert main(["--data-dir", str(tmp_path), "baselines", "--rescore"]) == 0
+    assert main(["--data-dir", str(data_dir), "baselines", "--rescore"]) == 0
     assert (models / "evaluation.json").read_text() == saved
     assert "| 4 sell |" in report

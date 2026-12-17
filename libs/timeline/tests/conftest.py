@@ -8,8 +8,10 @@
 Each test zips them as SEC ships them.
 """
 
+import json
 import zipfile
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -63,3 +65,40 @@ def simulate_poisson(
 @pytest.fixture
 def poisson() -> Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray]]:
     return simulate_poisson
+
+
+@pytest.fixture
+def data_dir(tmp_path: Path) -> Path:
+    """A data directory with a small simulated dataset in `dataset/`, as the build writes it:
+    40 companies' Poisson filings from 2006 to October 2026, with roles on the Form 4s."""
+    path = tmp_path / "dataset"
+    tokens = ["10-K", "10-Q", "8-K 2.02", "8-K 1.01", "4 sell", "4 buy"]
+    end = (datetime(2026, 10, 1, tzinfo=UTC) - datetime(2006, 1, 1, tzinfo=UTC)).days
+    company, days, token = simulate_poisson(
+        np.random.default_rng(9),
+        companies=40,
+        rates=[0.003, 0.008, 0.011, 0.004, 0.02, 0.005],
+        days=float(end),
+    )
+    start = datetime(2006, 1, 1, tzinfo=UTC).timestamp()
+    path.mkdir(parents=True)
+    np.savez_compressed(
+        path / "events.npz",
+        company=company.astype(np.int32),
+        time=(start + days * 86_400).astype(np.int64),
+        token=token.astype(np.int16),
+        role=np.where(token >= 4, 3, 0).astype(np.int8),
+        accession=np.arange(len(days)),
+    )
+    meta = {
+        "tokens": tokens,
+        "marks": {"role": ["UNKNOWN", "CEO", "CFO", "OFFICER", "DIRECTOR"]},
+        "splits": {
+            "start": "2006-01-01T00:00:00+00:00",
+            "end": "2026-10-01T00:00:00+00:00",
+            "validation_start": "2022-01-01T00:00:00+00:00",
+            "test_start": "2024-01-01T00:00:00+00:00",
+        },
+    }
+    (path / "meta.json").write_text(json.dumps(meta))
+    return tmp_path

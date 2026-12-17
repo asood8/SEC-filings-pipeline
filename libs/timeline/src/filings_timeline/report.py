@@ -150,6 +150,86 @@ def render(
     return "\n".join(parts) + "\n"
 
 
+def render_neural(
+    neural: Result,
+    hawkes: Result | None,
+    training: object,
+    marks_nll: float | None,
+    marks_reference: float | None,
+) -> str:
+    """`models/neural/neural.md`: the neural model on the validation years, next to the Hawkes
+    baseline on the same companies, and how training went. The test years are the gate's."""
+    rows = []
+    for r in (hawkes, neural):
+        if r is None:
+            continue
+        rows.append(
+            [
+                r.model,
+                f"{r.companies:,}",
+                f"{r.nonroutine_events:,}",
+                _num(r.nll_nonroutine),
+                _num(r.nll_after_quiet),
+                _num(r.nll_in_burst),
+                _num(r.calibration),
+                _num(r.counts_off),
+            ]
+        )
+    epochs = getattr(training, "epochs", [])
+    parts = [
+        "# The neural timeline model on the validation years",
+        "",
+        "Trained on 2006-2021, scored on 2022-2023 by the code that scored the baselines. "
+        "Lower is better for every number. The test years (2024 on) are left for the gate.",
+        "",
+        _table(
+            [
+                "Model",
+                "Companies",
+                "Non-routine events",
+                "NLL non-routine",
+                "After a quiet hour",
+                "In a burst",
+                "Calibration error",
+                "Counts off",
+            ],
+            rows,
+        ),
+        "",
+        f"Form 3/4/5 details: {_num(marks_nll)} nats per insider event (from the training "
+        f"years' frequencies: {_num(marks_reference)}).",
+        "",
+        "## Training",
+        "",
+        f"{getattr(training, 'parameters', 0):,} parameters; best epoch "
+        f"{getattr(training, 'best_epoch', 0)}.",
+        "",
+        _table(
+            [
+                "Epoch",
+                "Train NLL",
+                "Validation NLL",
+                "Validation NLL non-routine",
+                "Details",
+                "Seconds",
+            ],
+            [
+                [
+                    str(e.epoch),
+                    _num(e.train_nll),
+                    _num(e.validation_nll),
+                    _num(e.validation_nll_nonroutine),
+                    _num(e.validation_marks_nll),
+                    f"{e.seconds:.0f}",
+                ]
+                for e in epochs
+            ],
+        ),
+        "",
+    ]
+    return "\n".join(parts)
+
+
 def _num(value: float | None, digits: int = 4) -> str:
     return "-" if value is None else f"{value:.{digits}f}"
 

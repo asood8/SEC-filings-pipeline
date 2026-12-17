@@ -41,6 +41,7 @@ applying, reaching the cluster, Terraform state).
 - [Amended filings: checking a link](#amended-filings-checking-a-link)
 - [Earnings-call transcripts: checking and fixing a source](#earnings-call-transcripts-checking-and-fixing-a-source)
 - [Company suggestions: the admin, and adding a company](#company-suggestions-the-admin-and-adding-a-company)
+- [Timeline events: the seed](#timeline-events-the-seed)
 - [Once a year: k3s certificates](#once-a-year-k3s-certificates)
 - [Oracle idle reclamation and capacity errors](#oracle-idle-reclamation-and-capacity-errors)
 - [Backups and restores](#backups-and-restores)
@@ -875,6 +876,41 @@ Reload the website afterwards: "Review everyone's suggestions" appears on `/sugg
 Declining needs no change anywhere; "Reopen" puts a decided company back in the waiting list.
 More companies mean more SEC requests per discovery run and more summaries on busy days: check
 [Capacity planning](#capacity-planning) past about 100 companies.
+
+## Timeline events: the seed
+
+`company_events` is each watchlist company's filing timeline, the timeline model's input
+(ADR-0024, "Phase 3: events in production"). Discovery adds the filings in each company's list
+on every poll, and the parser adds each Form 4 and 4/A with its details. Their history comes
+from a one-time seed, run from the laptop with the bulk downloads (`filings-timeline download`
+and `build`, under `~/.cache/filings/timeline`).
+
+To seed production, or seed again after a new insider data set:
+
+1. Reach the cluster (infra/terraform/README.md, "Reaching the cluster"), then forward
+   Postgres to the laptop: `kubectl -n filings port-forward svc/postgres 15432:5432`.
+2. In another terminal, point `DATABASE_URL` at it with the production user and password
+   (`POSTGRES_USER`, `POSTGRES_PASSWORD` in `~/.config/filings/production.env`; the database is
+   `POSTGRES_DB` in the production config), without printing them, and run
+   `uv run filings-timeline seed`. About 960,000 rows for 500 companies, a few minutes.
+3. Fill the events of the Form 4s parsed before the table existed, from their stored payloads
+   (no SEC calls, no events out):
+   `kubectl -n filings exec deploy/parser -- filings-rebuild-key-fields --form-type 4`, then
+   the same with `--form-type 4/A`.
+4. Close SSH again (set `ssh_ingress_cidr` back to null and apply).
+
+Check it:
+
+```sql
+SELECT source, count(*), max(at) FROM company_events GROUP BY 1;
+SELECT count(DISTINCT cik) FROM company_events;
+```
+
+Seeding after a new insider data set (the 2026q4 one, out in January 2027, fills the Forms 4
+filed before each company's first backfill): download into another data directory, so the
+dataset the model was trained and gated on stays as it was:
+`uv run filings-timeline --data-dir ~/.cache/filings/timeline-2027q1 download`, then `build`
+and `seed` with the same `--data-dir`.
 
 ## Once a year: k3s certificates
 

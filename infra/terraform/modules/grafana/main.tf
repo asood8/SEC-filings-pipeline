@@ -202,7 +202,7 @@ resource "grafana_notification_policy" "this" {
       group_by        = ["grafana_folder", "alertname"]
       group_wait      = "1m"
       group_interval  = "5m"
-      repeat_interval = "24h"
+      repeat_interval = "1d" # as Grafana stores it: "24h" showed as a change on every plan
     }
   }
 }

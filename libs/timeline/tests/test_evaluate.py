@@ -8,7 +8,7 @@ import pytest
 
 from filings_timeline import baselines as b
 from filings_timeline.cli import main
-from filings_timeline.evaluate import evaluate, marks_reference, rescaling_error
+from filings_timeline.evaluate import Result, evaluate, marks_reference, rescaling_error
 from filings_timeline.timeline import Timeline, Window
 
 Simulate = Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray]]
@@ -111,6 +111,33 @@ def test_the_measure_splits_into_quiet_starts_and_bursts() -> None:
     assert result.nll_after_quiet_from_hour == pytest.approx(quiet - 2 * 0.2 / 24, rel=1e-6)
     assert result.nll_in_burst == pytest.approx(burst / 2, rel=1e-6)
     assert result.nll_nonroutine == pytest.approx((quiet + burst) / 3, rel=1e-6)
+    assert (result.events_same_time, result.nll_same_time) == (0, None)  # no ties here
+    assert result.nll_rest_of_burst() == pytest.approx(result.nll_in_burst)
+
+
+def test_events_at_the_same_moment_are_reported_apart() -> None:
+    # An 8-K at 12 (after quiet), a second item at the same moment, a third 0.01 days later,
+    # and a 10-Q at that moment too (routine: not counted). Rates as above.
+    timeline = Timeline.from_arrays(
+        company=np.zeros(5, dtype=np.intp),
+        days=np.array([0.0, 12.0, 12.0, 12.01, 12.01]),
+        token=np.array([1, 1, 1, 1, 0]),
+        tokens=("10-Q", "8-K 1.01"),
+        end=30.0,
+        validation_start=5.0,
+        test_start=10.0,
+    )
+    model = b.RateModel(np.array([0.1, 0.2]), 1e12, None)
+    result = evaluate(model, timeline, timeline.windows()["test"])
+    log_rate = math.log(0.2)
+    assert result.events_same_time == 1  # the second item; the 10-Q isn't counted
+    assert result.nll_same_time == pytest.approx(-log_rate)  # no time passed: no compensator
+    assert result.nll_rest_of_burst() == pytest.approx(0.2 * 0.01 - log_rate, rel=1e-6)
+    assert result.nll_in_burst == pytest.approx((0.2 * 0.01 - 2 * log_rate) / 2, rel=1e-6)
+    saved = Result.from_json(result.to_json())
+    assert saved == result
+    old = {k: v for k, v in result.to_json().items() if "same_time" not in k}
+    assert Result.from_json(old).nll_rest_of_burst() is None  # scores saved before the split
 
 
 def test_the_parts_add_up_to_the_measure(poisson: Simulate) -> None:
@@ -142,6 +169,16 @@ def test_the_parts_add_up_to_the_measure(poisson: Simulate) -> None:
     assert result.nll_after_quiet_from_hour is not None
     lowered = result.nll_after_quiet - result.nll_after_quiet_from_hour
     assert lowered == pytest.approx(1 / 24, rel=0.1)
+    # The events at the same moment as the previous one: the non-routine events in the
+    # window whose company's previous event has the same timestamp.
+    window = timeline.windows()["test"]
+    scored = np.isin(timeline.company_of(), timeline.active(window))
+    first = np.zeros(len(timeline.days), dtype=bool)
+    first[timeline.starts[:-1]] = True
+    tied = np.r_[False, np.diff(timeline.days) == 0] & ~first
+    in_window = (timeline.days >= window.start) & (timeline.days < window.end)
+    counted = ~timeline.routine()[timeline.token]
+    assert result.events_same_time == int((tied & in_window & counted & scored).sum()) > 0
 
 
 def test_details_are_scored_by_their_training_frequencies() -> None:

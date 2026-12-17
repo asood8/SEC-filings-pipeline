@@ -390,6 +390,24 @@ on counts: the walk measures each stretch's first hour when the scoring asks (`h
 `Result.nll_after_quiet_from_hour` holds the result. `filings-timeline baselines --rescore`
 adds it to saved scores (65 seconds; no number before changed).
 
+### Phase 2: events at the same moment (2026-12-17)
+
+A filing's items share its acceptance time: an 8-K's items, a Form 4's several reporting
+owners. The dataset stores events at the same moment in the order of their type (98.1% of such
+pairs go up in type, none down), so a model that reads the previous event's type can learn that
+a follow-up at the same moment is never of an earlier type. That is an artifact of sorting, not
+a forecast: in production a filing's items arrive together. The Hawkes model can't use it.
+
+- **How much it could matter:** 9.5% of the validation years' non-routine events (55,453) come
+  at the same moment as the company's previous event. The scores after a quiet hour, the third
+  condition's included, don't involve them.
+- **What changed:** the reports show those events apart, with the rest of the burst
+  (`Result.nll_same_time`, `events_same_time`, `nll_rest_of_burst()`). Reported only: the gate
+  and its bar are unchanged, and `baselines --rescore` changed no earlier number. Hawkes:
+  -1.0272 nats per event at the same moment on validation, -1.0764 on test.
+- **For production** (phase 3): score a filing's items together, so the order they're stored in
+  can't matter.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it

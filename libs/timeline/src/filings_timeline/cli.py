@@ -49,6 +49,7 @@ TRAIN_SETTINGS: dict[str, type] = {
     "warmup": int,
     "patience": int,
     "seed": int,
+    "max_log_rate": float,
 }
 
 

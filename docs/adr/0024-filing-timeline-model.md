@@ -459,9 +459,31 @@ early stopping) took 11 minutes.
   the calibration error. On 400 validation companies, the gain splits into 23% after a quiet
   hour, 29% at the same moment as the previous event, and 48% the rest of the burst; without
   the same-moment events the neural model would still be 0.57 nats better.
-- **The fix tried first:** a lower cap (`--max-log-rate`, 15 by default so saved models score
-  as before). With log 8 (about 3,000 a day), a same-moment follow-up can still be given 99%
-  and a case without one costs at most 124 nats per type.
+- **The fix:** a lower cap (`--max-log-rate`, 15 by default so saved models score as
+  before). With log 8 (about 3,000 a day), a same-moment follow-up can still be given 99%, and
+  a case without one costs at most 124 nats per type.
+
+**The cap runs** (one session, 52 minutes, from commit f841b29):
+
+| Settings | Minutes | NLL non-routine | From one hour on | Calibration | Validation by epoch |
+|---|---|---|---|---|---|
+| Cap log 8 | 12 | 0.9498 | 5.4961 | **0.0725** | ... 0.994 0.965 0.957 **0.950** |
+| Cap log 10 | 12 | 0.9715 | 5.5127 | 0.0810 | ... 0.998 **0.972** 0.985 0.997 |
+| Cap log 8, 12 epochs, patience 3 | 17 | **0.9176** | **5.4721** | 0.0786 | ... 0.939 0.927 **0.918** 0.929 0.932 |
+| Cap log 8, seed 1 | 12 | 0.9447 | 5.5002 | 0.0778 | ... 0.961 0.954 **0.945** |
+
+- **The collapse is gone.** With the cap at log 8, validation falls every epoch until mild
+  overfitting at 11 and 12, and two seeds differ by 0.005. At log 10 it turns up after
+  epoch 6.
+- **The kept model** (cap log 8, 12 epochs, best epoch 10, 1,097,706 parameters):
+  - its highest log rate is 8.00;
+  - its costliest validation stretch is 555 nats (2,233 before), and the worst 10 are 0.67% of
+    the total.
+  - On the 400 validation companies: after a quiet hour 6.4775 (Hawkes 6.9344), at the same
+    moment -3.3869 (-1.0215), the rest of the burst -3.7527 (-2.7476).
+- **The candidate for the gate** is that model, the best of the nine runs on the validation
+  years (0.9176 against Hawkes's 1.8223). It was chosen on validation alone. Its
+  `model_sha256` is `105f5dc3a7006d2bc78b09f860a838658e768ebf7ee811274c9083157c68a868`.
 - **No looking ahead:** the state at an event predicts only the gap to the next one and its
   type, and every input is of the event itself or earlier ones (features.py). Checked by reading
   the code and by `test_a_position_never_sees_later_events`.

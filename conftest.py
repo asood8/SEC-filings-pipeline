@@ -8,9 +8,10 @@ and `measured` fixtures).
 """
 
 import os
+import time
 import uuid
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, NoReturn
 
 import pytest
@@ -19,6 +20,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Engine, make_url
 
 if TYPE_CHECKING:
+    from confluent_kafka import Consumer, Message
     from opentelemetry.sdk.metrics.export import InMemoryMetricReader
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
     from pymongo.database import Database
@@ -179,6 +181,28 @@ def kafka_bootstrap() -> str:
     except KafkaException as exc:
         _unavailable("Redpanda", exc)
     return TEST_KAFKA_BOOTSTRAP
+
+
+@pytest.fixture
+def next_message() -> Callable[["Consumer", float], "Message"]:
+    """Poll a real consumer until a message comes, skipping error events as run_consumer
+    does: a poll can return one instead of a message (offset None), as CI has shown on a
+    topic created a moment before. Fails with the errors seen if no message comes in time."""
+
+    def poll(consumer: "Consumer", timeout: float = 10.0) -> "Message":
+        deadline = time.monotonic() + timeout
+        errors: list[str] = []
+        while (left := deadline - time.monotonic()) > 0:
+            message = consumer.poll(min(left, 1.0))
+            if message is None:
+                continue
+            if message.error() is not None:
+                errors.append(str(message.error()))
+                continue
+            return message
+        pytest.fail(f"no message within {timeout} s; error events: {errors or 'none'}")
+
+    return poll
 
 
 @pytest.fixture

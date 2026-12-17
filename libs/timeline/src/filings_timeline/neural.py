@@ -545,11 +545,16 @@ def train(
     return model, record
 
 
+STRAY = "allow_pickle"
+
+
 def save(model: TimelineTransformer, path: Path) -> None:
     """Weights as numpy arrays (`weights.npz`) and the settings (`config.json`)."""
     path.mkdir(parents=True, exist_ok=True)
     weights = {name: value.detach().cpu().numpy() for name, value in model.state_dict().items()}
-    np.savez(path / "weights.npz", allow_pickle=False, **weights)
+    # No allow_pickle here: older numpy (Kaggle's 2.1.3) takes it for an array to save.
+    # Loading is where pickles are refused, and plain arrays are never pickled.
+    np.savez(path / "weights.npz", **weights)
     (path / "config.json").write_text(json.dumps(model.config.to_json(), indent=1))
 
 
@@ -557,7 +562,8 @@ def load(path: Path, device: torch.device | None = None) -> TimelineTransformer:
     config = Config.from_json(json.loads((path / "config.json").read_text()))
     model = TimelineTransformer(config)
     with np.load(path / "weights.npz", allow_pickle=False) as saved:
-        state = {name: torch.from_numpy(saved[name]) for name in saved.files}
+        # STRAY: the array older numpy saved from `allow_pickle=False` (before 2026-12-17)
+        state = {name: torch.from_numpy(saved[name]) for name in saved.files if name != STRAY}
     model.load_state_dict(state)
     return model.to(device or torch.device("cpu")).eval()
 

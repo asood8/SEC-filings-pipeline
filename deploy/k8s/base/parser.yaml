@@ -44,6 +44,14 @@ spec:
           env:
             - name: DATABASE_URL
               value: postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+            # The timeline model in the image (docker/service.Dockerfile): each filing is scored
+            # as it is parsed (filings_parser.scoring). Empty turns scoring off.
+            - name: TIMELINE_MODEL_DIR
+              value: /opt/timeline-model
+            # One BLAS thread: the model's matrices are small, and more threads only fight the
+            # LLM for the VM's two cores (single-threaded scoring was faster on the laptop too).
+            - name: OPENBLAS_NUM_THREADS
+              value: "1"
           # The loop keeps a heartbeat file in /tmp; the check fails once it is overdue, i.e. the
           # loop hangs (filings_common.health, ADR-0017). Until the first beat, the startup probe
           # allows 5 minutes.
@@ -60,9 +68,11 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 2
           resources:
+            # Scoring with the timeline model adds about 65 MiB (85 -> 150 MiB, measured on the
+            # laptop scoring JPMorgan's filings, 3,845 events): ADR-0024, "Phase 3: scores".
             requests:
               cpu: 20m
-              memory: 128Mi
+              memory: 160Mi
             limits:
               cpu: 500m
               memory: 256Mi

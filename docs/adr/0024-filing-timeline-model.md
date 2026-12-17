@@ -641,6 +641,55 @@ The weights are published as the GitHub Release `timeline-model-1` (`config.json
 Next in phase 3: the parser scores each new filing, with the weights from that release checked
 by SHA-256. A failure to score never holds up a filing.
 
+### Phase 3: scores (2026-12-17)
+
+The parser scores each filing as it parses it (`filings_timeline.score`, `filings_parser.scoring`)
+and saves the score in `timeline_scores`, in the parse's transaction, before `filings.parsed`
+goes out. Whatever reads the filing next (an alert filter, in phase 4) can read its score too.
+
+- **The surprise** is minus the log of the intensity the filing's type had when it arrived,
+  given the company's last 256 events: the quantity the gate scored. An 8-K is one event per
+  item. Its score is its most surprising item's, the later items read with the first one known.
+- **The percentile** is the share of the company's earlier events in the same window that were
+  less surprising. Only events read with the context training gave them count (from the
+  company's first event, or with at least half a window before them), so a full window compares
+  with 127. Under 20 gives no percentile.
+- **The reason** says it in words: "An 8-K, item 3.02 (Unregistered Sales of Equity Securities):
+  at that moment the model expected about one every 10 years, more unusual than 99% of the
+  company's 127 filings before." Each 8-K item counts as one of those filings.
+- **A Form 4's details** (who traded, how much) get their own surprise, given its type. It is
+  saved, not yet used.
+- **Never in the way:** the score is written in a savepoint. A failure is logged, counted
+  (`filings.timeline.scores`, outcome `failed`), undone, and the filing goes on without one.
+  So is a filing with no earlier event to read it after (`unscored`).
+- **The model** is the gated one, in the parser image from the Release `timeline-model-1`,
+  pinned by SHA-256 (`docker/service.Dockerfile`). Each score records the model's hash (the
+  gate's, `105f5dc3...a868`).
+- **Earlier filings:** `filings-timeline-score [--days N]` scores parsed filings that have no
+  score (no SEC calls, no events out).
+
+Checked:
+
+- **Tests:**
+  - A filing's surprise is minus the log intensity the evaluation reads for it, to 1e-9.
+  - Later events don't change it.
+  - The window and the comparison follow training's context rule.
+  - A failed score is undone, and the filing is still parsed and announced.
+  - The image's pins name the release, where the parser's settings look.
+- **The dev database** (99 companies, seeded, the parser's Form 4 events filled from MongoDB):
+  - 817 filings scored, 17 without events, none failed.
+  - Mean percentile 0.45 for Form 4s and 0.76 for 8-Ks. The comparison is with all of the
+    company's recent events, mostly Form 4s, so an 8-K tends to rank higher.
+  - At or above the 95th percentile: 1.7% of Form 4s and 8.8% of 8-Ks.
+  - The highest were an unregistered stock sale (item 3.02), material agreements (1.01), rare
+    Form 4 kinds and Form 4/As. The lowest were earnings 8-Ks filed with the 10-Q.
+- **Cost:**
+  - About 0.09 s a filing on the laptop with one BLAS thread. With numpy's default of a thread
+    per core it was slower (117 s against 77 s for 834 filings) and used 25 times the CPU, so
+    the parser runs with `OPENBLAS_NUM_THREADS=1`.
+  - The parser's memory goes from about 85 MiB to about 150 MiB (scoring JPMorgan's filings,
+    3,845 events), so its request goes from 128 to 160 MiB; the limit stays 256 MiB.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it

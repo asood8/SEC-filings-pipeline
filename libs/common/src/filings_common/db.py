@@ -491,6 +491,30 @@ class CompanyEvent(Base):
     recorded_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
 
 
+class TimelineScore(Base):
+    """How unusual a filing was for its company when it arrived, by the timeline model
+    (ADR-0024, phase 3; filings_timeline.score): minus the log of the intensity its type had at
+    that moment, given the company's events before it, and how it compares with the company's
+    earlier ones. One row a filing, rewritten when it is scored again (by another model, say).
+    `cik` is the company whose timeline it was read in: a Form 4's issuer."""
+
+    __tablename__ = "timeline_scores"
+
+    accession_no: Mapped[str] = mapped_column(
+        sa.ForeignKey("filings.accession_no", ondelete="CASCADE"), primary_key=True
+    )
+    cik: Mapped[int] = mapped_column(sa.BigInteger)
+    model_sha256: Mapped[str]
+    token: Mapped[str]  # the filing's most surprising event ("8-K 5.02")
+    surprise: Mapped[float]  # nats
+    expected_per_year: Mapped[float]
+    percentile: Mapped[float | None]  # None with fewer than 20 earlier events to compare with
+    compared_with: Mapped[int]
+    details_surprise: Mapped[float | None]  # nats, Form 3/4/5 details given the type
+    reason: Mapped[str]
+    scored_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
+
+
 class User(Base):
     __tablename__ = "users"
 

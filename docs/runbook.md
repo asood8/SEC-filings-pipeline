@@ -41,7 +41,7 @@ applying, reaching the cluster, Terraform state).
 - [Amended filings: checking a link](#amended-filings-checking-a-link)
 - [Earnings-call transcripts: checking and fixing a source](#earnings-call-transcripts-checking-and-fixing-a-source)
 - [Company suggestions: the admin, and adding a company](#company-suggestions-the-admin-and-adding-a-company)
-- [Timeline events: the seed](#timeline-events-the-seed)
+- [Timeline events: the seed, and scores](#timeline-events-the-seed-and-scores)
 - [Once a year: k3s certificates](#once-a-year-k3s-certificates)
 - [Oracle idle reclamation and capacity errors](#oracle-idle-reclamation-and-capacity-errors)
 - [Backups and restores](#backups-and-restores)
@@ -877,7 +877,7 @@ Declining needs no change anywhere; "Reopen" puts a decided company back in the 
 More companies mean more SEC requests per discovery run and more summaries on busy days: check
 [Capacity planning](#capacity-planning) past about 100 companies.
 
-## Timeline events: the seed
+## Timeline events: the seed, and scores
 
 `company_events` is each watchlist company's filing timeline, the timeline model's input
 (ADR-0024, "Phase 3: events in production"). Discovery adds the filings in each company's list
@@ -897,14 +897,23 @@ To seed production, or seed again after a new insider data set:
    (no SEC calls, no events out):
    `kubectl -n filings exec deploy/parser -- filings-rebuild-key-fields --form-type 4`, then
    the same with `--form-type 4/A`.
-4. Close SSH again (set `ssh_ingress_cidr` back to null and apply).
+4. Score the filings parsed before (no SEC calls, no events out):
+   `kubectl -n filings exec deploy/parser -- filings-timeline-score --days 90`.
+5. Close SSH again (set `ssh_ingress_cidr` back to null and apply).
 
 Check it:
 
 ```sql
 SELECT source, count(*), max(at) FROM company_events GROUP BY 1;
 SELECT count(DISTINCT cik) FROM company_events;
+SELECT f.form_type, count(*), avg(s.percentile) FROM timeline_scores s JOIN filings f USING
+  (accession_no) GROUP BY 1;
 ```
+
+The parser scores each filing as it parses it. A score that fails is logged ("couldn't score
+... with the timeline model") and counted in `filings_timeline_scores_total{filings_outcome="failed"}`;
+the filing goes on without one. Find the cause in the parser's logs, fix it, and score the
+missed ones again with `filings-timeline-score` (step 4).
 
 Seeding after a new insider data set (the 2026q4 one, out in January 2027, fills the Forms 4
 filed before each company's first backfill): download into another data directory, so the

@@ -25,6 +25,7 @@ from filings_common.outbox import enqueue
 from filings_common.storage import ObjectNotFoundError, ObjectStore
 from filings_parser.documents import RawExhibit
 from filings_parser.forms import FormParser
+from filings_parser.scoring import TimelineScoring
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -37,8 +38,10 @@ class FilingHandler:
         objects: ObjectStore,
         parsed: ParsedFilingStore,
         parsers: Mapping[str, FormParser],
+        scoring: TimelineScoring | None = None,
     ) -> None:
         self._sessions = sessions
+        self._scoring = scoring
         self._objects = objects
         self._parsed = parsed
         self._parsers = parsers
@@ -94,6 +97,8 @@ class FilingHandler:
                 raise PermanentError(f"no filing row for {event.accession_no}")
             if parser.save_key_fields is not None:  # upserts, so always safe to rewrite
                 parser.save_key_fields(session, event.accession_no, payload)
+            if self._scoring is not None:  # after the key fields: a Form 4's event is one
+                self._scoring.score(session, event.accession_no, event.cik)
             if moved is None:
                 logger.info("%s was already parsed; not announcing it again", event.accession_no)
                 return

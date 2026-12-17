@@ -6,11 +6,11 @@ from typing import Any, ClassVar
 
 import pytest
 from opentelemetry import metrics, trace
-from opentelemetry.exporter.otlp.proto.http import _log_exporter as otlp_logs
+from opentelemetry.exporter.otlp.proto.http import log_exporter as otlp_logs
 from opentelemetry.exporter.otlp.proto.http import metric_exporter as otlp_metrics
 from opentelemetry.exporter.otlp.proto.http import trace_exporter as otlp
-from opentelemetry.sdk._logs import LoggerProvider, ReadableLogRecord
-from opentelemetry.sdk._logs.export import (
+from opentelemetry.sdk.logs import LoggerProvider, ReadableLogRecord
+from opentelemetry.sdk.logs.export import (
     InMemoryLogRecordExporter,
     LogRecordExporter,
     LogRecordExportResult,
@@ -439,7 +439,7 @@ def test_log_lines_are_exported_with_their_trace(
             with tracer.start_as_current_span("work") as span:
                 log.info("parsed %s", "0000320193-26-000001")
             log.debug("too detailed to export")
-            logging.getLogger("opentelemetry.sdk._logs").warning("export failed")
+            logging.getLogger("opentelemetry.sdk.logs").warning("export failed")
     finally:
         telemetry.shutdown()
 
@@ -484,6 +484,6 @@ def test_log_export_stops_at_the_limit_each_minute(caplog: pytest.LogCaptureFixt
         assert [passes() for _ in range(5)] == [True, True, True, False, False]
         now[0] = 61.0  # the next minute
         assert passes()
-        assert not passes("opentelemetry.exporter.otlp.proto.http._log_exporter")
+        assert not passes("opentelemetry.exporter.otlp.proto.http.log_exporter")
     # Said once, on stderr only (it is over the limit itself).
     assert caplog.text.count("over 3 log lines this minute") == 1

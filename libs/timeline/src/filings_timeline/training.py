@@ -4,6 +4,7 @@ the code that scored the baselines (ADR-0024, phase 2). The test years are left 
 Imports PyTorch (dependency group `ml`).
 """
 
+import hashlib
 import json
 import time
 from collections.abc import Callable
@@ -88,6 +89,9 @@ def run_training(
         "marks_reference": reference,
         "hawkes_validation": compared.to_json() if compared else None,
         "validation_sampled": bool(validation_sample),
+        # Which companies: runs are compared on validation only if these match.
+        "validation_companies": len(validation_companies),
+        "validation_companies_sha256": companies_sha256(validation_companies),
     }
     (out / "training.json").write_text(json.dumps(summary, indent=1))
     (out / "neural.md").write_text(
@@ -99,6 +103,10 @@ def run_training(
         f"one hour on), calibration {result.calibration}"
     )
     return result, summary
+
+
+def companies_sha256(companies: np.ndarray) -> str:
+    return hashlib.sha256(np.asarray(companies, dtype="<i8").tobytes()).hexdigest()
 
 
 def _baseline(

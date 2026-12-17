@@ -9,6 +9,8 @@ import pytest
 from filings_timeline import kaggle
 from filings_timeline.cli import main
 
+from .conftest import make_data_dir
+
 
 def _fake_models(data_dir: Path) -> None:
     models = data_dir / "models"
@@ -109,15 +111,38 @@ def test_the_wheel_has_the_package(tmp_path: Path) -> None:
     assert not any(name.startswith("tests/") for name in names)
 
 
-def _run_notebook(out: Path, working: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    arguments = ["--epochs", "1", "--steps-per-epoch", "2", "--width", "16", "--layers", "1"]
-    arguments += ["--heads", "2", "--context", "32", "--threads", "1"]
+TINY = ["--epochs", "1", "--steps-per-epoch", "2", "--width", "16", "--layers", "1"]
+TINY += ["--heads", "2", "--context", "32", "--threads", "1"]
+
+
+def _run_notebook(
+    out: Path,
+    working: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    runs: list[list[str]] | None = None,
+    gate: bool = False,
+    hours: float = 8.0,
+) -> None:
     monkeypatch.setenv("FILINGS_KAGGLE_INPUT", str(out))
     monkeypatch.setenv("FILINGS_KAGGLE_WORKING", str(working))
     monkeypatch.setenv("FILINGS_KAGGLE_ALLOW_CPU", "1")
-    monkeypatch.setenv("FILINGS_KAGGLE_ARGUMENTS", json.dumps(arguments))
+    monkeypatch.setenv("FILINGS_KAGGLE_RUNS", json.dumps(runs or [TINY]))
+    monkeypatch.setenv("FILINGS_KAGGLE_GATE", "1" if gate else "0")
+    monkeypatch.setenv("FILINGS_KAGGLE_HOURS", str(hours))
     monkeypatch.setattr(tempfile, "tempdir", str(working.parent))
     runpy.run_path(str(kaggle.NOTEBOOK_SOURCE), run_name="__main__")
+
+
+@pytest.fixture(scope="module")
+def packaged(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The package of a simulated dataset with fitted baselines, made once for the module."""
+    pytest.importorskip("torch")
+    root = tmp_path_factory.mktemp("packaged")
+    data_dir = make_data_dir(root)
+    assert main(["--data-dir", str(data_dir), "baselines", "--iterations", "3"]) == 0
+    kaggle.package(data_dir, root / "out", wheel=_fake_wheel(root))
+    return root / "out"
 
 
 def test_the_notebook_refuses_a_changed_file(
@@ -130,14 +155,31 @@ def test_the_notebook_refuses_a_changed_file(
         _run_notebook(tmp_path / "out", tmp_path / "working", monkeypatch)
 
 
-def test_the_notebook_trains_and_records_the_run(
-    data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("runs", "message"),
+    [
+        ([], "list of option lists"),
+        (["--width", "16"], "list of option lists"),
+        ([["--out", "elsewhere"]], "sets --out"),
+    ],
+)
+def test_the_notebook_refuses_runs_it_cannot_do(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, runs: list[object], message: str
 ) -> None:
-    pytest.importorskip("torch")
-    assert main(["--data-dir", str(data_dir), "baselines", "--iterations", "3"]) == 0
-    kaggle.package(data_dir, tmp_path / "out", wheel=_fake_wheel(tmp_path))
-    _run_notebook(tmp_path / "out", tmp_path / "working", monkeypatch)
-    neural = tmp_path / "working" / "neural"
+    monkeypatch.setenv("FILINGS_KAGGLE_RUNS", json.dumps(runs))
+    monkeypatch.setenv("FILINGS_KAGGLE_INPUT", str(tmp_path))
+    with pytest.raises(RuntimeError, match=message):
+        runpy.run_path(str(kaggle.NOTEBOOK_SOURCE), run_name="__main__")
+
+
+def test_the_notebook_keeps_the_best_run_and_records_them(
+    packaged: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs = [[*TINY, "--seed", "1"], [*TINY, "--seed", "2", "--learning-rate", "0.01"]]
+    _run_notebook(packaged, tmp_path / "working", monkeypatch, runs=runs)
+    working = tmp_path / "working"
+    assert {p.name for p in (working / "runs").iterdir()} == {"run-1", "run-2"}
+    neural = working / "neural"
     assert {p.name for p in neural.iterdir()} == {
         "weights.npz",
         "config.json",
@@ -146,11 +188,50 @@ def test_the_notebook_trains_and_records_the_run(
         "run.json",
     }
     run = json.loads((neural / "run.json").read_text())
+    assert [r["arguments"] for r in run["runs"]] == runs
+    scores = [r["nll_nonroutine"] for r in run["runs"]]
+    kept = run["kept"]
+    assert scores[kept - 1] == min(scores)
+    assert kaggle.sha256(neural / "weights.npz") == kaggle.sha256(
+        working / "runs" / f"run-{kept}" / "weights.npz"
+    )
+    assert run["gate"] is None  # off: the test years untouched
+    assert not (working / "gate-log.jsonl").exists()
     assert run["device"] == "cpu"
     assert set(run["outputs"]) == {"weights.npz", "config.json", "training.json", "neural.md"}
     assert run["outputs"]["weights.npz"] == kaggle.sha256(neural / "weights.npz")
     training = json.loads((neural / "training.json").read_text())
     assert training["hawkes_validation"]["model"] == "hawkes"  # from evaluation.json
+
+
+def test_the_notebook_gates_the_kept_model(
+    packaged: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _run_notebook(packaged, tmp_path / "working", monkeypatch, gate=True)
+    neural = tmp_path / "working" / "neural"
+    gate = json.loads((neural / "gate.json").read_text())
+    run = json.loads((neural / "run.json").read_text())
+    assert run["gate"] == {"passed": gate["passed"], "third_condition": gate["third_condition"]}
+    assert {"gate.json", "gate.md"} <= set(run["outputs"])
+    [logged] = (tmp_path / "working" / "gate-log.jsonl").read_text().splitlines()
+    assert json.loads(logged)["model_sha256"] == gate["model_sha256"]
+
+
+def test_the_notebook_starts_no_run_past_its_hours(
+    packaged: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs = [[*TINY, "--seed", "1"], [*TINY, "--seed", "2"]]
+    _run_notebook(packaged, tmp_path / "working", monkeypatch, runs=runs, hours=0.0)
+    run = json.loads((tmp_path / "working" / "neural" / "run.json").read_text())
+    assert [r["run"] for r in run["runs"]] == [1]  # the first always runs
+
+
+def test_the_notebook_compares_runs_only_on_the_same_companies(
+    packaged: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs = [TINY, [*TINY, "--validation-sample", "5"]]
+    with pytest.raises(RuntimeError, match="different validation companies"):
+        _run_notebook(packaged, tmp_path / "working", monkeypatch, runs=runs)
 
 
 def test_the_package_command(

@@ -546,6 +546,43 @@ The details are scored against the training years' frequencies (3.0467), not aga
 
   Any later model needs `--again` and its reason before it is scored on the test years.
 
+### Phase 3: the forward pass in numpy (2026-12-17)
+
+`filings_timeline.inference` runs the trained model without PyTorch:
+
+- **What moved there from `neural`:** the settings (`Config`), the windows (`make_chunks`) and
+  the name of older numpy's stray array (`STRAY`). `neural` imports them, so the settings and
+  windows are the same code in training and production.
+- **`NumpyModel`** reads `config.json` and `weights.npz` and checks every weight's name and
+  shape against the settings. Its `hidden`, `log_hazard` and `mark_logits` match PyTorch's,
+  for one window of a company's events at a time.
+- **`inference.hazards`** gives the evaluation's `HazardModel` the intensities from the same
+  windows `neural.hazards` reads.
+- **The arithmetic** is PyTorch's in float64. GELU's error function is Abramowitz and Stegun's
+  7.1.26, off by under 1.5e-7, since numpy has none.
+
+How it was checked:
+
+- **Tests:**
+  - A model with every weight random gives the same states, intensities and details as
+    PyTorch, within 1e-4. It scores the same through the evaluation, within 1e-5.
+  - Its weights have PyTorch's names and shapes.
+  - It runs in a process where PyTorch can't be imported.
+  - Four deliberate mistakes each fail the tests: no fading, another layer-norm epsilon,
+    PyTorch's tanh approximation of GELU, and attention that sees later events.
+- **The gated model on 400 validation companies** (36,198 events, scoring only):
+  - The log intensities differ from PyTorch's by 6e-6 on average and 2e-3 at most (float32).
+  - NLL per non-routine event (1.020102), calibration and the score from one hour on agree to
+    six decimals.
+- **Speed:** 19 seconds for those companies on the laptop, against PyTorch's 2.4 s on 4 threads.
+  A full window of 256 events takes about 0.2 s, enough to score a filing when it arrives.
+
+Next in phase 3:
+
+- events written by discovery, and scores saved by the parser;
+- the weights as a GitHub Release asset, with the SHA-256 pinned (with the owner's OK);
+- a filing's items scored together.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it
@@ -578,6 +615,8 @@ The details are scored against the training years' frequencies (3.0467), not aga
   fewest bursts.
 - **A wheel** is the file Python packages are installed from: the code, ready to install with
   `pip`, without the rest of the repository.
+- **A forward pass** is running a trained network on an input to get its output, without
+  changing its weights. Training needs more (the gradients); production needs only this.
 - **A SHA-256** is a fingerprint of a file: any change to the file gives a different one, so
   comparing them shows a file arrived intact.
 

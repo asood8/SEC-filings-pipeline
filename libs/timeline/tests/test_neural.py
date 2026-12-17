@@ -8,7 +8,7 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from filings_timeline import baselines as b  # noqa: E402
-from filings_timeline import neural  # noqa: E402
+from filings_timeline import inference, neural  # noqa: E402
 from filings_timeline.cli import main  # noqa: E402
 from filings_timeline.evaluate import evaluate  # noqa: E402
 from filings_timeline.hazard import HazardModel  # noqa: E402
@@ -65,7 +65,7 @@ def _model(timeline: Timeline, **settings: object) -> neural.TimelineTransformer
 def test_a_position_never_sees_later_events(timeline: Timeline) -> None:
     model = _model(timeline)
     data = neural.Data(timeline, model.config.marks)
-    chunks = neural.make_chunks(timeline, np.array([0]), timeline.windows()["train"], 16)
+    chunks = inference.make_chunks(timeline, np.array([0]), timeline.windows()["train"], 16)
     batch = data.batch(chunks.take(np.array([0])), timeline.windows()["train"], CPU)
     with torch.no_grad():
         before = model.hidden(batch.inputs, batch.days, batch.valid)
@@ -81,7 +81,7 @@ def test_a_position_never_sees_later_events(timeline: Timeline) -> None:
 def test_windows_score_every_event_once_with_history(timeline: Timeline) -> None:
     window = timeline.windows()["validation"]
     companies = timeline.active(window)
-    chunks = neural.make_chunks(timeline, companies, window, context=16)
+    chunks = inference.make_chunks(timeline, companies, window, context=16)
     scored = np.concatenate(
         [np.arange(s, e) for s, e in zip(chunks.scored_from, chunks.end, strict=True)]
     )
@@ -155,7 +155,7 @@ def test_saved_weights_give_the_same_intensities(timeline: Timeline, tmp_path: P
     assert np.allclose(rates, rates_again)
     assert loaded.config == model.config
     with np.load(tmp_path / "neural" / "weights.npz") as saved:
-        assert neural.STRAY not in saved.files
+        assert inference.STRAY not in saved.files
 
 
 def test_weights_saved_by_older_numpy_still_load(timeline: Timeline, tmp_path: Path) -> None:
@@ -163,10 +163,10 @@ def test_weights_saved_by_older_numpy_still_load(timeline: Timeline, tmp_path: P
     model = _model(timeline)
     neural.save(model, tmp_path / "neural")
     path = tmp_path / "neural" / "weights.npz"
-    with zipfile.ZipFile(path, "a") as archive, archive.open(f"{neural.STRAY}.npy", "w") as f:
+    with zipfile.ZipFile(path, "a") as archive, archive.open(f"{inference.STRAY}.npy", "w") as f:
         np.lib.format.write_array(f, np.array(False))  # what savez wrote there
     with np.load(path) as saved:
-        assert neural.STRAY in saved.files
+        assert inference.STRAY in saved.files
     loaded = neural.load(tmp_path / "neural")
     for name, value in model.state_dict().items():
         assert torch.equal(loaded.state_dict()[name], value)
@@ -228,4 +228,4 @@ def test_no_intensity_goes_past_the_cap(timeline: Timeline, tmp_path: Path) -> N
 
 def test_a_window_too_short_to_move_is_refused(timeline: Timeline) -> None:
     with pytest.raises(ValueError, match="at least 2 events"):
-        neural.make_chunks(timeline, np.array([0]), timeline.windows()["test"], context=1)
+        inference.make_chunks(timeline, np.array([0]), timeline.windows()["test"], context=1)

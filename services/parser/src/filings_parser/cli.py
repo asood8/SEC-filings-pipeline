@@ -23,6 +23,7 @@ from filings_common.storage import object_store_from_settings
 from filings_common.telemetry import setup_telemetry
 from filings_parser.forms import PARSERS
 from filings_parser.handler import FilingHandler
+from filings_parser.scoring import TimelineScoring, TimelineSettings
 
 PROCESS_NAME = "filings-parser"
 CONSUMER_GROUP = "parser"
@@ -49,6 +50,7 @@ def main() -> int:
             object_store_from_settings(ObjectStoreSettings()),
             parsed,
             PARSERS,
+            TimelineScoring.from_settings(TimelineSettings()),
         )
         run_consumer(
             make_consumer(kafka.bootstrap_servers, CONSUMER_GROUP),

@@ -68,6 +68,14 @@ COPY config/watchlist.toml config/transcript_sources.toml config/
 CMD ["filings-discovery", "run"]
 
 FROM runtime AS cmd-filings-parser
+# The timeline model that scores each filing (ADR-0024, phase 3): the gated weights, from their
+# GitHub Release, pinned by SHA-256 (a changed file fails the build). Public data, not a secret.
+# Readable by the app's user (a downloaded file is 600 otherwise); TIMELINE_MODEL_DIR points here.
+ARG TIMELINE_MODEL=https://github.com/asood8/SEC-filings-pipeline/releases/download/timeline-model-1
+ADD --chmod=0644 --checksum=sha256:efadec2d8d8056937b8c43dfffb33d64a3b957a6355cdcd3e4a48641390fba9c \
+    ${TIMELINE_MODEL}/config.json /opt/timeline-model/config.json
+ADD --chmod=0644 --checksum=sha256:45502a1a83f7b890c866a84d77a6d8cf7d262ab2e4f63bfb42cb94e62d9ff2a9 \
+    ${TIMELINE_MODEL}/weights.npz /opt/timeline-model/weights.npz
 CMD ["filings-parser"]
 
 FROM runtime AS cmd-filings-summarizer

@@ -111,6 +111,13 @@ FILINGS_PARSED = meter.create_counter(
     unit="{filing}",
     description="Filings parsed and announced for the first time (status discovered -> parsed).",
 )
+TIMELINE_SCORES = meter.create_counter(
+    "filings.timeline.scores",
+    unit="{filing}",
+    description="Filings the parser scored with the timeline model, by outcome: scored, "
+    "unscored (no earlier event in the company's timeline, or no event at all) or failed "
+    "(the filing went on without a score).",
+)
 FILINGS_READY = meter.create_counter(
     "filings.ready",
     unit="{filing}",

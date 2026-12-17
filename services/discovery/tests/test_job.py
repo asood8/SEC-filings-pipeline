@@ -1,3 +1,4 @@
+import logging
 from collections import Counter
 from collections.abc import Callable
 from datetime import date
@@ -207,6 +208,38 @@ def test_backfill_fetches_exhibits_for_filings_that_have_none(
         assert backfill_exhibits(sessions, edgar, store, form_types={"8-K"}) == (0, 0)
     with sessions() as session:
         assert session.scalar(sa.select(sa.func.count()).select_from(FilingExhibit)) == 1
+
+
+def test_a_company_with_nothing_new_logs_no_info_line(
+    clean_db: Engine,
+    fake_sec: FakeSec,
+    company_tickers: dict[str, Any],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    seed_companies(clean_db, company_tickers)
+    store = LocalObjectStore(tmp_path)
+    with caplog.at_level(logging.DEBUG, logger="filings_discovery.job"):
+        run(clean_db, fake_sec, store)
+        caplog.clear()
+        run(clean_db, fake_sec, store)  # Apple's filings are known now
+    lines = [
+        (r.levelno, r.getMessage()) for r in caplog.records if "candidate filings" in r.message
+    ]
+    assert lines == [(logging.DEBUG, f"CIK {APPLE}: 2 candidate filings, 0 new")]
+
+
+def test_a_company_with_new_filings_logs_an_info_line(
+    clean_db: Engine,
+    fake_sec: FakeSec,
+    company_tickers: dict[str, Any],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    seed_companies(clean_db, company_tickers)
+    with caplog.at_level(logging.INFO, logger="filings_discovery.job"):
+        run(clean_db, fake_sec, LocalObjectStore(tmp_path))
+    assert f"CIK {APPLE}: 2 candidate filings, 2 new" in caplog.messages
 
 
 def test_each_new_filing_gets_its_own_trace_linked_to_the_poll(

@@ -390,6 +390,82 @@ on counts: the walk measures each stretch's first hour when the scoring asks (`h
 `Result.nll_after_quiet_from_hour` holds the result. `filings-timeline baselines --rescore`
 adds it to saved scores (65 seconds; no number before changed).
 
+### Phase 2 result: training on Kaggle (2026-12-17)
+
+**Getting it to run.**
+
+- **A new account can't run background notebooks:** Kaggle refused `kernels push`, and "Save
+  Version" on the website, with "Your account is too new to run notebooks". The editor's own
+  sessions worked. The block lifted within about an hour.
+- **The website's "Import Notebook" mixed up the cell types:** a text cell ran as Python. Pasting
+  `train.py` as one code cell works, since its text cells are comments. `kernels push` sends
+  the notebook unchanged.
+- **The token** is now an access token in `~/.kaggle/access_token`. Kaggle CLI 2.2.5 needs
+  `uvx --with six`.
+- **Kaggle's image** has Python 3.13.16, PyTorch 2.11.0+cu130 and numpy 2.1.3, not the
+  versions above. Its numpy saved `np.savez`'s `allow_pickle=False` as one more array, which
+  `neural.load` refused, and the gate loads the model from disk. Fixed before any gate. All
+  timeline tests pass under these versions, and the notebook with the gate on a simulated
+  dataset too; before the fix, 8 failed there.
+- **Datasets mount** at `/kaggle/input/datasets/<owner>/<slug>/`. The notebook searches
+  `/kaggle/input`, so it finds them.
+
+**Speed.** On one T4, a step (32 windows of 256 events) takes about 0.05 s, about 15 times
+the laptop's CPU. A full epoch over all 15,970 training companies (46,053 windows, 1,440
+steps), with the validation years scored after it, takes 84 s. The default run (8 epochs,
+early stopping) took 11 minutes.
+
+**The first run** (the default settings):
+
+| 2022-2023, 7,258 companies, 590,807 non-routine events | Neural | Hawkes |
+|---|---|---|
+| NLL per non-routine event | **0.9966** | 1.8223 |
+| After a quiet hour, from one hour on | **5.5306** | 6.2234 |
+| After a quiet hour, the whole stretch | **6.4613** | 6.8970 |
+| In a burst | **-3.6276** | -2.4719 |
+| Calibration error | **0.0823** | 0.1167 |
+| Counts off | 0.0927 | **0.0711** |
+| Form 3/4/5 details (training frequencies: 3.0527) | **1.8215** | |
+
+- **Best epoch 5 of 7:** validation got much worse on epochs 6 and 7 (1.2872, 1.7338) while
+  the learning rate fell, so early stopping kept epoch 5.
+
+**The tuning runs** (one session, 48 minutes; the same validation companies, by SHA-256):
+
+| Settings | Minutes | NLL non-routine | From one hour on | Calibration | Validation by epoch |
+|---|---|---|---|---|---|
+| The defaults (the first run) | 11 | **0.9966** | 5.5306 | 0.0823 | 1.336 1.179 1.090 1.044 **0.997** 1.287 1.734 |
+| Learning rate 5e-4 | 12 | 1.0629 | 5.5907 | 0.0862 | ... 1.071 **1.063** 1.094 1.347 |
+| Learning rate 3e-4 | 12 | 1.1357 | 5.6597 | 0.0898 | ... 1.176 1.152 1.142 **1.136** |
+| 5e-4, 12 epochs, patience 3 | 13 | 1.0552 | 5.5769 | 0.0847 | ... 1.068 **1.055** 1.421 3.991 9.118 |
+| The defaults, seed 1 | 11 | 1.0609 | **5.5364** | **0.0788** | 1.338 1.162 1.127 1.358 **1.061** 1.360 3.054 |
+
+- **Noise:** the defaults gave 0.9966 and 1.0609 with two seeds, so differences under about
+  0.06 say little.
+- **Only validation's timing blows up.** In every run the training NLL stays flat or falls,
+  and so does the details' validation NLL; the validation NLL of the times climbs to 8 and
+  more. That is not the optimizer diverging.
+- **The cause: same-moment follow-ups are rewarded at no cost.** The first hazard range is
+  [0, 1 h). A follow-up at the same moment ends a stretch of no length, so its log intensity
+  counts with nothing expected against it. Where training always shows one (an 8-K's 9.01
+  after its 1.01), the rate climbs to the cap (log 15 a day, 3.3 million a day), and the rare
+  case without one pays the whole hour: up to 136,000 nats for one stretch. The kept first
+  model already touches the cap (log 15.00; 1,868 positions at 10 or more). Its costliest
+  validation stretch is 2,233 nats, 2,227 of them the first hour's expected events. 99.99% of
+  stretches cost under 91, and the worst 10 are 1.1% of the total. Later epochs saturate
+  more contexts until validation collapses.
+- **What it means for the gate:** a runaway stretch on the test years can only hurt the first
+  condition. The third leaves out each quiet stretch's first hour, and a few gaps don't move
+  the calibration error. On 400 validation companies, the gain splits into 23% after a quiet
+  hour, 29% at the same moment as the previous event, and 48% the rest of the burst; without
+  the same-moment events the neural model would still be 0.57 nats better.
+- **The fix tried first:** a lower cap (`--max-log-rate`, 15 by default so saved models score
+  as before). With log 8 (about 3,000 a day), a same-moment follow-up can still be given 99%
+  and a case without one costs at most 124 nats per type.
+- **No looking ahead:** the state at an event predicts only the gap to the next one and its
+  type, and every input is of the event itself or earlier ones (features.py). Checked by reading
+  the code and by `test_a_position_never_sees_later_events`.
+
 ### Phase 2: events at the same moment (2026-12-17)
 
 A filing's items share its acceptance time: an 8-K's items, a Form 4's several reporting

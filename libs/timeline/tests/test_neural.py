@@ -200,6 +200,7 @@ def test_the_train_command(data_dir: Path) -> None:
         ({"width": 30, "heads": 4}, "multiple of heads"),
         ({"dropout": 1.0}, "dropout"),
         ({"epochs": 0}, "epochs must be at least 1"),
+        ({"max_log_rate": -30.0}, "max_log_rate must be above"),
     ],
 )
 def test_settings_that_cannot_work_are_refused(
@@ -207,6 +208,22 @@ def test_settings_that_cannot_work_are_refused(
 ) -> None:
     with pytest.raises(ValueError, match=message):
         neural.default_config(timeline, **settings)
+
+
+def test_no_intensity_goes_past_the_cap(timeline: Timeline, tmp_path: Path) -> None:
+    model = _model(timeline, max_log_rate=2.0)
+    with torch.no_grad():
+        model.hazard.bias.fill_(9.0)  # far past the cap everywhere
+    data = neural.Data(timeline, model.config.marks)
+    index, rates = neural.hazards(model, data, CPU)(np.arange(5), timeline.windows()["test"])
+    assert len(index)
+    assert rates.max() == pytest.approx(2.0)
+    # A model saved before the setting existed keeps the cap it was trained with.
+    neural.save(_model(timeline), tmp_path / "old")
+    saved = json.loads((tmp_path / "old" / "config.json").read_text())
+    del saved["max_log_rate"]
+    (tmp_path / "old" / "config.json").write_text(json.dumps(saved))
+    assert neural.load(tmp_path / "old").config.max_log_rate == 15.0
 
 
 def test_a_window_too_short_to_move_is_refused(timeline: Timeline) -> None:

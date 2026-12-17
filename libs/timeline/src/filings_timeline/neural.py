@@ -30,6 +30,8 @@ from filings_timeline import features
 from filings_timeline.evaluate import insider_types
 from filings_timeline.timeline import Timeline, Window
 
+MIN_LOG_RATE = -30.0  # the lowest log intensity (per day) a hazard range can take
+
 
 @dataclass(frozen=True)
 class Config:
@@ -48,6 +50,11 @@ class Config:
     warmup: int = 200  # steps of rising learning rate
     patience: int = 2  # epochs without a better validation score before stopping
     seed: int = 0
+    # The highest log intensity (per day) a hazard range can take. A follow-up at the same
+    # moment ends a stretch of no length, so its log intensity is rewarded at no cost; where
+    # training always shows one, the rate climbs to this cap, and a case without one pays the
+    # whole range (ADR-0024, "Phase 2 result"). 15, the first runs' value, allows 3.3 million a day.
+    max_log_rate: float = 15.0
 
     def __post_init__(self) -> None:
         # Refused here, before any data is loaded: a context under 2 would make the windows
@@ -69,6 +76,8 @@ class Config:
             problems.append(f"width ({self.width}) must be a multiple of heads ({self.heads})")
         if not 0 <= self.dropout < 1:
             problems.append(f"dropout must be in [0, 1), not {self.dropout}")
+        if self.max_log_rate <= MIN_LOG_RATE:
+            problems.append(f"max_log_rate must be above {MIN_LOG_RATE}, not {self.max_log_rate}")
         if self.learning_rate <= 0 or self.weight_decay < 0 or self.warmup < 0:
             problems.append("learning_rate must be positive; weight_decay and warmup not negative")
         if problems:
@@ -172,7 +181,8 @@ class TimelineTransformer(nn.Module):
     def log_hazard(self, hidden: Tensor) -> Tensor:
         """Log intensity of each type in each range after each position: (..., types, BINS)."""
         out: Tensor = self.hazard(hidden)
-        return out.view(*hidden.shape[:-1], self.config.types, features.BINS).clamp(-30.0, 15.0)
+        shaped = out.view(*hidden.shape[:-1], self.config.types, features.BINS)
+        return shaped.clamp(MIN_LOG_RATE, self.config.max_log_rate)
 
     def mark_logits(self, hidden: Tensor, next_token: Tensor) -> dict[str, Tensor]:
         z = self.mark_mlp(hidden + self.next_type(next_token))

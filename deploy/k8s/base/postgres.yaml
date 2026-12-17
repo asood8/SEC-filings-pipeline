@@ -80,14 +80,22 @@ spec:
             - name: postgres
               containerPort: 5432
           # Over TCP: during first-time initialization the entrypoint runs a temporary server on
-          # the Unix socket only, which must not count as ready.
+          # the Unix socket only, which must not count as ready. As the database's own user: with
+          # none, pg_isready asks as "postgres", which doesn't exist here, and the server logs a
+          # failed connection every probe.
           readinessProbe:
             exec:
-              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+              command:
+                - sh
+                - -c
+                - exec pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"
             periodSeconds: 10
           livenessProbe:
             exec:
-              command: ["pg_isready", "-h", "127.0.0.1", "-p", "5432"]
+              command:
+                - sh
+                - -c
+                - exec pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"
             initialDelaySeconds: 60
             periodSeconds: 20
             failureThreshold: 6

@@ -37,8 +37,7 @@ STARTED = time.monotonic()
 # NLL per non-routine event on the validation years is kept.
 RUNS: list[list[str]] = [[]]
 # Score the kept model on the test years (`filings-timeline gate`). Turn it on only for the
-# final settings, once the gate's third condition is decided (ADR-0024): the test years judge
-# one model, once.
+# final settings (ADR-0024): the test years judge one model, once.
 GATE = False
 # The reason to gate a model although the gate's log (packaged with the dataset) lists others:
 # a second look at the test years, which the log records. None: refuse.

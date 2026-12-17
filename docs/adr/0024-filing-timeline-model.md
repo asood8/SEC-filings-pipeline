@@ -72,7 +72,8 @@ non-routine events (everything but 10-K, 10-Q, earnings 8-Ks and proxy statement
 negative log-likelihood at least 0.05 nats lower than the Hawkes baseline (about 5% more
 probability on what actually happened), with calibration no worse. Otherwise the Hawkes model
 ships instead. Phase 1 added a third condition: no worse than the best classical model on the
-events that start a burst (see "Phase 1 result").
+events that start a burst (see "Phase 1 result"), scored from an hour after the previous event
+since phase 2 ("Phase 2: the third condition").
 
 **In production** the services get **numpy** (one new dependency) and run the model with a
 plain numpy forward pass, checked against PyTorch by a parity test. The weights (about 10 MB)
@@ -184,8 +185,9 @@ frequencies: 3.047 nats per insider event on test.
 - **The bar** (the test years): NLL per non-routine event at most **1.6669**, calibration error
   at most **0.1325**, NLL after a quiet hour at most **6.8218** (the Hawkes model's). They were
   set before any neural model was scored. `models/baselines.md`, next to the dataset, has
-  every number and the per-type tables. A change to the third condition is proposed in
-  "Phase 2: the third condition" below.
+  every number and the per-type tables. The third condition was changed before any neural
+  model was scored on the test years: it is scored from one hour on, at most **6.1356**
+  ("Phase 2: the third condition" below).
 - Some types were more common in 2024-2026 than the Hawkes model expected from its training
   years (preliminary proxy statements 1.55 times, 8-K 3.01 delisting notices 1.39, 8-K 5.07
   shareholder votes 1.35); the calibration error is worst for the burstiest types (Form 4
@@ -244,9 +246,9 @@ the validation years; the test years are left for the gate. Its pieces:
   | Form 3/4/5 details | **2.008** (training frequencies: 3.010) | |
 
   Its whole gain is in bursts again: where a burst starts it is 0.12 nats worse than the Hawkes
-  model, so it would fail the gate's third condition. It was trained on an eighth of the
-  companies and still improving (best epoch 7 of 8), so this says the code works, not what the
-  full run will give.
+  model, so it would fail the gate's third condition as first written. It was trained on an
+  eighth of the companies and still improving (best epoch 7 of 8), so this says the code works,
+  not what the full run will give.
 
 ### Phase 2: training on Kaggle (2026-12-13)
 
@@ -294,18 +296,21 @@ How it was checked:
 **Once, by hand:**
 
 1. A Kaggle account, with its phone number verified (Kaggle requires that for GPUs).
-2. An API token (Settings, API, Create New Token): `kaggle.json`, kept in `~/.kaggle/` with
-   mode 600. It's a secret and never goes in the repository.
+2. An API token (kaggle.com/settings, API, Create New Token), saved as the only line of
+   `~/.kaggle/access_token` with mode 600 (the older `kaggle.json` works too). It's a secret
+   and never goes in the repository.
 
 **Each run:** the [Kaggle CLI](https://github.com/Kaggle/kaggle-cli) is run by hand through
-`uvx`, not added as a dependency.
+`uvx`, not added as a dependency. Its 2.2.5 release imports `six` without declaring it, hence
+`--with six`.
 
-1. `uvx kaggle datasets create -p <dataset>` (`datasets version` after the first time).
-2. `uvx kaggle kernels push -p <notebook>` starts the run on Kaggle's machines; nothing runs
-   on the laptop.
-3. `uvx kaggle kernels status` follows it.
-4. `uvx kaggle kernels output <owner>/filingwire-timeline-training -p <folder>` fetches the
-   results.
+1. `uvx --with six kaggle datasets create -p <dataset>` (`datasets version` after the first
+   time).
+2. `uvx --with six kaggle kernels push -p <notebook>` starts the run on Kaggle's machines;
+   nothing runs on the laptop.
+3. `uvx --with six kaggle kernels status` follows it.
+4. `uvx --with six kaggle kernels output <owner>/filingwire-timeline-training -p <folder>`
+   fetches the results.
 
 The same can be done by hand on Kaggle's website. Kaggle limits GPU hours per week and the
 length of one run, and shows both in its settings.
@@ -324,7 +329,7 @@ between models:
   (`report.gate_conditions`), so the two can't disagree.
 - **What it writes:** `gate.md` and `gate.json` beside the model: every condition, its bar,
   and passed or failed. The third condition is scored in the form `report.THIRD_CONDITION`
-  names ("whole stretch" until the owner decides; the other form is shown, not counted).
+  names ("from one hour on" since 2026-12-17; the whole stretch is shown, not counted).
 - **One model:** every run is appended to `models/gate-log.jsonl` (the model's SHA-256, the
   time, the verdict). The gate refuses:
   - weights already in the log, wherever they are copied;
@@ -338,7 +343,7 @@ between models:
   when the results are fetched.
 - **Exit status:** 0 passed, 1 failed (a result, not an error), 2 not scored.
 
-### Phase 2: the third condition (2026-12-16, proposed, not decided)
+### Phase 2: the third condition (proposed 2026-12-16, decided 2026-12-17)
 
 The CPU trial failed only the third condition. Splitting its score shows that the condition
 is at fault, not the model. On the validation years, for the trial's 1,000 companies:
@@ -374,11 +379,14 @@ is at fault, not the model. On the validation years, for the trial's 1,000 compa
   | The whole stretch | 7.1434 | 6.9090 | **6.8218** |
   | Scored from one hour on | 7.1346 | 6.8537 | **6.1356** |
 
-**The proposal:** the third condition becomes "NLL after a quiet hour, scored from one hour
-on, at most **6.1356**", the Hawkes model's, the best classical model either way. This is the
-owner's decision, and it must be made before the neural model is scored on the test years.
-Until then the gate stays as written above. Every report shows both numbers: the walk
-measures each stretch's first hour when the scoring asks (`head_days`), and
+**The decision (2026-12-17):** the third condition is "NLL after a quiet hour, scored from one
+hour on, at most **6.1356**", the Hawkes model's, the best classical model either way. The
+owner chose it before any neural model was scored on the test years, on the trial's
+validation scores; the bar, like the other two, is a classical model's test score. The other
+choices were keeping the condition as written (the neural model would likely fail it on burst
+prediction alone, and Hawkes would ship) and dropping it (nothing would then stop a model that
+is better only inside bursts). Every report shows both numbers, and only the one from one hour
+on counts: the walk measures each stretch's first hour when the scoring asks (`head_days`), and
 `Result.nll_after_quiet_from_hour` holds the result. `filings-timeline baselines --rescore`
 adds it to saved scores (65 seconds; no number before changed).
 

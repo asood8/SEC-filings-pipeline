@@ -9,11 +9,11 @@ from filings_timeline.evaluate import Result
 
 GATE_NATS = 0.05  # ADR-0024: the neural model must be this much better than Hawkes on test
 CALIBRATION_SLACK = 0.01  # ... with a calibration error at most this much worse
-# The third condition's measure. "from one hour on" was proposed on 2026-12-16 (ADR-0024,
-# "Phase 2: the third condition"); it changes only with the owner's decision, and before the
-# neural model is scored on the test years.
+# The third condition's measure: a quiet stretch scored from one hour on, decided by the owner
+# on 2026-12-17, before any neural model was scored on the test years (ADR-0024, "Phase 2: the
+# third condition"). The whole stretch, the condition as first written, is shown, not counted.
 ThirdCondition = Literal["whole stretch", "from one hour on"]
-THIRD_CONDITION: ThirdCondition = "whole stretch"
+THIRD_CONDITION: ThirdCondition = "from one hour on"
 TYPES_SHOWN = 25
 
 
@@ -25,7 +25,7 @@ class Condition:
     measure: str
     bar: float
     source: str  # where the bar comes from
-    counts: bool = True  # False: shown only (the proposed third condition, until decided)
+    counts: bool = True  # False: shown only (the third condition's other form)
 
     def value(self, result: Result) -> float | None:
         value = getattr(result, self.measure)
@@ -194,8 +194,9 @@ def render(
             if not c.counts:
                 parts += [
                     "",
-                    f'Proposed in place of the third condition (ADR-0024, "Phase 2: the third '
-                    f'condition"; not decided): {c.name}: at most **{c.bar:.4f}** ({c.source}).',
+                    "Shown, not counted (the third condition's other form; ADR-0024, "
+                    f'"Phase 2: the third condition"): {c.name}: at most **{c.bar:.4f}** '
+                    f"({c.source}).",
                 ]
         parts.append("")
     if any(v is not None for v in marks.values()):
@@ -348,7 +349,7 @@ def render_gate(
     passed = all(c.passed(result) for c in counted)
     rows = [
         [
-            c.name + ("" if c.counts else " (proposed, not counted)"),
+            c.name + ("" if c.counts else " (shown, not counted)"),
             _num(c.value(result)),
             f"{c.bar:.4f}",
             c.source,

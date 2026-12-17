@@ -197,7 +197,7 @@ def test_the_baselines_command(data_dir: Path) -> None:
     report = (models / "baselines.md").read_text()
     assert "## The gate" in report
     assert "## After a quiet hour, and within a burst" in report
-    assert "NLL after a quiet hour: at most" in report
+    assert "NLL after a quiet hour, from one hour on: at most" in report
     # Scoring the saved models again gives the same numbers, keeping the fit's settings.
     assert main(["--data-dir", str(data_dir), "baselines", "--rescore"]) == 0
     assert (models / "evaluation.json").read_text() == saved

@@ -94,7 +94,7 @@ def test_the_baselines_report_shows_the_bar(fitted: Path) -> None:
     conditions = gate_conditions([Result.from_json(r) for r in saved])
     for c in conditions:
         assert f"**{c.bar:.4f}**" in text
-    assert "Proposed in place of the third condition" in text
+    assert "Shown, not counted (the third condition's other form" in text
 
 
 def test_the_gate_scores_the_test_years_once(data_dir: Path) -> None:
@@ -108,8 +108,9 @@ def test_the_gate_scores_the_test_years_once(data_dir: Path) -> None:
     assert verdict.result.companies == len(timeline.active(window))
     summary = json.loads((model / "gate.json").read_text())
     assert summary["model_sha256"] == model_sha256(model)
-    assert summary["third_condition"] == report.THIRD_CONDITION
+    assert summary["third_condition"] == report.THIRD_CONDITION == "from one hour on"
     counted = [c for c in summary["conditions"] if c["counts"]]
+    assert [c["measure"] for c in counted][2] == "nll_after_quiet_from_hour"
     assert len(counted) == 3
     assert summary["passed"] == verdict.passed == all(c["passed"] for c in counted)
     hawkes = next(

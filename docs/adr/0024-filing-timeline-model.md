@@ -296,18 +296,21 @@ How it was checked:
 **Once, by hand:**
 
 1. A Kaggle account, with its phone number verified (Kaggle requires that for GPUs).
-2. An API token (Settings, API, Create New Token): `kaggle.json`, kept in `~/.kaggle/` with
-   mode 600. It's a secret and never goes in the repository.
+2. An API token (kaggle.com/settings, API, Create New Token), saved as the only line of
+   `~/.kaggle/access_token` with mode 600 (the older `kaggle.json` works too). It's a secret
+   and never goes in the repository.
 
 **Each run:** the [Kaggle CLI](https://github.com/Kaggle/kaggle-cli) is run by hand through
-`uvx`, not added as a dependency.
+`uvx`, not added as a dependency. Its 2.2.5 release imports `six` without declaring it, hence
+`--with six`.
 
-1. `uvx kaggle datasets create -p <dataset>` (`datasets version` after the first time).
-2. `uvx kaggle kernels push -p <notebook>` starts the run on Kaggle's machines; nothing runs
-   on the laptop.
-3. `uvx kaggle kernels status` follows it.
-4. `uvx kaggle kernels output <owner>/filingwire-timeline-training -p <folder>` fetches the
-   results.
+1. `uvx --with six kaggle datasets create -p <dataset>` (`datasets version` after the first
+   time).
+2. `uvx --with six kaggle kernels push -p <notebook>` starts the run on Kaggle's machines;
+   nothing runs on the laptop.
+3. `uvx --with six kaggle kernels status` follows it.
+4. `uvx --with six kaggle kernels output <owner>/filingwire-timeline-training -p <folder>`
+   fetches the results.
 
 The same can be done by hand on Kaggle's website. Kaggle limits GPU hours per week and the
 length of one run, and shows both in its settings.

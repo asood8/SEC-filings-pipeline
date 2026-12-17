@@ -71,6 +71,10 @@ def main(argv: list[str] | None = None) -> int:
         help="annual or quarterly reports since 2006 a company needs to be included (default 4)",
     )
     commands.add_parser("stats", help="write a report on the dataset")
+    commands.add_parser(
+        "seed",
+        help="write the watchlist companies' history into company_events (DATABASE_URL)",
+    )
     baselines_command = commands.add_parser(
         "baselines", help="fit the rate, calendar and Hawkes models and score them"
     )
@@ -154,11 +158,24 @@ def main(argv: list[str] | None = None) -> int:
         return _package(args)
     if args.command == "gate":
         return _gate(args, dataset)
+    if args.command == "seed":
+        return _seed(args, dataset)
     from filings_timeline.stats import write_report
 
     report = write_report(dataset)
     print(report.read_text())
     print(f"(written to {report})", file=sys.stderr)
+    return 0
+
+
+def _seed(args: argparse.Namespace, dataset: Path) -> int:
+    from filings_common.config import DatabaseSettings
+    from filings_common.db import create_engine, session_factory
+    from filings_timeline.seed import seed
+    from filings_timeline.sources import RawFiles
+
+    engine = create_engine(DatabaseSettings().database_url.get_secret_value(), hide_parameters=True)
+    seed(session_factory(engine), dataset, RawFiles(args.data_dir / "raw").submissions)
     return 0
 
 

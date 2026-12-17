@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from filings_common.db import CompanyEvent, EventSource
 from filings_timeline import events
 
+NO_MARKS = dict.fromkeys(events.MARK_COLUMNS, 0)
+
 # Rows per INSERT: 13 columns, well under Postgres's 65,535 parameters.
 BATCH = 2_000
 
@@ -36,6 +38,7 @@ def listed_rows(
                 "at": at,
                 "timed_by_date": timed_by_date,
                 "source": EventSource.FILING_LIST,
+                **NO_MARKS,  # a company's own filings have no details
             }
             for token in tokens
         ]

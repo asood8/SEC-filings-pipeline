@@ -2561,6 +2561,74 @@
         "x": 0,
         "y": 94
       }
+    },
+    {
+      "type": "stat",
+      "title": "Watchlist tickers SEC doesn't know",
+      "description": "Watchlist tickers missing from SEC's ticker map at the daily company load (load-companies): a typo, or a company that stopped trading or changed ticker. The rest still loads, and the company stays on the watchlist until the file changes. Above 0 fires 'Watchlist ticker unknown'.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "max(last_over_time(filings_watchlist_unknown_tickers[26h]))",
+          "legendFormat": "Unknown tickers",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "id": 39,
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 12,
+        "y": 94
+      }
     }
   ]
 }

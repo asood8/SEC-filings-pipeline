@@ -95,17 +95,8 @@ def defined_metrics(_metric_reader: "InMemoryMetricReader") -> set[str]:
             value.add(0, probe)
         elif isinstance(value, Histogram):
             value.record(0, probe)
-    gauges = (
-        metrics.CONSUMER_LAG_VALUES,
-        metrics.DLQ_DEPTH_VALUES,
-        metrics.R2_FREE_TIER_VALUES,
-        metrics.ATLAS_FREE_TIER_VALUES,
-        metrics.BACKUP_SIZE_VALUES,
-        metrics.TRANSCRIPTS_OVERDUE_VALUES,
-        metrics.OCI_UNEXPECTED_VALUES,
-        metrics.OCI_GUARDRAILS_VALUES,
-        metrics.OCI_SPEND_VALUES,
-    )
+    # Every observable gauge reads one of these.
+    gauges = [value for value in vars(metrics).values() if isinstance(value, metrics.LatestValues)]
     for gauge in gauges:
         gauge.replace(owner, [(0, probe)])
     try:

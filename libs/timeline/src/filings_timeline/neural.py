@@ -4,7 +4,8 @@ the event (`features.HAZARD_EDGES`), and the details of a Form 3/4/5 given its t
 temporal point process. It is trained on the exact log-likelihood the baselines are scored on.
 
 PyTorch is needed only here, to train (dependency group `ml`, never in an image). The weights
-are saved as numpy arrays, so phase 3 can run the model without it.
+are saved as numpy arrays, and `inference` runs the model from them without it: the settings
+(`Config`) and the windows (`make_chunks`) live there, so production never imports this module.
 
 **Reading a history.** The model reads windows of at most `context` consecutive events of one
 company. Attention is causal, and each head's weight on an earlier event fades with the time
@@ -28,74 +29,8 @@ from torch.nn import functional
 
 from filings_timeline import features
 from filings_timeline.evaluate import insider_types
+from filings_timeline.inference import MIN_LOG_RATE, STRAY, Chunks, Config, make_chunks
 from filings_timeline.timeline import Timeline, Window
-
-MIN_LOG_RATE = -30.0  # the lowest log intensity (per day) a hazard range can take
-
-
-@dataclass(frozen=True)
-class Config:
-    sizes: dict[str, int]  # every input's number of values (features.feature_sizes)
-    tokens: tuple[str, ...]
-    marks: tuple[str, ...] = ()  # the Form 3/4/5 details predicted
-    context: int = 256  # events the model reads at once
-    width: int = 128
-    layers: int = 4
-    heads: int = 4
-    dropout: float = 0.1
-    batch: int = 32  # windows per training step
-    learning_rate: float = 1e-3
-    weight_decay: float = 0.01
-    epochs: int = 8
-    warmup: int = 200  # steps of rising learning rate
-    patience: int = 2  # epochs without a better validation score before stopping
-    seed: int = 0
-    # The highest log intensity (per day) a hazard range can take. A follow-up at the same
-    # moment ends a stretch of no length, so its log intensity is rewarded at no cost; where
-    # training always shows one, the rate climbs to this cap, and a case without one pays the
-    # whole range (ADR-0024, "Phase 2 result"). 15, the first runs' value, allows 3.3 million a day.
-    max_log_rate: float = 15.0
-
-    def __post_init__(self) -> None:
-        # Refused here, before any data is loaded: a context under 2 would make the windows
-        # stop moving (make_chunks), and a width the heads don't divide can't be split.
-        problems = [
-            f"{name} must be at least {least}, not {getattr(self, name)}"
-            for name, least in (
-                ("context", 2),
-                ("width", 1),
-                ("layers", 1),
-                ("heads", 1),
-                ("batch", 1),
-                ("epochs", 1),
-                ("patience", 1),
-            )
-            if getattr(self, name) < least
-        ]
-        if self.heads >= 1 and self.width % self.heads:
-            problems.append(f"width ({self.width}) must be a multiple of heads ({self.heads})")
-        if not 0 <= self.dropout < 1:
-            problems.append(f"dropout must be in [0, 1), not {self.dropout}")
-        if self.max_log_rate <= MIN_LOG_RATE:
-            problems.append(f"max_log_rate must be above {MIN_LOG_RATE}, not {self.max_log_rate}")
-        if self.learning_rate <= 0 or self.weight_decay < 0 or self.warmup < 0:
-            problems.append("learning_rate must be positive; weight_decay and warmup not negative")
-        if problems:
-            raise ValueError("; ".join(problems))
-
-    @property
-    def types(self) -> int:
-        return len(self.tokens)
-
-    def to_json(self) -> dict[str, object]:
-        return asdict(self)
-
-    @classmethod
-    def from_json(cls, data: dict[str, object]) -> "Config":
-        values = dict(data)
-        values["tokens"] = tuple(values["tokens"])  # type: ignore[arg-type]
-        values["marks"] = tuple(values["marks"])  # type: ignore[arg-type]
-        return cls(**values)  # type: ignore[arg-type]
 
 
 class Attention(nn.Module):
@@ -187,50 +122,6 @@ class TimelineTransformer(nn.Module):
     def mark_logits(self, hidden: Tensor, next_token: Tensor) -> dict[str, Tensor]:
         z = self.mark_mlp(hidden + self.next_type(next_token))
         return {name: head(z) for name, head in self.mark_heads.items()}
-
-
-@dataclass(frozen=True)
-class Chunks:
-    """Windows of one company's consecutive events for the model to read: [begin, end), the
-    positions from `scored_from` on scoring the time after them, and `limit`, one past the
-    company's last event before the scoring window ends."""
-
-    begin: np.ndarray
-    end: np.ndarray
-    scored_from: np.ndarray
-    limit: np.ndarray
-
-    def __len__(self) -> int:
-        return len(self.begin)
-
-    def take(self, rows: np.ndarray) -> "Chunks":
-        return Chunks(self.begin[rows], self.end[rows], self.scored_from[rows], self.limit[rows])
-
-
-def make_chunks(timeline: Timeline, companies: np.ndarray, window: Window, context: int) -> Chunks:
-    """The windows that score `window` for `companies`: from each company's last event before
-    it starts (all of a company's events for a window starting at its beginning)."""
-    if context < 2:
-        raise ValueError(f"a window needs room for at least 2 events, not {context}")
-    stride = context // 2
-    begin, end, scored_from, limit = [], [], [], []
-    for company in companies:
-        s, e_all = int(timeline.starts[company]), int(timeline.starts[company + 1])
-        days = timeline.days[s:e_all]
-        e = s + int(np.searchsorted(days, window.end))
-        if e <= s:
-            continue
-        pos = max(s, s + int(np.searchsorted(days, window.start)) - 1)
-        while pos < e:
-            a = max(s, pos - (context - stride))
-            b = min(a + context, e)
-            begin.append(a)
-            end.append(b)
-            scored_from.append(pos)
-            limit.append(e)
-            pos = b
-    as_array = [np.array(x, dtype=np.int64) for x in (begin, end, scored_from, limit)]
-    return Chunks(*as_array)
 
 
 @dataclass
@@ -553,9 +444,6 @@ def train(
     assert best is not None
     model.load_state_dict(best[1])
     return model, record
-
-
-STRAY = "allow_pickle"
 
 
 def save(model: TimelineTransformer, path: Path) -> None:

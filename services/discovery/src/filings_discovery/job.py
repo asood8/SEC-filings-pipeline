@@ -148,7 +148,16 @@ def discover_company(
         with_exhibits = ref.form_type in exhibit_form_types
         if _store_and_record(sessions, edgar, store, cik, ref, with_exhibits=with_exhibits):
             new += 1
-    logger.info("CIK %d: %d candidate filings, %d new", cik, len(candidates), new)
+    # A line for every company would be about 300 a poll at 500 companies: over the 120 a
+    # minute that are exported (telemetry.LOG_EXPORT_LIMIT_PER_MINUTE), crowding out the
+    # poll's warnings and its summary. A company with nothing new says so only at DEBUG.
+    logger.log(
+        logging.INFO if new else logging.DEBUG,
+        "CIK %d: %d candidate filings, %d new",
+        cik,
+        len(candidates),
+        new,
+    )
     return new
 
 

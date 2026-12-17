@@ -3,6 +3,7 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")
@@ -11,8 +12,9 @@ from filings_timeline import report  # noqa: E402
 from filings_timeline.cli import main  # noqa: E402
 from filings_timeline.evaluate import Result  # noqa: E402
 from filings_timeline.gate import GateError, model_sha256, run_gate  # noqa: E402
-from filings_timeline.report import Condition, gate_conditions  # noqa: E402
+from filings_timeline.report import Condition, NoBarError, gate_conditions, render  # noqa: E402
 from filings_timeline.timeline import Timeline  # noqa: E402
+from filings_timeline.training import run_training  # noqa: E402
 
 from .conftest import make_data_dir  # noqa: E402
 
@@ -162,3 +164,80 @@ def test_the_gate_command(data_dir: Path, capsys: pytest.CaptureFixture[str]) ->
     assert "# The gate" in capsys.readouterr().out
     assert main(command) == 2  # the test years judge each model once
     assert "once" in capsys.readouterr().err
+
+
+def test_a_condition_that_counts_needs_a_bar() -> None:
+    # Scores saved before the measure existed: the gate must not pass on two conditions.
+    old = [_result("hawkes", nll_after_quiet_from_hour=None)]
+    with pytest.raises(NoBarError, match="--rescore"):
+        gate_conditions(old, "from one hour on")
+    assert [c.measure for c in gate_conditions(old, "whole stretch")][-1] == "nll_after_quiet"
+    with pytest.raises(NoBarError, match="calibration"):
+        gate_conditions([_result("hawkes", calibration=None)])
+    text = render([_result("hawkes", calibration=None)], {}, {})
+    assert "No bar: the Hawkes model's test scores have no calibration error." in text
+
+
+def test_the_gate_refuses_weights_the_log_has_seen(data_dir: Path) -> None:
+    timeline = Timeline.load(data_dir / "dataset")
+    model, models = data_dir / "models" / "neural", data_dir / "models"
+    copy = Path(shutil.copytree(model, data_dir / "models" / "copy"))
+    run_gate(timeline, model, models, device=CPU, log=lambda _: None)
+    with pytest.raises(GateError, match="these weights were scored"):
+        run_gate(timeline, copy, models, device=CPU, again="a copy")  # even with a reason
+    assert not (copy / "gate.json").exists()
+
+
+def test_another_model_needs_a_reason_which_the_log_keeps(data_dir: Path) -> None:
+    timeline = Timeline.load(data_dir / "dataset")
+    first, models = data_dir / "models" / "neural", data_dir / "models"
+    second = Path(shutil.copytree(first, data_dir / "models" / "second"))
+    with np.load(second / "weights.npz") as saved:
+        weights = {name: saved[name] for name in saved.files}
+    name = next(iter(weights))
+    weights[name] = weights[name] + 0.01  # other weights: another model
+    np.savez(second / "weights.npz", **weights)
+    run_gate(timeline, first, models, device=CPU, log=lambda _: None)
+
+    with pytest.raises(GateError, match="--again"):
+        run_gate(timeline, second, models, device=CPU)
+    verdict = run_gate(
+        timeline, second, models, device=CPU, again="first was on a stale dataset", log=print
+    )
+    assert verdict.summary["models_scored_before"] == 1
+    lines = [json.loads(x) for x in (models / "gate-log.jsonl").read_text().splitlines()]
+    assert [x["again"] for x in lines] == [None, "first was on a stale dataset"]
+    assert "This is model 2 scored there" in (second / "gate.md").read_text()
+
+
+def test_training_refuses_a_folder_the_gate_has_scored(
+    data_dir: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model = data_dir / "models" / "neural"
+    assert main(["--data-dir", str(data_dir), "gate", "--device", "cpu"]) in (0, 1)
+    weights = (model / "weights.npz").read_bytes()
+    assert main(["--data-dir", str(data_dir), "train", *TINY]) == 2
+    assert "train into another folder" in capsys.readouterr().err
+    assert (model / "weights.npz").read_bytes() == weights
+
+
+def test_the_validation_sample_does_not_depend_on_the_training_sample(
+    data_dir: Path, tmp_path: Path
+) -> None:
+    timeline = Timeline.load(data_dir / "dataset")
+    settings: dict[str, object] = {"epochs": 1, "width": 16, "layers": 1, "heads": 2}
+    settings |= {"context": 32}
+    hashes = []
+    for sample in (10, 20):
+        _, summary = run_training(
+            timeline,
+            tmp_path / f"sample-{sample}",
+            sample=sample,
+            validation_sample=5,
+            device=CPU,
+            settings=settings,
+            steps_per_epoch=1,
+            log=lambda _: None,
+        )
+        hashes.append(summary["validation_companies_sha256"])
+    assert hashes[0] == hashes[1]

@@ -1,9 +1,10 @@
 """`filings-timeline gate`: score the chosen neural model on the test years and check it
 against the bar (ADR-0024, phase 2).
 
-The test years judge one model, chosen on the validation years. A model is scored there once:
-the gate refuses a model folder that already has a `gate.json`, and appends every run to a log
-(`models/gate-log.jsonl` by default), so the record shows how many models have seen them.
+The test years judge one model, chosen on the validation years. Every run is appended to a log
+(`models/gate-log.jsonl` by default), and the gate refuses weights the log has scored already,
+a folder with a `gate.json`, and any further model unless `again` gives the reason for a second
+look, which the log records: it shows how many models have seen the test years, and why.
 
 Imports PyTorch (dependency group `ml`).
 """
@@ -21,7 +22,7 @@ import torch
 from filings_timeline import neural
 from filings_timeline.evaluate import Result, evaluate, marks_reference
 from filings_timeline.hazard import HazardModel
-from filings_timeline.report import THIRD_CONDITION, gate_conditions, render_gate
+from filings_timeline.report import THIRD_CONDITION, NoBarError, gate_conditions, render_gate
 from filings_timeline.timeline import Timeline
 from filings_timeline.training import BATCH_COMPANIES
 
@@ -47,6 +48,30 @@ def model_sha256(model_dir: Path) -> str:
     return digest.hexdigest()
 
 
+def read_log(path: Path) -> list[dict[str, object]]:
+    """The gate's log: one JSON object a line, oldest first ([] if there is none)."""
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def check_log(entries: list[dict[str, object]], sha: str | None, again: str | None) -> None:
+    """Raise `GateError` if the log forbids scoring a model (`sha`, if known) on the test
+    years: those weights were scored already, or another model was and `again` is not set."""
+    for entry in entries:
+        if sha is not None and entry.get("model_sha256") == sha:
+            raise GateError(
+                f"these weights were scored on the test years on {entry.get('scored_at')} "
+                "(gate-log.jsonl): the test years judge each model once"
+            )
+    if entries and not again:
+        raise GateError(
+            f"the gate log lists {len(entries)} model(s) scored on the test years already; "
+            "they judge one model. To score another, give the reason (--again), which the log "
+            "records"
+        )
+
+
 def run_gate(
     timeline: Timeline,
     model_dir: Path,
@@ -54,12 +79,14 @@ def run_gate(
     *,
     device: torch.device,
     log_path: Path | None = None,
+    again: str | None = None,
     batch_companies: int = BATCH_COMPANIES,
     log: Callable[[str], None] = print,
 ) -> Verdict:
     """Score the model in `model_dir` on the test years and compare it with the classical
     models' test scores in `models_dir/evaluation.json`. Writes `gate.json` and `gate.md` to
-    `model_dir` and appends a line to `log_path` (default `models_dir/gate-log.jsonl`)."""
+    `model_dir` and appends a line to `log_path` (default `models_dir/gate-log.jsonl`).
+    `again`: the reason to score a model although the log lists others."""
     for name in (*MODEL_FILES, "training.json"):
         if not (model_dir / name).exists():
             raise GateError(
@@ -71,11 +98,18 @@ def run_gate(
             f"{model_dir} has been scored on the test years already ({model_dir / 'gate.json'}); "
             "the test years judge each model once"
         )
+    log_path = log_path or models_dir / "gate-log.jsonl"
+    earlier = read_log(log_path)
+    sha = model_sha256(model_dir)
+    check_log(earlier, sha, again)
     evaluation = models_dir / "evaluation.json"
     if not evaluation.exists():
         raise GateError(f"{evaluation} is missing: run `filings-timeline baselines` first")
     classical = [Result.from_json(r) for r in json.loads(evaluation.read_text())["results"]]
-    conditions = gate_conditions(classical)
+    try:
+        conditions = gate_conditions(classical)
+    except NoBarError as exc:
+        raise GateError(str(exc)) from exc
     if not conditions:
         raise GateError(f"{evaluation} has no Hawkes score on the test years")
     model = neural.load(model_dir, device)
@@ -83,7 +117,6 @@ def run_gate(
         raise GateError("the model was trained on a dataset with other filing types")
 
     started = time.monotonic()
-    sha = model_sha256(model_dir)
     window = timeline.windows()["test"]
     data = neural.Data(timeline, model.config.marks)
     walker = HazardModel(
@@ -102,6 +135,8 @@ def run_gate(
         "model_sha256": sha,
         "passed": passed,
         "third_condition": THIRD_CONDITION,
+        "models_scored_before": len(earlier),  # on the test years, by the log
+        "again": again,
         "conditions": [
             {
                 "name": c.name,
@@ -127,11 +162,14 @@ def run_gate(
             marks_nll=details,
             marks_reference=reference,
             model=sha[:12],
+            models_before=len(earlier),
+            again=again,
         )
     )
-    line = {key: summary[key] for key in ("scored_at", "model_sha256", "passed", "third_condition")}
+    keys = ("scored_at", "model_sha256", "passed", "third_condition", "again")
+    line = {key: summary[key] for key in keys}
     line |= {"model_dir": str(model_dir), "nll_nonroutine": result.nll_nonroutine}
-    with (log_path or models_dir / "gate-log.jsonl").open("a") as f:
+    with log_path.open("a") as f:
         f.write(json.dumps(line) + "\n")
     for c in conditions:
         value = c.value(result)

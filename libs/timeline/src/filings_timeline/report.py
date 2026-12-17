@@ -36,15 +36,22 @@ class Condition:
         return value is not None and value <= self.bar
 
 
+class NoBarError(ValueError):
+    """A condition that counts has no bar in the classical models' scores."""
+
+
 def gate_conditions(
     classical: Sequence[Result], third: ThirdCondition = THIRD_CONDITION
 ) -> list[Condition]:
     """The gate's bar from the classical models' test scores: the three conditions that count,
-    then the other form of the third, shown beside it. Empty without Hawkes on test."""
+    then the other form of the third, shown beside it. Empty without Hawkes on test; `NoBarError`
+    if a condition that counts can't be set (scores saved before its measure existed)."""
     test = [r for r in classical if r.window == "test"]
     hawkes = next((r for r in test if r.model == "hawkes"), None)
     if hawkes is None:
         return []
+    if hawkes.calibration is None:
+        raise NoBarError("the Hawkes model's test scores have no calibration error")
     conditions = [
         Condition(
             "NLL per non-routine event",
@@ -55,7 +62,7 @@ def gate_conditions(
         Condition(
             "Calibration error",
             "calibration",
-            (hawkes.calibration or 0.0) + CALIBRATION_SLACK,
+            hawkes.calibration + CALIBRATION_SLACK,
             f"Hawkes {_num(hawkes.calibration)} plus {CALIBRATION_SLACK}",
         ),
     ]
@@ -69,6 +76,11 @@ def gate_conditions(
     ]
     for form, measure, name in sorted(forms, key=lambda f: f[0] != third):
         scored = [r for r in test if getattr(r, measure) is not None]
+        if not scored and form == third:
+            raise NoBarError(
+                f"no classical model's test scores have {measure} (the third condition, "
+                f"{third}): run `filings-timeline baselines --rescore`"
+            )
         if not scored:
             continue
         best = min(scored, key=lambda r: getattr(r, measure))
@@ -165,7 +177,11 @@ def render(
         ),
         "",
     ]
-    conditions = gate_conditions(results)
+    try:
+        conditions = gate_conditions(results)
+    except NoBarError as exc:
+        parts += ["## The gate", "", f"No bar: {exc}.", ""]
+        conditions = []
     if conditions:
         counted = [c for c in conditions if c.counts]
         parts += ["## The gate", "", "The neural model passes if, on the test years:", ""]
@@ -324,6 +340,8 @@ def render_gate(
     marks_nll: float | None,
     marks_reference: float | None,
     model: str,
+    models_before: int = 0,
+    again: str | None = None,
 ) -> str:
     """`gate.md`: the neural model on the test years against the gate's bar."""
     counted = [c for c in conditions if c.counts]
@@ -352,8 +370,14 @@ def render_gate(
         f"Form 3/4/5 details: {_num(marks_nll)} nats per insider event (training years' "
         f"frequencies: {_num(marks_reference)}). These are not part of the gate.",
         "",
-        "The test years are scored once per model (ADR-0024); `gate-log.jsonl` lists every "
-        "model that has been.",
+        "The test years judge one model (ADR-0024); `gate-log.jsonl` lists every model scored "
+        "there."
+        + (
+            f" **This is model {models_before + 1} scored there**, a second look given the "
+            f"reason: {again}"
+            if models_before
+            else ""
+        ),
         "",
     ]
     return "\n".join(parts)

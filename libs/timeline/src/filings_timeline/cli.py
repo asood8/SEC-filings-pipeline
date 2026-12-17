@@ -105,6 +105,12 @@ def main(argv: list[str] | None = None) -> int:
     gate_command.add_argument("--device", default="auto", help="auto, cpu or cuda")
     gate_command.add_argument("--threads", type=int, help="CPU threads (default: half the cores)")
     gate_command.add_argument("--log", type=Path, help="default: <data-dir>/models/gate-log.jsonl")
+    gate_command.add_argument(
+        "--again",
+        metavar="REASON",
+        help="score a model although the log has others: a second look at the test years, "
+        "recorded with this reason",
+    )
     package_command = commands.add_parser(
         "package", help="write the dataset and notebook folders to upload to Kaggle"
     )
@@ -177,6 +183,7 @@ def _gate(args: argparse.Namespace, dataset: Path) -> int:
             args.data_dir / "models",
             device=_device(args),
             log_path=args.log,
+            again=args.again,
         )
     except GateError as exc:
         print(f"filings-timeline gate: {exc}", file=sys.stderr)
@@ -194,16 +201,20 @@ def _train(args: argparse.Namespace, dataset: Path) -> int:
         name: getattr(args, name) for name in TRAIN_SETTINGS if getattr(args, name) is not None
     }
     out = args.out or args.data_dir / "models" / "neural"
-    run_training(
-        Timeline.load(dataset),
-        out,
-        baselines_dir=args.data_dir / "models",
-        sample=args.sample,
-        validation_sample=args.validation_sample,
-        device=device,
-        settings=settings,
-        steps_per_epoch=args.steps_per_epoch,
-    )
+    try:
+        run_training(
+            Timeline.load(dataset),
+            out,
+            baselines_dir=args.data_dir / "models",
+            sample=args.sample,
+            validation_sample=args.validation_sample,
+            device=device,
+            settings=settings,
+            steps_per_epoch=args.steps_per_epoch,
+        )
+    except FileExistsError as exc:
+        print(f"filings-timeline train: {exc}", file=sys.stderr)
+        return 2
     print((out / "neural.md").read_text())
     return 0
 

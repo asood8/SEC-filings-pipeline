@@ -271,8 +271,10 @@ The notebook runs in this order:
 4. It runs `filings-timeline train` once for each entry of `RUNS`, in its first code cell (a
    list of option lists; one run with the defaults unless changed). Each run goes to
    `/kaggle/working/runs/run-N`, and the one with the lowest NLL per non-routine event on the
-   validation years is copied to `/kaggle/working/neural`. Runs are compared only if they
-   were scored on the same validation companies (`training.json` holds their SHA-256).
+   validation years is copied to `/kaggle/working/neural`. Runs are compared only on the same
+   validation companies: every run must have the same `--validation-sample`, checked before
+   any training. The validation sample is drawn apart from the training one, so `--sample`
+   doesn't change it, and `training.json` holds the companies' SHA-256 as a last check.
 5. It starts no further run if the longest so far (plus the gate's scoring) might not finish
    within `HOURS` (8) of the start: Kaggle stops a session at its time limit, and the output
    is lost with it.
@@ -315,17 +317,25 @@ between models:
 
 - **What it needs:** a model `train` made and scored on validation (`training.json` beside
   the weights) and the classical models' test scores (`models/evaluation.json`). It refuses
-  a model trained on a dataset with other filing types.
+  a model trained on a dataset with other filing types, and scores whose bar for a counted
+  condition is missing (saved before its measure existed: `baselines --rescore` adds it).
 - **What it scores:** the model on every company active on the test years, by the walk that
   scored the baselines. The bar comes from the same code as `baselines.md`'s gate section
   (`report.gate_conditions`), so the two can't disagree.
 - **What it writes:** `gate.md` and `gate.json` beside the model: every condition, its bar,
   and passed or failed. The third condition is scored in the form `report.THIRD_CONDITION`
   names ("whole stretch" until the owner decides; the other form is shown, not counted).
-- **Once per model:** it refuses a model folder that already has a `gate.json`, and it
-  appends every run to `models/gate-log.jsonl` (the model's SHA-256, the time, the verdict).
-  The log shows how many models have seen the test years. In the notebook the log is saved
-  with the output, to be added to the local one when the results are fetched.
+- **One model:** every run is appended to `models/gate-log.jsonl` (the model's SHA-256, the
+  time, the verdict). The gate refuses:
+  - weights already in the log, wherever they are copied;
+  - a folder with a `gate.json` (and `train` refuses to train into one, so a verdict never
+    sits beside other weights);
+  - any further model, unless `--again REASON` gives the reason for a second look. The log
+    and `gate.md` record it ("model 2 scored there").
+
+  The package carries the local log to Kaggle. With `GATE` on, the notebook checks it, and
+  the bar, before any training. Its log is saved with the output, to be added to the local one
+  when the results are fetched.
 - **Exit status:** 0 passed, 1 failed (a result, not an error), 2 not scored.
 
 ### Phase 2: the third condition (2026-12-16, proposed, not decided)

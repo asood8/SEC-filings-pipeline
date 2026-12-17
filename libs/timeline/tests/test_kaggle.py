@@ -1,5 +1,6 @@
 import json
 import runpy
+import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -227,11 +228,59 @@ def test_the_notebook_starts_no_run_past_its_hours(
 
 
 def test_the_notebook_compares_runs_only_on_the_same_companies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs = [TINY, [*TINY, "--validation-sample=5"]]
+    monkeypatch.setenv("FILINGS_KAGGLE_RUNS", json.dumps(runs))
+    monkeypatch.setenv("FILINGS_KAGGLE_INPUT", str(tmp_path))
+    with pytest.raises(RuntimeError, match="same --validation-sample"):  # before any training
+        runpy.run_path(str(kaggle.NOTEBOOK_SOURCE), run_name="__main__")
+
+
+def test_the_package_carries_the_gate_log(data_dir: Path, tmp_path: Path) -> None:
+    _fake_models(data_dir)
+    (data_dir / "models" / "gate-log.jsonl").write_text('{"model_sha256": "abc"}\n')
+    manifest = kaggle.package(data_dir, tmp_path / "out", wheel=_fake_wheel(tmp_path))
+    files = manifest["files"]
+    assert isinstance(files, dict)
+    assert "gate-log.jsonl" in files
+
+
+def test_the_notebook_refuses_a_second_model_before_training(
     packaged: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    runs = [TINY, [*TINY, "--validation-sample", "5"]]
-    with pytest.raises(RuntimeError, match="different validation companies"):
-        _run_notebook(packaged, tmp_path / "working", monkeypatch, runs=runs)
+    copy = Path(shutil.copytree(packaged, tmp_path / "out"))
+    (copy / "dataset" / "gate-log.jsonl").write_text('{"model_sha256": "abc"}\n')
+    _repackage_manifest(copy / "dataset")
+    with pytest.raises(RuntimeError, match="--again"):
+        _run_notebook(copy / "dataset", tmp_path / "working", monkeypatch, gate=True)
+    assert not (tmp_path / "working" / "runs").exists()  # nothing was trained
+
+
+def test_the_notebook_gates_a_second_model_with_a_reason(
+    packaged: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copy = Path(shutil.copytree(packaged, tmp_path / "out"))
+    (copy / "dataset" / "gate-log.jsonl").write_text('{"model_sha256": "abc"}\n')
+    _repackage_manifest(copy / "dataset")
+    monkeypatch.setenv("FILINGS_KAGGLE_AGAIN", "the first was trained on the wrong dataset")
+    _run_notebook(copy / "dataset", tmp_path / "working", monkeypatch, gate=True)
+    lines = (tmp_path / "working" / "gate-log.jsonl").read_text().splitlines()
+    assert len(lines) == 2  # the packaged log, then this model
+    assert json.loads(lines[1])["again"] == "the first was trained on the wrong dataset"
+    assert "model 2 scored there" in (tmp_path / "working" / "neural" / "gate.md").read_text()
+
+
+def _repackage_manifest(dataset: Path) -> None:
+    """Add the files changed by a test to the manifest, as `package` would have."""
+    manifest = json.loads((dataset / "manifest.json").read_text())
+    for path in dataset.iterdir():
+        if path.name not in ("manifest.json", "dataset-metadata.json"):
+            manifest["files"][path.name] = {
+                "sha256": kaggle.sha256(path),
+                "bytes": path.stat().st_size,
+            }
+    (dataset / "manifest.json").write_text(json.dumps(manifest))
 
 
 def test_the_package_command(

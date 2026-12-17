@@ -40,12 +40,16 @@ RUNS: list[list[str]] = [[]]
 # final settings, once the gate's third condition is decided (ADR-0024): the test years judge
 # one model, once.
 GATE = False
+# The reason to gate a model although the gate's log (packaged with the dataset) lists others:
+# a second look at the test years, which the log records. None: refuse.
+AGAIN: str | None = None
 # Start no further run if the longest so far (and the gate) might not finish within this many
 # hours of the start: Kaggle stops a session at its time limit, and the output is lost.
 HOURS = 8.0
 
 RUNS = json.loads(os.environ.get("FILINGS_KAGGLE_RUNS", json.dumps(RUNS)))
 GATE = os.environ.get("FILINGS_KAGGLE_GATE", "1" if GATE else "0") == "1"
+AGAIN = os.environ.get("FILINGS_KAGGLE_AGAIN", AGAIN or "") or None
 HOURS = float(os.environ.get("FILINGS_KAGGLE_HOURS", str(HOURS)))
 INPUT = Path(os.environ.get("FILINGS_KAGGLE_INPUT", "/kaggle/input"))
 WORKING = Path(os.environ.get("FILINGS_KAGGLE_WORKING", "/kaggle/working"))
@@ -54,8 +58,24 @@ ALLOW_CPU = os.environ.get("FILINGS_KAGGLE_ALLOW_CPU") == "1"
 if not RUNS or not all(isinstance(r, list) and all(isinstance(a, str) for a in r) for r in RUNS):
     raise RuntimeError("RUNS must be a list of option lists, e.g. [[], ['--width', '192']]")
 for options in RUNS:
-    if {"--out", "--device", "--data-dir"} & set(options):
+    if {"--out", "--device", "--data-dir"} & {o.split("=")[0] for o in options}:
         raise RuntimeError("the notebook sets --out, --device and --data-dir itself")
+
+
+def option(options: list[str], name: str) -> str | None:
+    """An option's value in a run's options (`--name value` or `--name=value`)."""
+    for i, argument in enumerate(options):
+        if argument == name and i + 1 < len(options):
+            return options[i + 1]
+        if argument.startswith(name + "="):
+            return argument.split("=", 1)[1]
+    return None
+
+
+# Checked now, not after hours of training: runs are compared on the validation years, so they
+# must score the same companies.
+if len({option(r, "--validation-sample") for r in RUNS}) > 1:
+    raise RuntimeError("every run must have the same --validation-sample, to be compared")
 
 # %% [markdown]
 # ## The dataset
@@ -129,6 +149,16 @@ if importlib.util.find_spec("filings_timeline") is None:
     subprocess.run([*pip, wheel], check=True)
     importlib.invalidate_caches()
 from filings_timeline.cli import main  # noqa: E402
+
+if GATE:  # what would stop the gate, checked before any training
+    from filings_timeline.evaluate import Result
+    from filings_timeline.gate import check_log, read_log
+    from filings_timeline.report import gate_conditions
+
+    check_log(read_log(SOURCE / "gate-log.jsonl"), None, AGAIN)
+    scores = json.loads((SOURCE / "evaluation.json").read_text())["results"]
+    if not gate_conditions([Result.from_json(r) for r in scores]):
+        raise RuntimeError("evaluation.json has no Hawkes score on the test years")
 
 # %% [markdown]
 # ## Training
@@ -211,8 +241,14 @@ for r in runs:
 # %%
 gate: dict[str, Any] | None = None
 if GATE:
+    # The log goes with the output, starting from the packaged one: add it to the local
+    # models/gate-log.jsonl when the results are fetched.
+    gate_log = WORKING / "gate-log.jsonl"
+    if (SOURCE / "gate-log.jsonl").exists():
+        shutil.copy2(SOURCE / "gate-log.jsonl", gate_log)
     arguments = ["--data-dir", str(data), "gate", "--model", str(OUT), "--device", DEVICE]
-    status = main([*arguments, "--log", str(WORKING / "gate-log.jsonl")])
+    arguments += ["--log", str(gate_log), *(["--again", AGAIN] if AGAIN else [])]
+    status = main(arguments)
     if status not in (0, 1):
         raise RuntimeError(f"the gate stopped with status {status}")
     gate = json.loads((OUT / "gate.json").read_text())

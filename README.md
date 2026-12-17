@@ -345,7 +345,7 @@ All bound to `127.0.0.1`. Credentials are throwaway local values in `.env`.
 | Service | Address | Production counterpart |
 |---|---|---|
 | Postgres 18 + pgvector | `localhost:5432` | same image on k3s |
-| Redpanda (Kafka API) | `localhost:19092` | same image on k3s |
+| Redpanda (Kafka API) | `127.0.0.1:19092` | same image on k3s |
 | Valkey | `localhost:6379` | same image on k3s |
 | MongoDB 8.0 | `localhost:27017` | MongoDB Atlas M0 |
 | Ollama (optional, `make llm-up`) | `localhost:11434` | llama.cpp server on k3s |

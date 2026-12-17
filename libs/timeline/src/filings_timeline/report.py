@@ -152,6 +152,11 @@ def render(
         "none came within the hour. The difference is the first hour's expected events, which "
         "a model that predicts bursts well is charged for where no burst followed.",
         "",
+        "Of the burst, the events at the same moment as the previous one are a filing's later "
+        "items, which the dataset stores in the order of their type: a model can learn that "
+        "order, an artifact of sorting rather than a forecast. They are shown apart, with the "
+        "rest of the burst; neither is part of the gate.",
+        "",
         _table(
             [
                 "Model",
@@ -161,6 +166,9 @@ def render(
                 "From one hour on",
                 "Events in a burst",
                 "NLL in a burst",
+                "Of them at the same moment",
+                "NLL at the same moment",
+                "NLL, the rest of the burst",
             ],
             [
                 [
@@ -171,6 +179,9 @@ def render(
                     _num(r.nll_after_quiet_from_hour),
                     f"{r.nonroutine_events - r.events_after_quiet:,}",
                     _num(r.nll_in_burst),
+                    "-" if r.events_same_time is None else f"{r.events_same_time:,}",
+                    _num(r.nll_same_time),
+                    _num(r.nll_rest_of_burst()),
                 ]
                 for r in results
             ],
@@ -251,9 +262,8 @@ def render_neural(
     """`models/neural/neural.md`: the neural model on the validation years, next to the Hawkes
     baseline on the same companies, and how training went. The test years are the gate's."""
     rows = []
-    for r in (hawkes, neural):
-        if r is None:
-            continue
+    shown = [r for r in (hawkes, neural) if r is not None]
+    for r in shown:
         rows.append(
             [
                 r.model,
@@ -288,6 +298,13 @@ def render_neural(
             ],
             rows,
         ),
+        "",
+        "In a burst, at the same moment as the previous event (a filing's later items, "
+        "stored in type order, which a model can learn) and the rest of the burst: "
+        + "; ".join(
+            f"{r.model} {_num(r.nll_same_time)} and {_num(r.nll_rest_of_burst())}" for r in shown
+        )
+        + ".",
         "",
         f"Form 3/4/5 details: {_num(marks_nll)} nats per insider event (from the training "
         f"years' frequencies: {_num(marks_reference)}).",
@@ -367,7 +384,9 @@ def render_gate(
         "",
         _table(["Condition", "Neural", "Bar", "From", "Result"], rows),
         "",
-        f"In a burst: {_num(result.nll_in_burst)}; counts off: {_num(result.counts_off)}; "
+        f"In a burst: {_num(result.nll_in_burst)} (at the same moment as the previous event: "
+        f"{_num(result.nll_same_time)}; the rest: {_num(result.nll_rest_of_burst())}); "
+        f"counts off: {_num(result.counts_off)}; "
         f"Form 3/4/5 details: {_num(marks_nll)} nats per insider event (training years' "
         f"frequencies: {_num(marks_reference)}). These are not part of the gate.",
         "",

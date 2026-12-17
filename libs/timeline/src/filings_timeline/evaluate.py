@@ -22,6 +22,12 @@ depend on the event that starts a burst, so the gate's measure is also split in 
 after an hour with nothing from the company, and events within an hour of its previous one.
 Each event takes the compensator of the stretch that ends with it (the stretch after a
 company's last event counts as quiet), so the two parts add up to the whole.
+
+**The same moment.** Of the burst, the events at exactly the moment of the company's previous
+one are reported apart too: a filing's later items (an 8-K's, a Form 4's several reporting
+owners). The dataset stores them in the order of their type, so a model can learn that a
+follow-up at the same moment is never of an earlier type. That is an artifact of sorting, not
+a forecast: in production a filing's items arrive together. Reported only, not in the gate.
 """
 
 import math
@@ -65,6 +71,9 @@ class Scores:
         self.head_days = QUIET_DAYS if nonroutine is not None else None
         self.quiet_head = 0.0
         self._head = np.zeros(0)
+        # Of the burst part, the events at the same moment as the previous one
+        self.same_time_nll = 0.0
+        self.same_time_events = 0
 
     def head(self, rows: np.ndarray, compensator: np.ndarray) -> None:
         assert self.nonroutine is not None
@@ -94,6 +103,9 @@ class Scores:
             self.split_nll += np.bincount(burst, cost, minlength=2)
             self.split_events += np.bincount(burst[counted], minlength=2)
             self.quiet_head += float(self._head[burst == 0].sum())
+            same = self.days[index] == self.days[index - 1]
+            self.same_time_nll += float(cost[same].sum())
+            self.same_time_events += int((same & counted).sum())
 
     def finish(self, rows: np.ndarray, compensator: np.ndarray) -> None:
         if self.nonroutine is not None:
@@ -113,6 +125,8 @@ class Scores:
         self.split_nll += other.split_nll
         self.split_events += other.split_events
         self.quiet_head += other.quiet_head
+        self.same_time_nll += other.same_time_nll
+        self.same_time_events += other.same_time_events
 
     def gaps(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Every rescaled gap: its type, its compensator, and whether it ended in an event."""
@@ -169,6 +183,22 @@ class Result:
     calibration: float | None  # rescaling error, non-routine types
     counts_off: float | None  # mean |log(observed / expected)|, non-routine types
     types: list[TypeResult]
+    # Of the burst, the events at the same moment as the company's previous one (a filing's
+    # later items, stored in type order): reported, not in the gate. None in results saved
+    # before 2026-12-17.
+    nll_same_time: float | None = None
+    events_same_time: int | None = None
+
+    def nll_rest_of_burst(self) -> float | None:
+        """NLL per non-routine burst event not at the same moment as the previous one."""
+        if self.nll_in_burst is None or self.events_same_time is None:
+            return None
+        if self.nll_same_time is None:  # no event at the same moment
+            return self.nll_in_burst
+        burst = self.nonroutine_events - self.events_after_quiet
+        rest = burst - self.events_same_time
+        total = self.nll_in_burst * burst - self.nll_same_time * self.events_same_time
+        return total / rest if rest else None
 
     def to_json(self) -> dict[str, object]:
         return asdict(self)
@@ -272,6 +302,8 @@ def summarize(
             sum(w * abs(math.log(r)) for w, r in ratios) / weight if ratios and weight else None
         ),
         types=types,
+        nll_same_time=_per_event(scores.same_time_nll, scores.same_time_events),
+        events_same_time=scores.same_time_events,
     )
 
 

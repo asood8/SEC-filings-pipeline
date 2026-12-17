@@ -29,7 +29,7 @@ from array import array
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime
 from enum import IntEnum
 from pathlib import Path
 from typing import Any
@@ -39,6 +39,7 @@ import numpy as np
 from filings_timeline import insiders as insider_reader
 from filings_timeline import marks as m
 from filings_timeline import vocab
+from filings_timeline.events import FALLBACK_TIME, MARK_COLUMNS
 from filings_timeline.insiders import InsiderFiling, accession_number, read_quarter
 from filings_timeline.sources import RawFiles
 from filings_timeline.vocab import (
@@ -57,9 +58,6 @@ from filings_timeline.vocab import (
 logger = logging.getLogger(__name__)
 
 MIN_PERIODIC = 4  # annual or quarterly reports since 2006: a year of history at least
-FALLBACK_TIME = time(21, 0)  # after the close, when most insider filings arrive
-
-MARK_COLUMNS = ("trade", "role", "value", "holdings", "plan", "late", "owners")
 MARK_ENUMS: dict[str, type[IntEnum]] = {
     "trade": m.Trade,
     "role": m.Role,
@@ -289,10 +287,11 @@ def _insider_row(filing: InsiderFiling) -> tuple[int, ...]:
     )
 
 
-def read_company(
+def read_pages(
     archive: zipfile.ZipFile, cik: int, members: set[str] | None = None
-) -> tuple[Company, list[Filing]] | None:
-    """A company's details and every filing in its list (the recent page and the older ones)."""
+) -> tuple[dict[str, Any], list[dict[str, Any]]] | None:
+    """A company's submissions file and the pages of its filing list (`filings.recent`, then
+    the older pages it names), or None if the archive doesn't have it."""
     name = f"CIK{cik:010d}.json"
     if members is not None and name not in members:
         return None
@@ -306,6 +305,17 @@ def read_company(
             pages.append(json.loads(archive.read(older["name"])))
         except KeyError:
             logger.warning("CIK %d: page %s is missing from the archive", cik, older["name"])
+    return main, pages
+
+
+def read_company(
+    archive: zipfile.ZipFile, cik: int, members: set[str] | None = None
+) -> tuple[Company, list[Filing]] | None:
+    """A company's details and every filing in its list (the recent page and the older ones)."""
+    read = read_pages(archive, cik, members)
+    if read is None:
+        return None
+    main, pages = read
     company = Company(
         cik=cik,
         name=str(main.get("name") or ""),

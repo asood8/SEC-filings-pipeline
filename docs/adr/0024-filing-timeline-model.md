@@ -583,6 +583,64 @@ Next in phase 3:
 - the weights as a GitHub Release asset, with the SHA-256 pinned (with the owner's OK);
 - a filing's items scored together.
 
+### Phase 3: events in production (2026-12-17)
+
+A table, `company_events`, holds each watchlist company's timeline, the model's input: one row
+per event (company, accession number, token, time, the seven details). Three things write it,
+all by the dataset's rules (`filings_timeline.events` and `store`):
+
+- **Discovery**, on every poll: the filings in the company's list from its lookback on, one event
+  per 8-K item, paper filings at 21:00 UTC on their filing date. Rows already there stay.
+- **The parser**, for each Form 4 and 4/A: its event in the issuer's timeline, with the details
+  the dataset computes from SEC's insider data sets. A reparse replaces it.
+- **The seed** (`filings-timeline seed`), once: the history, from the laptop's downloads.
+
+Where production can't see what the dataset sees:
+
+- **Forms 3 and 5** are never fetched, so they come from the filing list without details. On 400
+  validation companies, scoring with those details left out cost 0.07 nats per non-routine event
+  (NLL 1.0201 -> 1.0905). Fetching them would be one SEC request more per filing: later, if the
+  scores need it.
+- **SEC's late flag** is now parsed (`timeliness`), but Form 4s parsed before read as unflagged.
+  The flag is set on 0.09% of 2026's Form 4s; the date rule decides the rest. So the parser's
+  version stays 1, and `filings-rebuild-key-fields` fills their events without a reparse.
+- **Figures** are rounded half up to two places, as the insider data sets have them: 23,660.235
+  shares at $42.265 are $999,999.83 in the document but $1,000,113 in the data set, which is
+  another size bucket.
+
+How it was checked:
+
+- The 31 Form 4 fixtures that are in the 2025-2026 insider data sets give the dataset's token
+  and details. Their rows are saved as a fixture and read by the dataset's own reader. Leaving
+  out the rounding or the late flag fails the test.
+- The filing lists of all 500 watchlist companies in the submissions archive give exactly the
+  builder's 265,075 events.
+- Discovery and the parser don't import numpy: the timeline package's events, details and
+  vocabulary are plain Python. So the parser's memory is unchanged; their images only gain
+  numpy's files.
+
+The seed:
+
+- Until the dataset's end (2026-10-01) it writes the companies' events in the dataset, Forms 3 to
+  5 with their details. After that, their filing lists in the archive (downloaded 2026-12-10). A
+  filing the parser already recorded keeps its row, and running it again adds nothing.
+- It writes the whole history, not only the last 256 events, because the inputs reach further
+  back: days since the last 10-K and proxy statement, the earnings clocks, the events of the
+  year before.
+- On the dev database (99 companies): 239,040 rows in 88 s, 52 MB with indexes, 2.7 MB in a
+  `pg_dump`. For production's 500: about 960,000 rows and 210 MB, and the nightly backup grows
+  from about 1.2 MB to about 12 MB (R2 keeps 30 days: about 0.4 GB of the free 10 GB).
+- **The gap:** Forms 4 and 4/A filed between 2026-10-01 and each company's first discovery
+  backfill (2026-10-15 to 10-30) are missing until the 2026q4 insider data set comes out (January
+  2027) and the seed runs again. ExxonMobil's new holding company (CIK 2115436) is too new for the
+  dataset, so its timeline starts with its filing list.
+
+The weights are published as the GitHub Release `timeline-model-1` (`config.json`,
+`weights.npz`, the training record and the gate's result).
+
+Next in phase 3: the parser scores each new filing, with the weights from that release checked
+by SHA-256. A failure to score never holds up a filing.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it
@@ -604,6 +662,8 @@ Next in phase 3:
   (each event type, each hour of the day), so similar values can end up with similar numbers.
 - **An epoch** is one pass over the training data. **Early stopping** keeps the model from the
   epoch that did best on the validation years, before it starts memorizing the training years.
+- **Seeding** a table fills it once with history that already exists, so the model has a
+  past to read on its first day.
 - **numpy** is Python's standard library for arrays of numbers. **PyTorch** is a library for
   training neural networks; it is large, so it's only installed where the model is trained.
 - **Kaggle** (owned by Google) offers free notebooks with a GPU, limited to a number of hours a

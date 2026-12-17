@@ -12,13 +12,14 @@ ElementTree never fetches external entities.
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from filings_common.db import Form4Filing, Form4Transaction
+from filings_common.db import Filing, Form4Filing, Form4Transaction
 from filings_common.parsed import (
     Form4,
     Holding,
@@ -29,9 +30,13 @@ from filings_common.parsed import (
 )
 from filings_parser import amendments
 from filings_parser.documents import RawExhibit
+from filings_timeline import events, store
+from filings_timeline import marks as m
 
 # Still 1 after amendments added `date_of_original_submission`: it is None for every Form 4, so
-# payloads stored before read the same.
+# payloads stored before read the same. Still 1 after `timeliness` (2026-12-17): a payload stored
+# before reads as unflagged, so a timeline event rebuilt from it is late only by its dates. SEC's
+# flag is set on 0.09% of 2026's Form 4s; a reparse (filings-replay discovered) recovers it.
 PARSER_VERSION = 1
 
 
@@ -118,7 +123,13 @@ def _transaction(row: ET.Element, *, derivative: bool) -> Transaction:
         shares=_number(row, "transactionAmounts/transactionShares"),
         price_per_share=_number(row, "transactionAmounts/transactionPricePerShare"),
         acquired_disposed=_value(row, "transactionAmounts/transactionAcquiredDisposedCode"),
+        timeliness=_timeliness(row),
     )
+
+
+def _timeliness(row: ET.Element) -> str | None:
+    value = (_value(row, "transactionTimeliness") or "").strip().upper()
+    return value if value in ("E", "L") else None
 
 
 def _owner(element: ET.Element) -> ReportingOwner:
@@ -258,3 +269,76 @@ def save_key_fields(session: Session, accession_no: str, payload: dict[str, Any]
         session.execute(sa.insert(Form4Transaction), rows)
     # Rewritten lines lost their marks, and the filing may be (or have) an amendment.
     amendments.form4_saved(session, accession_no, form.date_of_original_submission)
+    record_event(session, accession_no, form)
+
+
+def timeline_event(form: Form4, filed: date) -> events.InsiderEvent:
+    """The filing's event in its issuer's timeline (ADR-0024, phase 3), by the rules the
+    timeline dataset applied to SEC's insider data sets (filings_timeline.events)."""
+    lines = [
+        m.Line(
+            code=t.code or "",
+            derivative=t.derivative,
+            shares=_as_in_data_sets(t.shares),
+            price=_as_in_data_sets(t.price_per_share),
+            owned_after=_as_in_data_sets(t.shares_owned_after),
+            direct=t.direct_or_indirect != "I",
+            transaction_date=t.transaction_date,
+            late=t.timeliness == "L",
+        )
+        for t in form.transactions
+    ]
+    owners = [
+        m.Owner(
+            ",".join(
+                box
+                for box, checked in (
+                    ("Director", o.is_director),
+                    ("Officer", o.is_officer),
+                    ("TenPercentOwner", o.is_ten_percent_owner),
+                    ("Other", o.is_other),
+                )
+                if checked
+            ),
+            o.officer_title or "",
+        )
+        for o in form.reporting_owners
+    ]
+    return events.insider_event(
+        form.document_type,
+        lines,
+        owners,
+        filed=filed,
+        checkbox=form.aff10b5_one,
+        texts=[*form.footnotes.values(), form.remarks or ""],
+    )
+
+
+def _as_in_data_sets(value: float | None) -> float | None:
+    """SEC's insider data sets, which the timeline model was trained on, round figures half up
+    to two places: 23,660.235 shares at $42.265 is $999,999.83 in the document but $1,000,113
+    there, and the trade's size bucket differs. From the number's shortest decimal form, so
+    42.265 rounds to 42.27 as SEC's does, not to the binary float's 42.26."""
+    if value is None:
+        return None
+    return float(Decimal(repr(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def record_event(session: Session, accession_no: str, form: Form4) -> None:
+    """Record the filing's event in its issuer's timeline, in place of any earlier one."""
+    filing = session.get(Filing, accession_no)
+    if filing is None:
+        return
+    event = timeline_event(form, filing.filed_at)
+    if filing.accepted_at is not None:
+        at, timed_by_date = filing.accepted_at, False
+    else:
+        at, timed_by_date = events.acceptance("", filing.filed_at)
+    store.replace_insider_event(
+        session,
+        cik=form.issuer.cik,
+        accession_no=accession_no,
+        event=event,
+        at=at,
+        timed_by_date=timed_by_date,
+    )

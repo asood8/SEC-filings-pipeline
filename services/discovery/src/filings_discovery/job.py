@@ -33,6 +33,8 @@ from filings_discovery.exhibits import (
     record_exhibits,
 )
 from filings_discovery.submissions import FilingRef, industry, raw_document_name, recent_filings
+from filings_timeline import events
+from filings_timeline import store as timeline_store
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -115,6 +117,11 @@ def discover_company(
     """Store and announce one company's new filings. Returns how many were new."""
     submissions = edgar.submissions(cik)
     _record_industry(sessions, cik, industry(submissions))
+    # The company's timeline (ADR-0024, phase 3): every counted filing in its list, by the
+    # dataset's rules. Forms 4 and 4/A are the parser's, with their details.
+    timeline_store.record_listed(
+        sessions, cik, events.listed_filings(submissions["filings"]["recent"]), since=since
+    )
     candidates = [
         ref
         for ref in recent_filings(submissions)

@@ -452,6 +452,45 @@ def _text_enum(enum: type[StrEnum], name: str) -> sa.Enum:
     )
 
 
+class EventSource(StrEnum):
+    """Where a company event was recorded from (ADR-0024, phase 3)."""
+
+    FILING_LIST = "filing list"  # discovery, from the company's own list of filings
+    FORM4 = "form 4"  # the parser, from a parsed Form 4 or 4/A, with its details
+    DATASET = "dataset"  # the history before production, from SEC's bulk files
+
+
+class CompanyEvent(Base):
+    """One event of a company's filing timeline, as the timeline model reads it (ADR-0024,
+    phase 3; filings_timeline.events): a filing the timeline counts, one per 8-K item, with a
+    Form 3/4/5's details as small integers (filings_timeline.marks; 0 = doesn't apply or
+    unknown). `token` is the timeline's name for the event ("10-K", "8-K 5.02", "4 sell"),
+    not its id, so a new vocabulary can't misread old rows.
+
+    Rewriting is safe: a filing's events are keyed by (cik, accession_no, token), and the parser
+    replaces a Form 4's events together, so a reparse that finds another headline trade leaves no
+    stale row."""
+
+    __tablename__ = "company_events"
+    __table_args__ = (sa.Index("ix_company_events_cik_at", "cik", "at"),)
+
+    cik: Mapped[int] = mapped_column(sa.BigInteger, primary_key=True, autoincrement=False)
+    accession_no: Mapped[str] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(primary_key=True)
+    # SEC's acceptance time; without one, the filing date at 21:00 UTC (timed_by_date).
+    at: Mapped[datetime]
+    timed_by_date: Mapped[bool] = mapped_column(server_default=sa.false())
+    trade: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0")
+    role: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0")
+    value: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0")
+    holdings: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0")
+    plan: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0")
+    late: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0")
+    owners: Mapped[int] = mapped_column(sa.SmallInteger, server_default="0")
+    source: Mapped[EventSource] = mapped_column(_text_enum(EventSource, "event_source"))
+    recorded_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
+
+
 class User(Base):
     __tablename__ = "users"
 

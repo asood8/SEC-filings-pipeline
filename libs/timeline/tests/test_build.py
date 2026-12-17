@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 
 from filings_timeline import marks as m
-from filings_timeline.build import MARK_COLUMNS, build, data_end, insider_table
+from filings_timeline.build import build, data_end, insider_table
+from filings_timeline.events import MARK_COLUMNS
 from filings_timeline.sources import RawFiles
 from filings_timeline.vocab import START, TOKENS
 

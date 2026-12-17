@@ -71,6 +71,9 @@ class Transaction(_Position):
     shares: float | None
     price_per_share: float | None
     acquired_disposed: Literal["A", "D"] | None
+    # SEC's timeliness flag: "E" filed early, "L" late; None when the filer left it empty
+    # (most do). Payloads saved by parser version 1 don't have it.
+    timeliness: Literal["E", "L"] | None = None
 
 
 class Holding(_Position):

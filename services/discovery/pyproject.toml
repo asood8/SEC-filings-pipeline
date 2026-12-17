@@ -5,6 +5,7 @@ description = "Polls EDGAR for new watchlist filings and stores them (CronJob)"
 requires-python = ">=3.12"
 dependencies = [
     "filings-common",
+    "filings-timeline",
     "pypdf>=6.21.4",
 ]
 
@@ -13,6 +14,7 @@ filings-discovery = "filings_discovery.cli:main"
 
 [tool.uv.sources]
 filings-common = { workspace = true }
+filings-timeline = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]

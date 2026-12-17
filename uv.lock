@@ -677,12 +677,14 @@ version = "0.1.0"
 source = { editable = "services/discovery" }
 dependencies = [
     { name = "filings-common" },
+    { name = "filings-timeline" },
     { name = "pypdf" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "filings-common", editable = "libs/common" },
+    { name = "filings-timeline", editable = "libs/timeline" },
     { name = "pypdf", specifier = ">=6.21.4" },
 ]
 
@@ -703,10 +705,14 @@ version = "0.1.0"
 source = { editable = "services/parser" }
 dependencies = [
     { name = "filings-common" },
+    { name = "filings-timeline" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "filings-common", editable = "libs/common" }]
+requires-dist = [
+    { name = "filings-common", editable = "libs/common" },
+    { name = "filings-timeline", editable = "libs/timeline" },
+]
 
 [[package]]
 name = "filings-summarizer"

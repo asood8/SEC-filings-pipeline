@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from filings_common import metrics, telemetry
-from filings_common.db import Company, Filing
+from filings_common.db import Company, CompanyEvent, EventSource, Filing
 from filings_common.edgar import EdgarClient, archive_url
 from filings_common.events import FilingDiscovered, Topic
 from filings_common.outbox import enqueue
@@ -32,7 +32,15 @@ from filings_discovery.exhibits import (
     has_exhibit_rows,
     record_exhibits,
 )
-from filings_discovery.submissions import FilingRef, industry, raw_document_name, recent_filings
+from filings_discovery.submissions import (
+    FilingRef,
+    ListedFiling,
+    industry,
+    listed_filings,
+    raw_document_name,
+    recent_filings,
+)
+from filings_timeline import events
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -115,6 +123,7 @@ def discover_company(
     """Store and announce one company's new filings. Returns how many were new."""
     submissions = edgar.submissions(cik)
     _record_industry(sessions, cik, industry(submissions))
+    record_events(sessions, cik, listed_filings(submissions), since=since)
     candidates = [
         ref
         for ref in recent_filings(submissions)
@@ -159,6 +168,44 @@ def discover_company(
         new,
     )
     return new
+
+
+def record_events(
+    sessions: sessionmaker[Session], cik: int, listed: Sequence[ListedFiling], *, since: date
+) -> int:
+    """Record the company's timeline events (ADR-0024, phase 3) for the filings in its list filed
+    on or after `since`: every filing the timeline counts, one per 8-K item, by the dataset's
+    rules (filings_timeline.events). Forms 4 and 4/A are the parser's to record, with their
+    details. Known events are left as they are. Returns how many rows were written."""
+    rows = []
+    for filing in listed:
+        if filing.filed_at < since:
+            continue
+        tokens = events.listed_tokens(filing.form_type, filing.items)
+        if not tokens:
+            continue
+        at, timed_by_date = events.acceptance(filing.accepted, filing.filed_at)
+        rows += [
+            {
+                "cik": cik,
+                "accession_no": filing.accession_no,
+                "token": token,
+                "at": at,
+                "timed_by_date": timed_by_date,
+                "source": EventSource.FILING_LIST,
+            }
+            for token in tokens
+        ]
+    if not rows:
+        return 0
+    with sessions.begin() as session:
+        written = session.execute(
+            pg_insert(CompanyEvent)
+            .values(rows)
+            .on_conflict_do_nothing()
+            .returning(CompanyEvent.cik)
+        ).all()
+    return len(written)
 
 
 def _record_report_dates(sessions: sessionmaker[Session], refs: Sequence[FilingRef]) -> None:

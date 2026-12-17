@@ -3,7 +3,7 @@
 real EDGAR documents in tests/fixtures/form4/."""
 
 import os
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from filings_common.db import (
     Company,
+    CompanyEvent,
+    EventSource,
     Filing,
     FilingStatus,
     Form4Filing,
@@ -23,8 +25,10 @@ from filings_common.db import (
     session_factory,
 )
 from filings_common.mongo import ParsedFilingStore
+from filings_common.parsed import Form4
 from filings_parser import form4
 from filings_parser.rebuild import main, rebuild_key_fields
+from filings_timeline.events import MARK_COLUMNS
 
 pytestmark = pytest.mark.integration
 
@@ -396,3 +400,80 @@ def test_rebuild_command(
     assert main(["--form-type", "4"]) == 1  # EXERCISE_AND_SALE has no payload
     with sessions() as session:
         assert [line["accession_no"] for line in lines(session)] == [DERIVATIVE_ONLY]
+
+
+def events_of(sessions: sessionmaker[Session], accession_no: str) -> list[dict[str, Any]]:
+    with sessions() as session:
+        rows = session.scalars(
+            sa.select(CompanyEvent)
+            .where(CompanyEvent.accession_no == accession_no)
+            .order_by(CompanyEvent.token)
+        ).all()
+        return [
+            {c: getattr(r, c) for c in ("cik", "token", "at", "timed_by_date", "source")}
+            | {c: getattr(r, c) for c in MARK_COLUMNS}
+            for r in rows
+        ]
+
+
+def test_a_form4_records_its_event_in_the_issuers_timeline(
+    sessions: sessionmaker[Session],
+) -> None:
+    add_filings(sessions, [JOINT_PURCHASES])
+    data = payload(JOINT_PURCHASES)
+    form = Form4.model_validate(data)
+    # Another source had recorded the same event (the dataset's seed): the parsed one wins.
+    with sessions.begin() as session:
+        session.add(
+            CompanyEvent(
+                cik=form.issuer.cik,
+                accession_no=JOINT_PURCHASES,
+                token="4 buy",
+                at=datetime(2026, 9, 22, 21, tzinfo=UTC),
+                source=EventSource.DATASET,
+            )
+        )
+    save(sessions, JOINT_PURCHASES, data)
+    save(sessions, JOINT_PURCHASES, data)  # a redelivery changes nothing
+
+    expected = form4.timeline_event(form, date(2026, 9, 22))
+    assert expected.token == "4 buy"
+    assert events_of(sessions, JOINT_PURCHASES) == [
+        {
+            "cik": form.issuer.cik,  # Lennar's timeline, not the filer's
+            "token": "4 buy",
+            "at": datetime(2026, 9, 22, 21, tzinfo=UTC),  # no acceptance time: its filing date
+            "timed_by_date": True,
+            "source": EventSource.FORM4,
+        }
+        | expected.mark_values()
+    ]
+    assert expected.mark_values()["trade"] != 0
+
+    # A reparse that finds another headline trade leaves only the new event.
+    for line in data["transactions"]:
+        line["code"] = "S"
+    save(sessions, JOINT_PURCHASES, data)
+    assert [e["token"] for e in events_of(sessions, JOINT_PURCHASES)] == ["4 sell"]
+
+
+def test_rebuild_records_the_timeline_events_of_parsed_form4s(
+    sessions: sessionmaker[Session], mongo_db: Database[dict[str, Any]]
+) -> None:
+    # How production gets events for the Form 4s parsed before there was a timeline: from the
+    # stored payloads, with no SEC calls and no events out.
+    add_filings(sessions, [JOINT_PURCHASES, DERIVATIVE_ONLY])
+    store_payloads(mongo_db, [JOINT_PURCHASES, DERIVATIVE_ONLY])
+    rebuild_key_fields(sessions, store_payloads(mongo_db, []), form_type="4")
+    with sessions() as session:
+        recorded = session.execute(
+            sa.select(CompanyEvent.accession_no, CompanyEvent.source).order_by(
+                CompanyEvent.accession_no
+            )
+        ).all()
+        outbox = session.scalar(sa.select(sa.func.count()).select_from(OutboxEvent))
+    assert [tuple(r) for r in recorded] == [
+        (JOINT_PURCHASES, EventSource.FORM4),
+        (DERIVATIVE_ONLY, EventSource.FORM4),
+    ]
+    assert outbox == 0

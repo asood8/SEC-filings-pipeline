@@ -29,7 +29,7 @@ from array import array
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime
 from enum import IntEnum
 from pathlib import Path
 from typing import Any
@@ -39,6 +39,7 @@ import numpy as np
 from filings_timeline import insiders as insider_reader
 from filings_timeline import marks as m
 from filings_timeline import vocab
+from filings_timeline.events import FALLBACK_TIME, MARK_COLUMNS
 from filings_timeline.insiders import InsiderFiling, accession_number, read_quarter
 from filings_timeline.sources import RawFiles
 from filings_timeline.vocab import (
@@ -57,9 +58,6 @@ from filings_timeline.vocab import (
 logger = logging.getLogger(__name__)
 
 MIN_PERIODIC = 4  # annual or quarterly reports since 2006: a year of history at least
-FALLBACK_TIME = time(21, 0)  # after the close, when most insider filings arrive
-
-MARK_COLUMNS = ("trade", "role", "value", "holdings", "plan", "late", "owners")
 MARK_ENUMS: dict[str, type[IntEnum]] = {
     "trade": m.Trade,
     "role": m.Role,

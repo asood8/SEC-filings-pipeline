@@ -926,9 +926,9 @@ To seed production, or seed again after a new insider data set:
 
    `--rescore` replaces the scores the parser gave before the seed, from a timeline that was
    still nearly empty. Not inside the parser's pod: a second process holding the model there
-   would pass the container's 256 MiB limit (the parser alone holds about 160 MiB). About two
-   filings a second through the port-forward: 5,177 filings took about 40 minutes on
-   2026-12-17.
+   would pass the container's 256 MiB limit (the parser alone holds about 160 MiB). About 3.6
+   filings a second through the port-forward: 5,177 filings took 24 minutes on 2026-12-17
+   (5,153 scored, 24 without an earlier event, none failed).
 5. Close SSH again (set `ssh_ingress_cidr` back to null and apply).
 
 Check it:

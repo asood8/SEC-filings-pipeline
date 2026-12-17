@@ -247,6 +247,57 @@ the validation years; the test years are left for the gate. Its pieces:
   companies and still improving (best epoch 7 of 8), so this says the code works, not what the
   full run will give.
 
+### Phase 2: training on Kaggle (2026-12-13)
+
+`filings-timeline package --owner <Kaggle username>` writes two folders to upload, under
+`~/.cache/filings/timeline/kaggle/`:
+
+- **`dataset/`**, a Kaggle dataset (55 MB, one flat folder, because Kaggle's uploader skips
+  folders): the dataset's `events.npz` and `meta.json`, the Hawkes model and its scores
+  (`hawkes.npz`, `evaluation.json`, for the comparison), the timeline package as a wheel, and
+  `manifest.json`: each file's SHA-256, the commit, and whether the package had changes not
+  yet committed.
+- **`notebook/`**: `libs/timeline/kaggle/train.py` as a notebook, with its
+  `kernel-metadata.json`: private, GPU T4 x2, internet off.
+
+The notebook runs in this order:
+
+1. It finds the dataset and checks every file against the manifest.
+2. It checks the machine. Kaggle's image has Python 3.13, numpy 2.4.6 and PyTorch 2.14.1
+   built for CUDA 13. That build has no code for the P100, hence the T4.
+3. It installs the wheel without its dependencies. Training imports only numpy and PyTorch:
+   `download` and `build` are the only commands that need the SEC client.
+4. It runs `filings-timeline train` with the arguments in its first code cell.
+5. It writes `run.json` to `/kaggle/working/neural` beside the weights and scores: versions,
+   the GPU, minutes, and each output's SHA-256.
+
+How it was checked:
+
+- **Tests** run the notebook's source on a simulated dataset.
+- **A rehearsal** ran the generated notebook in a Python 3.13 / numpy 2.4.6 / PyTorch 2.14.1
+  environment on the real dataset, with a tiny run: the wheel installed alone and the run took
+  25 seconds.
+- **Not tested:** the GPU itself, or how long an epoch takes on one.
+
+**Once, by hand:**
+
+1. A Kaggle account, with its phone number verified (Kaggle requires that for GPUs).
+2. An API token (Settings, API, Create New Token): `kaggle.json`, kept in `~/.kaggle/` with
+   mode 600. It's a secret and never goes in the repository.
+
+**Each run:** the [Kaggle CLI](https://github.com/Kaggle/kaggle-cli) is run by hand through
+`uvx`, not added as a dependency.
+
+1. `uvx kaggle datasets create -p <dataset>` (`datasets version` after the first time).
+2. `uvx kaggle kernels push -p <notebook>` starts the run on Kaggle's machines; nothing runs
+   on the laptop.
+3. `uvx kaggle kernels status` follows it.
+4. `uvx kaggle kernels output <owner>/filingwire-timeline-training -p <folder>` fetches the
+   results.
+
+The same can be done by hand on Kaggle's website. Kaggle limits GPU hours per week and the
+length of one run, and shows both in its settings.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it
@@ -274,6 +325,10 @@ the validation years; the test years are left for the gate. Its pieces:
   week, with no payment details.
 - **A GitHub Release asset** is a file attached to a tagged release of the repository: free,
   public, and kept out of git history.
+- **A wheel** is the file Python packages are installed from: the code, ready to install with
+  `pip`, without the rest of the repository.
+- **A SHA-256** is a fingerprint of a file: any change to the file gives a different one, so
+  comparing them shows a file arrived intact.
 
 ## Alternatives considered
 

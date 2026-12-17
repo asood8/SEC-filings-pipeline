@@ -67,7 +67,7 @@ class MongoSettings(BaseSettings):
 class KafkaSettings(BaseSettings):
     model_config = _config("KAFKA_")
 
-    bootstrap_servers: str = "localhost:19092"
+    bootstrap_servers: str = "127.0.0.1:19092"
     # Used when the relay creates missing topics. One node in production, so one replica.
     topic_partitions: int = Field(default=3, ge=1)
     topic_replication_factor: int = Field(default=1, ge=1)

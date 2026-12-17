@@ -52,7 +52,9 @@ The services need Postgres (with pgvector), Redpanda, Valkey, and MongoDB to run
 - **Health checks on every service.** `make up` uses `docker compose up --wait`, so it returns only
   once everything is healthy.
 - **Redpanda gets two listeners.** Containers reach the broker as `redpanda:9092`; host processes
-  use `localhost:19092`.
+  use `localhost:19092`, `127.0.0.1:19092` since 2026-12-17. Where `localhost` resolves to `::1`
+  first, as on GitHub's runners, every connection was refused once (the port is published on
+  127.0.0.1 only) and waited a reconnect backoff: the Kafka integration tests' flake in CI.
 - **Compose doesn't create topics or schemas.** Topics and the database schema will be created by
   application code and Alembic migrations, so the same mechanism works in production (Phase 1).
 - **Compose profiles are reserved for optional services** (for example a Redpanda web console or a

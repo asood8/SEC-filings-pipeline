@@ -95,7 +95,8 @@ def run_training(
     )
     log(
         f"neural on validation: {result.nll_nonroutine:.4f} nats per non-routine event "
-        f"({result.nll_after_quiet} after a quiet hour), calibration {result.calibration}"
+        f"({result.nll_after_quiet} after a quiet hour, {result.nll_after_quiet_from_hour} from "
+        f"one hour on), calibration {result.calibration}"
     )
     return result, summary
 

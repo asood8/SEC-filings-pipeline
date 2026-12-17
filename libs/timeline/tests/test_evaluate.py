@@ -106,6 +106,9 @@ def test_the_measure_splits_into_quiet_starts_and_bursts() -> None:
     burst = 0.2 * (0.01 + 0.02) - 2 * log_rate
     assert result.events_after_quiet == 1
     assert result.nll_after_quiet == pytest.approx(quiet, rel=1e-6)
+    # From one hour on, the first hour after the 8-K at 12.01 and after the one at 20.02 is
+    # left out (the stretch from 10 starts long after the event at 0).
+    assert result.nll_after_quiet_from_hour == pytest.approx(quiet - 2 * 0.2 / 24, rel=1e-6)
     assert result.nll_in_burst == pytest.approx(burst / 2, rel=1e-6)
     assert result.nll_nonroutine == pytest.approx((quiet + burst) / 3, rel=1e-6)
 
@@ -133,6 +136,12 @@ def test_the_parts_add_up_to_the_measure(poisson: Simulate) -> None:
     assert result.nll_after_quiet * result.events_after_quiet + (
         result.nll_in_burst * in_burst
     ) == pytest.approx(result.nll_nonroutine * result.nonroutine_events, rel=1e-9)
+    # Leaving out each quiet stretch's first hour lowers it by that hour's non-routine
+    # events: 0.7 a day for an hour, in about 1 / 0.7 quiet stretches per non-routine event
+    # (the 10-Qs end stretches too).
+    assert result.nll_after_quiet_from_hour is not None
+    lowered = result.nll_after_quiet - result.nll_after_quiet_from_hour
+    assert lowered == pytest.approx(1 / 24, rel=0.1)
 
 
 def test_details_are_scored_by_their_training_frequencies() -> None:

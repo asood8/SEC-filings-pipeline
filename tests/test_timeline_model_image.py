@@ -32,6 +32,19 @@ def test_the_parser_image_adds_the_released_model_files_pinned() -> None:
     ]
 
 
+def test_the_app_user_can_enter_the_model_directory() -> None:
+    """ADD creates a missing directory with the files' --chmod (0644), which the app's user can't
+    enter: the parser crash-looped on it (2026-12-17). The directory is made 0755 first, as root,
+    and the stage ends as the app's user again."""
+    lines = [line.strip() for line in parser_stage().splitlines() if line.strip()]
+    lines = [line for line in lines if not line.startswith("#")]
+    made = lines.index(f"RUN install -d -m 0755 {MODEL_DIR}")
+    first_add = next(i for i, line in enumerate(lines) if line.startswith("ADD "))
+    assert lines[made - 1] == "USER root"
+    assert made < first_add
+    assert [line for line in lines if line.startswith("USER ")][-1] == "USER 10001:10001"
+
+
 def test_the_parser_scores_with_the_model_in_its_image() -> None:
     manifest = yaml.safe_load((ROOT / "deploy" / "k8s" / "base" / "parser.yaml").read_text())
     (container,) = manifest["spec"]["template"]["spec"]["containers"]

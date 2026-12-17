@@ -374,13 +374,14 @@ def render_gate(
         ]
         for c in conditions
     ]
+    scored = "on the whole stretch" if third == "whole stretch" else "from one hour on"
     parts = [
         "# The gate: the neural model on the test years",
         "",
         f"**{'Passed' if passed else 'Failed'}.** Model `{model}`, scored on "
         f"{result.companies:,} companies and {result.nonroutine_events:,} non-routine events "
-        f"from 2024 on. The third condition is scored on the {third}. Lower is better for "
-        "every number.",
+        f"from 2024 on. The third condition (after a quiet hour) is scored {scored}. Lower is "
+        "better for every number.",
         "",
         _table(["Condition", "Neural", "Bar", "From", "Result"], rows),
         "",

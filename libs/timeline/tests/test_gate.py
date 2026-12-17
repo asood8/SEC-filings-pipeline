@@ -119,7 +119,9 @@ def test_the_gate_scores_the_test_years_once(data_dir: Path) -> None:
         if (r["model"], r["window"]) == ("hawkes", "test")
     )
     assert counted[0]["bar"] == pytest.approx(hawkes["nll_nonroutine"] - report.GATE_NATS)
-    assert ("Passed." if verdict.passed else "Failed.") in (model / "gate.md").read_text()
+    page = (model / "gate.md").read_text()
+    assert ("Passed." if verdict.passed else "Failed.") in page
+    assert "The third condition (after a quiet hour) is scored from one hour on." in page
     assert lines[-1] == f"the gate: {'passed' if verdict.passed else 'failed'}"
 
     [logged] = (models / "gate-log.jsonl").read_text().splitlines()

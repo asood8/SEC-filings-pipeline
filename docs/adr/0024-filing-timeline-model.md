@@ -267,7 +267,8 @@ The notebook runs in this order:
 
 1. It finds the dataset and checks every file against the manifest.
 2. It checks the machine. Kaggle's image has Python 3.13, numpy 2.4.6 and PyTorch 2.14.1
-   built for CUDA 13. That build has no code for the P100, hence the T4.
+   built for CUDA 13 (on 2026-12-17 it had numpy 2.1.3 and PyTorch 2.11.0: see "Phase 2
+   result: training on Kaggle"). That build has no code for the P100, hence the T4.
 3. It installs the wheel without its dependencies. Training imports only numpy and PyTorch:
    `download` and `build` are the only commands that need the SEC client.
 4. It runs `filings-timeline train` once for each entry of `RUNS`, in its first code cell (a
@@ -505,6 +506,45 @@ a forecast: in production a filing's items arrive together. The Hawkes model can
   -1.0272 nats per event at the same moment on validation, -1.0764 on test.
 - **For production** (phase 3): score a filing's items together, so the order they're stored in
   can't matter.
+
+### Phase 2 result: the gate (2026-12-17)
+
+**Passed**, once, on the model chosen on the validation years (cap log 8, 12 epochs, best
+epoch 10; `model_sha256` `105f5dc3a7006d2bc78b09f860a838658e768ebf7ee811274c9083157c68a868`).
+The test years were 6,731 companies and 756,747 non-routine events from 2024 to 2026-10-01.
+`models/gate-log.jsonl` holds this one entry.
+
+| Test years | Neural | Hawkes | Bar | Result |
+|---|---|---|---|---|
+| NLL per non-routine event | **0.7657** | 1.7169 | 1.6669 | passed |
+| Calibration error | **0.0866** | 0.1225 | 0.1325 | passed |
+| NLL after a quiet hour, from one hour on | **5.3820** | 6.1356 | 6.1356 | passed |
+| NLL after a quiet hour, the whole stretch (shown, not counted) | **6.3580** | 6.8218 | 6.8218 | - |
+| In a burst | **-3.8371** | -2.4847 | | |
+| at the same moment as the previous event (77,655 events) | **-3.5242** | -1.0764 | | |
+| the rest of the burst (337,442 events) | **-3.9091** | -2.8088 | | |
+| Counts off | 0.0845 | **0.0725** | | |
+| Form 3/4/5 details, nats per insider event | **1.7775** | | | |
+
+The details are scored against the training years' frequencies (3.0467), not against Hawkes.
+
+- **Where it ran:** on the laptop's CPU, from the weights downloaded from Kaggle: scoring only,
+  2.5 minutes. The notebook's `GATE` would have trained new weights first, and they would
+  differ from the ones chosen.
+- **Where the gain is:** 0.95 nats per non-routine event in all. The burst away from the same
+  moment gives 52% of it, after a quiet hour 22%, and the same moment 26%. Without the
+  same-moment events, the model still beats Hawkes by 0.78 nats (1.2562 against 2.0363), well
+  past the 0.05 margin. So the sorting artifact ("Phase 2: events at the same moment") doesn't
+  carry the result.
+- **Where it is worse:** the counts are off by more than Hawkes's (0.0845 against 0.0725), as
+  on validation. The gate doesn't count this, but a forecast shown on a company page would need
+  it to be better.
+- **What's next (phase 3):**
+  - the forward pass in numpy, so production doesn't need PyTorch;
+  - a filing's items scored together;
+  - the weights as a GitHub Release asset with the SHA-256 pinned (4.4 MB).
+
+  Any later model needs `--again` and its reason before it is scored on the test years.
 
 ### In plain language
 

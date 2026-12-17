@@ -1,4 +1,5 @@
 import json
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -153,6 +154,22 @@ def test_saved_weights_give_the_same_intensities(timeline: Timeline, tmp_path: P
     assert np.array_equal(index, index_again)
     assert np.allclose(rates, rates_again)
     assert loaded.config == model.config
+    with np.load(tmp_path / "neural" / "weights.npz") as saved:
+        assert neural.STRAY not in saved.files
+
+
+def test_weights_saved_by_older_numpy_still_load(timeline: Timeline, tmp_path: Path) -> None:
+    # Older numpy (Kaggle's 2.1.3) saved savez's allow_pickle=False as one more array.
+    model = _model(timeline)
+    neural.save(model, tmp_path / "neural")
+    path = tmp_path / "neural" / "weights.npz"
+    with zipfile.ZipFile(path, "a") as archive, archive.open(f"{neural.STRAY}.npy", "w") as f:
+        np.lib.format.write_array(f, np.array(False))  # what savez wrote there
+    with np.load(path) as saved:
+        assert neural.STRAY in saved.files
+    loaded = neural.load(tmp_path / "neural")
+    for name, value in model.state_dict().items():
+        assert torch.equal(loaded.state_dict()[name], value)
 
 
 def test_the_train_command(data_dir: Path) -> None:

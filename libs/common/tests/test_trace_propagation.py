@@ -2,10 +2,11 @@
 
 import threading
 import uuid
+from collections.abc import Callable
 from datetime import date
 
 import pytest
-from confluent_kafka import Consumer, TopicPartition
+from confluent_kafka import Consumer, Message, TopicPartition
 from confluent_kafka.admin import AdminClient
 from opentelemetry import trace
 from opentelemetry.sdk.trace import ReadableSpan
@@ -37,7 +38,10 @@ def parent_of(span: ReadableSpan) -> int | None:
 
 
 def test_one_trace_follows_a_filing_through_outbox_kafka_and_the_next_stage(
-    clean_db: Engine, kafka_bootstrap: str, spans: InMemorySpanExporter
+    clean_db: Engine,
+    kafka_bootstrap: str,
+    spans: InMemorySpanExporter,
+    next_message: Callable[[Consumer, float], Message],
 ) -> None:
     run = uuid.uuid4().hex[:8]
     discovered, parsed = f"test.{run}.discovered", f"test.{run}.parsed"
@@ -83,9 +87,8 @@ def test_one_trace_follows_a_filing_through_outbox_kafka_and_the_next_stage(
         checker = Consumer({"bootstrap.servers": kafka_bootstrap, "group.id": f"check-{run}"})
         try:
             checker.assign([TopicPartition(parsed, 0, 0)])
-            next_message = checker.poll(10)
-            assert next_message is not None
-            raw_headers = next_message.headers()
+            forwarded = next_message(checker, 10)
+            raw_headers = forwarded.headers()
             assert isinstance(raw_headers, list)  # what a consumer returns
             next_headers = [(k, v) for k, v in raw_headers if isinstance(v, bytes)]
         finally:

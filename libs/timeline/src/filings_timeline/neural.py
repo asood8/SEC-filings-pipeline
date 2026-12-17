@@ -49,6 +49,31 @@ class Config:
     patience: int = 2  # epochs without a better validation score before stopping
     seed: int = 0
 
+    def __post_init__(self) -> None:
+        # Refused here, before any data is loaded: a context under 2 would make the windows
+        # stop moving (make_chunks), and a width the heads don't divide can't be split.
+        problems = [
+            f"{name} must be at least {least}, not {getattr(self, name)}"
+            for name, least in (
+                ("context", 2),
+                ("width", 1),
+                ("layers", 1),
+                ("heads", 1),
+                ("batch", 1),
+                ("epochs", 1),
+                ("patience", 1),
+            )
+            if getattr(self, name) < least
+        ]
+        if self.heads >= 1 and self.width % self.heads:
+            problems.append(f"width ({self.width}) must be a multiple of heads ({self.heads})")
+        if not 0 <= self.dropout < 1:
+            problems.append(f"dropout must be in [0, 1), not {self.dropout}")
+        if self.learning_rate <= 0 or self.weight_decay < 0 or self.warmup < 0:
+            problems.append("learning_rate must be positive; weight_decay and warmup not negative")
+        if problems:
+            raise ValueError("; ".join(problems))
+
     @property
     def types(self) -> int:
         return len(self.tokens)
@@ -175,6 +200,8 @@ class Chunks:
 def make_chunks(timeline: Timeline, companies: np.ndarray, window: Window, context: int) -> Chunks:
     """The windows that score `window` for `companies`: from each company's last event before
     it starts (all of a company's events for a window starting at its beginning)."""
+    if context < 2:
+        raise ValueError(f"a window needs room for at least 2 events, not {context}")
     stride = context // 2
     begin, end, scored_from, limit = [], [], [], []
     for company in companies:

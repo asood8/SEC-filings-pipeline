@@ -173,3 +173,25 @@ def test_the_train_command(data_dir: Path) -> None:
     assert summary["hawkes_validation"] is None  # no baselines fitted in this directory
     assert "## Training" in (out / "neural.md").read_text()
     assert neural.load(out).config.width == 16
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ({"context": 1}, "context must be at least 2"),
+        ({"context": 0}, "context must be at least 2"),
+        ({"width": 30, "heads": 4}, "multiple of heads"),
+        ({"dropout": 1.0}, "dropout"),
+        ({"epochs": 0}, "epochs must be at least 1"),
+    ],
+)
+def test_settings_that_cannot_work_are_refused(
+    timeline: Timeline, settings: dict[str, object], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        neural.default_config(timeline, **settings)
+
+
+def test_a_window_too_short_to_move_is_refused(timeline: Timeline) -> None:
+    with pytest.raises(ValueError, match="at least 2 events"):
+        neural.make_chunks(timeline, np.array([0]), timeline.windows()["test"], context=1)

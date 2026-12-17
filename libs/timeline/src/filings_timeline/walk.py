@@ -61,6 +61,11 @@ class Sink(Protocol):
         """The compensator from each company's last event to the end of the window."""
 
 
+# A sink may also ask for the part of each stretch's compensator in its first `head_days`
+# after the previous event: with a `head_days` attribute, `head(rows, compensator)` is called
+# just before each `step` and `finish`, for the same rows.
+
+
 def walk(
     timeline: Timeline,
     companies: np.ndarray,
@@ -86,6 +91,7 @@ def walk(
     # going[s]: how many companies have more than s events (a prefix, since sorted)
     going = np.searchsorted(-counts, -np.arange(counts.max(initial=0)), side="left")
 
+    head_days: float | None = getattr(sink, "head_days", None)
     model.start(size)
     previous = np.full(size, np.nan)
     for s, n in enumerate(going):
@@ -98,6 +104,9 @@ def walk(
                 rows: Rows = slice(0, n) if len(live) == n else live
                 lo = np.maximum(previous[live], score_from)
                 compensator = model.compensator(rows, lo, at[live])
+                if head_days is not None:
+                    end = np.maximum(np.minimum(at[live], previous[live] + head_days), lo)
+                    sink.head(live, model.compensator(rows, lo, end))  # type: ignore[attr-defined]
                 intensity = model.intensity(rows, at[live], token[live], index[live])
                 sink.step(live, compensator, token[live], intensity, index[live])
         model.observe(slice(0, n), at, token, index)
@@ -105,4 +114,7 @@ def walk(
     rows_all = np.arange(size)
     lo = np.maximum(previous, score_from)
     hi = np.full(size, max(until, score_from))
+    if head_days is not None:
+        end = np.maximum(np.minimum(hi, previous + head_days), lo)
+        sink.head(rows_all, model.compensator(slice(0, size), lo, end))  # type: ignore[attr-defined]
     sink.finish(rows_all, model.compensator(slice(0, size), lo, hi))

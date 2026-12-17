@@ -22,6 +22,12 @@ depend on the event that starts a burst, so the gate's measure is also split in 
 after an hour with nothing from the company, and events within an hour of its previous one.
 Each event takes the compensator of the stretch that ends with it (the stretch after a
 company's last event counts as quiet), so the two parts add up to the whole.
+
+**The same moment.** Of the burst, the events at exactly the moment of the company's previous
+one are reported apart too: a filing's later items (an 8-K's, a Form 4's several reporting
+owners). The dataset stores them in the order of their type, so a model can learn that a
+follow-up at the same moment is never of an earlier type. That is an artifact of sorting, not
+a forecast: in production a filing's items arrive together. Reported only, not in the gate.
 """
 
 import math
@@ -60,6 +66,18 @@ class Scores:
         self.nonroutine = nonroutine
         self.split_nll = np.zeros(2)
         self.split_events = np.zeros(2, dtype=np.int64)
+        # Of the quiet part, the non-routine compensator in each stretch's first hour: the
+        # rest is the score from one hour on (see Result.nll_after_quiet_from_hour).
+        self.head_days = QUIET_DAYS if nonroutine is not None else None
+        self.quiet_head = 0.0
+        self._head = np.zeros(0)
+        # Of the burst part, the events at the same moment as the previous one
+        self.same_time_nll = 0.0
+        self.same_time_events = 0
+
+    def head(self, rows: np.ndarray, compensator: np.ndarray) -> None:
+        assert self.nonroutine is not None
+        self._head = compensator[:, self.nonroutine].sum(axis=1)
 
     def step(
         self,
@@ -84,17 +102,36 @@ class Scores:
             )
             self.split_nll += np.bincount(burst, cost, minlength=2)
             self.split_events += np.bincount(burst[counted], minlength=2)
+            self.quiet_head += float(self._head[burst == 0].sum())
+            same = self.days[index] == self.days[index - 1]
+            self.same_time_nll += float(cost[same].sum())
+            self.same_time_events += int((same & counted).sum())
 
     def finish(self, rows: np.ndarray, compensator: np.ndarray) -> None:
         if self.nonroutine is not None:
             self.split_nll[0] += compensator[:, self.nonroutine].sum()
+            self.quiet_head += float(self._head.sum())
         self.compensator += compensator.sum(axis=0)
         self.since[rows] += compensator
         token = np.tile(np.arange(self.types), len(rows))
         self._gaps.append((token, self.since[rows].ravel().copy(), False))
 
+    def absorb(self, other: "Scores") -> None:
+        """Add another walk's scores (of other companies) to these."""
+        self.loglik += other.loglik
+        self.events += other.events
+        self.compensator += other.compensator
+        self._gaps += other._gaps
+        self.split_nll += other.split_nll
+        self.split_events += other.split_events
+        self.quiet_head += other.quiet_head
+        self.same_time_nll += other.same_time_nll
+        self.same_time_events += other.same_time_events
+
     def gaps(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Every rescaled gap: its type, its compensator, and whether it ended in an event."""
+        if not self._gaps:
+            return np.zeros(0, dtype=np.intp), np.zeros(0), np.zeros(0, dtype=bool)
         token = np.concatenate([t for t, _, _ in self._gaps])
         gap = np.concatenate([g for _, g, _ in self._gaps])
         ended = np.concatenate([np.full(len(t), e) for t, _, e in self._gaps])
@@ -138,32 +175,74 @@ class Result:
     nll: float  # nats per event, all types
     nll_nonroutine: float  # the gate's measure
     nll_after_quiet: float | None  # ... for events after an hour with nothing from the company
+    # ... the same, scored from one hour after the previous event: when the next event comes,
+    # given that none came within the hour (the first hour's expected events left out)
+    nll_after_quiet_from_hour: float | None
     nll_in_burst: float | None  # ... for events within an hour of the company's previous one
     events_after_quiet: int  # non-routine events after a quiet hour
     calibration: float | None  # rescaling error, non-routine types
     counts_off: float | None  # mean |log(observed / expected)|, non-routine types
     types: list[TypeResult]
+    # Of the burst, the events at the same moment as the company's previous one (a filing's
+    # later items, stored in type order): reported, not in the gate. None in results saved
+    # before 2026-12-17.
+    nll_same_time: float | None = None
+    events_same_time: int | None = None
+
+    def nll_rest_of_burst(self) -> float | None:
+        """NLL per non-routine burst event not at the same moment as the previous one."""
+        if self.nll_in_burst is None or self.events_same_time is None:
+            return None
+        if self.nll_same_time is None:  # no event at the same moment
+            return self.nll_in_burst
+        burst = self.nonroutine_events - self.events_after_quiet
+        rest = burst - self.events_same_time
+        total = self.nll_in_burst * burst - self.nll_same_time * self.events_same_time
+        return total / rest if rest else None
 
     def to_json(self) -> dict[str, object]:
         return asdict(self)
 
+    @classmethod
+    def from_json(cls, data: dict[str, object]) -> "Result":
+        values = dict(data)
+        values.setdefault("nll_after_quiet_from_hour", None)  # results saved before 2026-12-16
+        values["types"] = [TypeResult(**t) for t in values["types"]]  # type: ignore[attr-defined]
+        return cls(**values)  # type: ignore[arg-type]
 
-def evaluate(model: Model, timeline: Timeline, window: Window) -> Result:
-    """Score `model` on `window`, for the companies active in the year before it, each
-    conditioned on its whole earlier history."""
-    companies = timeline.active(window)
-    scores = Scores(
-        len(companies), timeline.types, days=timeline.days, nonroutine=~timeline.routine()
+
+def evaluate(
+    model: Model, timeline: Timeline, window: Window, *, companies: np.ndarray | None = None
+) -> Result:
+    """Score `model` on `window`, for the companies active in the year before it (or the
+    given ones), each conditioned on its whole earlier history.
+
+    A model with a `prepare(companies, window)` method and a `batch_companies` size (the
+    neural model) is walked a batch of companies at a time, after preparing for each."""
+    if companies is None:
+        companies = timeline.active(window)
+    prepare = getattr(model, "prepare", None)
+    size = getattr(model, "batch_companies", None) if prepare else None
+    batches = (
+        [companies[i : i + size] for i in range(0, len(companies), size)] if size else [companies]
     )
-    walk(
-        timeline,
-        companies,
-        score_from=window.start,
-        until=window.end,
-        model=model,
-        sink=scores,
-    )
-    return summarize(scores, timeline, model.name, window, len(companies))
+    total = Scores(0, timeline.types, days=timeline.days, nonroutine=~timeline.routine())
+    for batch in batches:
+        if prepare:
+            prepare(batch, window)
+        scores = Scores(
+            len(batch), timeline.types, days=timeline.days, nonroutine=~timeline.routine()
+        )
+        walk(
+            timeline,
+            batch,
+            score_from=window.start,
+            until=window.end,
+            model=model,
+            sink=scores,
+        )
+        total.absorb(scores)
+    return summarize(total, timeline, model.name, window, len(companies))
 
 
 def summarize(
@@ -209,6 +288,9 @@ def summarize(
         nll=float(-loglik.sum() / events) if events else math.nan,
         nll_nonroutine=float(-loglik[nonroutine].sum() / nr_events) if nr_events else math.nan,
         nll_after_quiet=_per_event(scores.split_nll[0], scores.split_events[0]),
+        nll_after_quiet_from_hour=_per_event(
+            scores.split_nll[0] - scores.quiet_head, scores.split_events[0]
+        ),
         nll_in_burst=_per_event(scores.split_nll[1], scores.split_events[1]),
         events_after_quiet=int(scores.split_events[0]),
         calibration=(
@@ -220,6 +302,8 @@ def summarize(
             sum(w * abs(math.log(r)) for w, r in ratios) / weight if ratios and weight else None
         ),
         types=types,
+        nll_same_time=_per_event(scores.same_time_nll, scores.same_time_events),
+        events_same_time=scores.same_time_events,
     )
 
 
@@ -232,9 +316,12 @@ def insider_types(tokens: tuple[str, ...]) -> np.ndarray:
     return np.array([t in INSIDER_FORMS or t.startswith("4 ") for t in tokens])
 
 
-def marks_reference(timeline: Timeline, window: Window) -> float | None:
+def marks_reference(
+    timeline: Timeline, window: Window, *, companies: np.ndarray | None = None
+) -> float | None:
     """Nats per insider event of the Form 3/4/5 details in `window`, predicted by how often each
-    value came with each type in the training years: the bar for the neural model's details."""
+    value came with each type in the training years: the bar for the neural model's details.
+    For the companies active in the year before the window, or the given ones."""
     if not timeline.marks:
         return None
     insider = insider_types(timeline.tokens)[timeline.token]
@@ -244,7 +331,7 @@ def marks_reference(timeline: Timeline, window: Window) -> float | None:
         insider
         & (timeline.days >= window.start)
         & (timeline.days < window.end)
-        & np.isin(company, timeline.active(window))
+        & np.isin(company, timeline.active(window) if companies is None else companies)
     )
     if not scored.any():
         return None

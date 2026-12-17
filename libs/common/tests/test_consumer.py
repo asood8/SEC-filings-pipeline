@@ -1,6 +1,6 @@
 import threading
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -462,7 +462,9 @@ def test_a_topic_enum_and_the_brokers_topic_string_are_one_series(measured: Any)
 
 
 @pytest.mark.integration
-def test_lag_and_dlq_depth_from_redpanda(kafka_bootstrap: str) -> None:
+def test_lag_and_dlq_depth_from_redpanda(
+    kafka_bootstrap: str, next_message: Callable[[Consumer, float], Message]
+) -> None:
     topic = f"test.{uuid.uuid4().hex[:8]}"
     dlq = f"{topic}.dlq"
     ensure_topics(kafka_bootstrap, [topic, dlq], partitions=3, replication_factor=1)
@@ -475,8 +477,7 @@ def test_lag_and_dlq_depth_from_redpanda(kafka_bootstrap: str) -> None:
     second = make_consumer(kafka_bootstrap, group)
     try:
         first.assign(partitions)
-        received = first.poll(10)
-        assert received is not None
+        received = next_message(first, 10)
         assert received.offset() == 0
         lag = consumer_lag(first, timeout=10)
         assert sum(lag.values()) == 5  # all six messages but the one received
@@ -497,7 +498,9 @@ def test_lag_and_dlq_depth_from_redpanda(kafka_bootstrap: str) -> None:
 
 
 @pytest.mark.integration
-def test_round_trip_with_redpanda_commits_offsets_and_dead_letters(kafka_bootstrap: str) -> None:
+def test_round_trip_with_redpanda_commits_offsets_and_dead_letters(
+    kafka_bootstrap: str, next_message: Callable[[Consumer, float], Message]
+) -> None:
     topic = f"test.{uuid.uuid4().hex[:8]}"
     ensure_topics(kafka_bootstrap, [topic, f"{topic}.dlq"], partitions=1, replication_factor=1)
     publisher = KafkaPublisher(kafka_bootstrap)
@@ -532,8 +535,7 @@ def test_round_trip_with_redpanda_commits_offsets_and_dead_letters(kafka_bootstr
         [committed] = checker.committed([TopicPartition(topic, 0)], timeout=10)
         assert committed.offset == 3
         checker.assign([TopicPartition(f"{topic}.dlq", 0, 0)])
-        dead = checker.poll(10)
-        assert dead is not None
+        dead = next_message(checker, 10)
         assert dead.key() == b"bad"
         dead_headers = dict(dead.headers() or [])
         assert dead_headers["dlq.source"] == f"{topic}/0/1".encode()
@@ -612,3 +614,33 @@ def test_one_loop_consumes_several_topics_each_with_its_dead_letter_topic(measur
     assert seen[0][1] == {DLQ: 0, f"{other}.dlq": 2}  # both dead-letter topics measured
     assert [m.topic for m in dlq.messages] == [f"{other}.dlq"]  # its own topic's
     assert source.commits == [0, 3]
+
+
+class _Event:
+    """What Consumer.poll returns: a message, or an error event (error() set)."""
+
+    def __init__(self, error: str | None) -> None:
+        self._error = error
+
+    def error(self) -> str | None:
+        return self._error
+
+
+class _Polled:
+    def __init__(self, events: list[_Event | None]) -> None:
+        self.events = events
+
+    def poll(self, timeout: float) -> _Event | None:
+        return self.events.pop(0) if self.events else None
+
+
+def test_next_message_skips_error_events(next_message: Callable[[Any, float], Any]) -> None:
+    message = _Event(None)
+    assert next_message(_Polled([None, _Event("_TRANSPORT"), message]), 5) is message
+
+
+def test_next_message_fails_with_the_errors_it_saw(
+    next_message: Callable[[Any, float], Any],
+) -> None:
+    with pytest.raises(pytest.fail.Exception, match="UNKNOWN_TOPIC_OR_PART"):
+        next_message(_Polled([_Event("UNKNOWN_TOPIC_OR_PART")]), 0.2)

@@ -72,7 +72,8 @@ non-routine events (everything but 10-K, 10-Q, earnings 8-Ks and proxy statement
 negative log-likelihood at least 0.05 nats lower than the Hawkes baseline (about 5% more
 probability on what actually happened), with calibration no worse. Otherwise the Hawkes model
 ships instead. Phase 1 added a third condition: no worse than the best classical model on the
-events that start a burst (see "Phase 1 result").
+events that start a burst (see "Phase 1 result"), scored from an hour after the previous event
+since phase 2 ("Phase 2: the third condition").
 
 **In production** the services get **numpy** (one new dependency) and run the model with a
 plain numpy forward pass, checked against PyTorch by a parity test. The weights (about 10 MB)
@@ -184,11 +185,326 @@ frequencies: 3.047 nats per insider event on test.
 - **The bar** (the test years): NLL per non-routine event at most **1.6669**, calibration error
   at most **0.1325**, NLL after a quiet hour at most **6.8218** (the Hawkes model's). They were
   set before any neural model was scored. `models/baselines.md`, next to the dataset, has
-  every number and the per-type tables.
+  every number and the per-type tables. The third condition was changed before any neural
+  model was scored on the test years: it is scored from one hour on, at most **6.1356**
+  ("Phase 2: the third condition" below).
 - Some types were more common in 2024-2026 than the Hawkes model expected from its training
   years (preliminary proxy statements 1.55 times, 8-K 3.01 delisting notices 1.39, 8-K 5.07
   shareholder votes 1.35); the calibration error is worst for the burstiest types (Form 4
   awards 0.25, S-8 POS 0.19).
+
+### Phase 2: the neural model (2026-12-12)
+
+`filings-timeline train` (module `filings_timeline.training`) fits the model and scores it on
+the validation years; the test years are left for the gate. Its pieces:
+
+- **Inputs** (`filings_timeline.features`, numpy, so production computes the same): each event
+  as a few small integers, each with an embedding the model learns: its type and Form 3/4/5
+  details; the time since the company's previous event (the same moment, under a minute, ...,
+  two years); the hour, weekday and month in Eastern time; the calendar model's clocks after
+  the event (days since the last earnings release or periodic report; 10-Qs since the 10-K,
+  or deregistered); days since the last 10-K and the last proxy statement; and how many
+  events, insider filings and 8-Ks the company filed in the year before.
+- **The model** (`filings_timeline.neural`): a causal transformer reading at most 256 of a
+  company's consecutive events (4 layers, width 128: 1.1 million parameters by default).
+  Each attention head's weight on an earlier event fades with the time between the two, at a
+  rate the head learns. A company's longer history is read in overlapping windows; each
+  scores only events the window before didn't, so every event has at least 128 events of
+  history behind it, or all the company's history.
+- **Its output** after each event: every type's intensity, constant within each of 22 ranges
+  of time since the event (the first hour, 1-3 hours, ..., one to two years, over two years),
+  so the likelihood is exact, silence included. The first range is an hour, like the Hawkes
+  model's fastest kernel: events that share a timestamp, such as an 8-K's items, can't score
+  better through a finer range than the baselines have. A second head gives a Form 3/4/5's
+  seven details given its type, compared with the training years' frequencies (3.05 nats
+  per insider event). It starts as the all-company rate model: every type at its average rate.
+- **Training** maximizes the same log-likelihood the baselines are scored on, over the
+  training years (AdamW, a warm-up then a cosine schedule, gradients clipped at 1). After
+  each epoch it scores the validation years and keeps the best epoch by NLL per non-routine
+  event; it stops after 2 epochs without improvement.
+- **Scoring** goes through `evaluate`, the code that scored the baselines:
+  `filings_timeline.hazard.HazardModel` reads the model's intensities a batch of companies at
+  a time. A test checks the two give the same numbers.
+- **The weights** are saved as numpy arrays (`models/neural/weights.npz`) with the settings
+  (`config.json`), so phase 3 can run the model without PyTorch.
+- **PyTorch** is in the dependency group `ml` (`make sync` and CI install it), from PyTorch's
+  CPU-only package index: 760 MB installed instead of several GB with CUDA. Images never get
+  it: they install one package without development groups. Kaggle notebooks have their own,
+  with CUDA. `make audit` checks it as the PyPI release it's built from.
+- **On this laptop's CPU** one training step (32 windows of 256 events) takes about 0.75 s, so
+  an epoch on every training company would take about 18 minutes; a GPU is for the real run.
+- **A trial on the CPU** (2,000 training companies, the default model, 8 epochs, 22 minutes;
+  validation on 1,000 companies, the Hawkes model scored on the same ones):
+
+  | 2022-2023, 1,000 companies | Neural | Hawkes |
+  |---|---|---|
+  | NLL per non-routine event | **1.433** | 1.784 |
+  | After a quiet hour | 7.075 | **6.957** |
+  | In a burst | **-3.237** | -2.499 |
+  | Calibration error | **0.108** | 0.121 |
+  | Counts off | 0.134 | **0.074** |
+  | Form 3/4/5 details | **2.008** (training frequencies: 3.010) | |
+
+  Its whole gain is in bursts again: where a burst starts it is 0.12 nats worse than the Hawkes
+  model, so it would fail the gate's third condition as first written. It was trained on an
+  eighth of the companies and still improving (best epoch 7 of 8), so this says the code works,
+  not what the full run will give.
+
+### Phase 2: training on Kaggle (2026-12-13)
+
+`filings-timeline package --owner <Kaggle username>` writes two folders to upload, under
+`~/.cache/filings/timeline/kaggle/`:
+
+- **`dataset/`**, a Kaggle dataset (55 MB, one flat folder, because Kaggle's uploader skips
+  folders): the dataset's `events.npz` and `meta.json`, the Hawkes model and its scores
+  (`hawkes.npz`, `evaluation.json`, for the comparison), the timeline package as a wheel, and
+  `manifest.json`: each file's SHA-256, the commit, and whether the package had changes not
+  yet committed.
+- **`notebook/`**: `libs/timeline/kaggle/train.py` as a notebook, with its
+  `kernel-metadata.json`: private, GPU T4 x2, internet off.
+
+The notebook runs in this order:
+
+1. It finds the dataset and checks every file against the manifest.
+2. It checks the machine. Kaggle's image has Python 3.13, numpy 2.4.6 and PyTorch 2.14.1
+   built for CUDA 13. That build has no code for the P100, hence the T4.
+3. It installs the wheel without its dependencies. Training imports only numpy and PyTorch:
+   `download` and `build` are the only commands that need the SEC client.
+4. It runs `filings-timeline train` once for each entry of `RUNS`, in its first code cell (a
+   list of option lists; one run with the defaults unless changed). Each run goes to
+   `/kaggle/working/runs/run-N`, and the one with the lowest NLL per non-routine event on the
+   validation years is copied to `/kaggle/working/neural`. Runs are compared only on the same
+   validation companies: every run must have the same `--validation-sample`, checked before
+   any training. The validation sample is drawn apart from the training one, so `--sample`
+   doesn't change it, and `training.json` holds the companies' SHA-256 as a last check.
+5. It starts no further run if the longest so far (plus the gate's scoring) might not finish
+   within `HOURS` (8) of the start: Kaggle stops a session at its time limit, and the output
+   is lost with it.
+6. With `GATE` on (off by default), it runs `filings-timeline gate` on the kept model alone.
+7. It writes `run.json` to `/kaggle/working/neural` beside the weights and scores: every run's
+   options and validation scores, which was kept, the gate's verdict, versions, the GPU,
+   minutes, and each output's SHA-256.
+
+How it was checked:
+
+- **Tests** run the notebook's source on a simulated dataset.
+- **A rehearsal** ran the generated notebook in a Python 3.13 / numpy 2.4.6 / PyTorch 2.14.1
+  environment on the real dataset, with a tiny run: the wheel installed alone and the run took
+  25 seconds.
+- **Not tested:** the GPU itself, or how long an epoch takes on one.
+
+**Once, by hand:**
+
+1. A Kaggle account, with its phone number verified (Kaggle requires that for GPUs).
+2. An API token (kaggle.com/settings, API, Create New Token), saved as the only line of
+   `~/.kaggle/access_token` with mode 600 (the older `kaggle.json` works too). It's a secret
+   and never goes in the repository.
+
+**Each run:** the [Kaggle CLI](https://github.com/Kaggle/kaggle-cli) is run by hand through
+`uvx`, not added as a dependency. Its 2.2.5 release imports `six` without declaring it, hence
+`--with six`.
+
+1. `uvx --with six kaggle datasets create -p <dataset>` (`datasets version` after the first
+   time).
+2. `uvx --with six kaggle kernels push -p <notebook>` starts the run on Kaggle's machines;
+   nothing runs on the laptop.
+3. `uvx --with six kaggle kernels status` follows it.
+4. `uvx --with six kaggle kernels output <owner>/filingwire-timeline-training -p <folder>`
+   fetches the results.
+
+The same can be done by hand on Kaggle's website. Kaggle limits GPU hours per week and the
+length of one run, and shows both in its settings.
+
+### Phase 2: the gate command (2026-12-16)
+
+`filings-timeline gate` judges one model on the test years, so they are never used to choose
+between models:
+
+- **What it needs:** a model `train` made and scored on validation (`training.json` beside
+  the weights) and the classical models' test scores (`models/evaluation.json`). It refuses
+  a model trained on a dataset with other filing types, and scores whose bar for a counted
+  condition is missing (saved before its measure existed: `baselines --rescore` adds it).
+- **What it scores:** the model on every company active on the test years, by the walk that
+  scored the baselines. The bar comes from the same code as `baselines.md`'s gate section
+  (`report.gate_conditions`), so the two can't disagree.
+- **What it writes:** `gate.md` and `gate.json` beside the model: every condition, its bar,
+  and passed or failed. The third condition is scored in the form `report.THIRD_CONDITION`
+  names ("from one hour on" since 2026-12-17; the whole stretch is shown, not counted).
+- **One model:** every run is appended to `models/gate-log.jsonl` (the model's SHA-256, the
+  time, the verdict). The gate refuses:
+  - weights already in the log, wherever they are copied;
+  - a folder with a `gate.json` (and `train` refuses to train into one, so a verdict never
+    sits beside other weights);
+  - any further model, unless `--again REASON` gives the reason for a second look. The log
+    and `gate.md` record it ("model 2 scored there").
+
+  The package carries the local log to Kaggle. With `GATE` on, the notebook checks it, and
+  the bar, before any training. Its log is saved with the output, to be added to the local one
+  when the results are fetched.
+- **Exit status:** 0 passed, 1 failed (a result, not an error), 2 not scored.
+
+### Phase 2: the third condition (proposed 2026-12-16, decided 2026-12-17)
+
+The CPU trial failed only the third condition. Splitting its score shows that the condition
+is at fault, not the model. On the validation years, for the trial's 1,000 companies:
+
+| After a quiet hour | Neural (trial) | Hawkes | Calendar |
+|---|---|---|---|
+| The whole stretch (the third condition) | 7.075 | **6.957** | 7.086 |
+| = the first hour's expected events | 1.158 | 0.688 | 0.055 |
+| + scored from one hour on | **5.917** | 6.269 | 7.031 |
+
+- **Why the condition misfires:**
+  - A stretch counts as "after a quiet hour" because of its outcome: no event came within
+    the hour.
+  - Its score still includes the events the model expected in that first hour.
+  - A model that predicts bursts well puts probability there: an 8-K's other items,
+    directors' awards minutes apart. It is then charged for it on exactly the stretches
+    where no burst followed.
+
+  So a model that predicts bursts better can fail the condition even while it forecasts
+  the start of a burst better. Scored from one hour on, the trial beats Hawkes by 0.35 nats.
+- **What it was meant to check** is when the next event comes, given that none came within
+  the hour. Scoring from one hour on measures exactly that: the first hour's survival is left
+  out, and the rest of the stretch and the event are kept. Whether a follow-up comes within
+  the hour is still judged by the first condition, with everything else.
+- **It changes phase 1's reading too.** Hawkes's gain looked to be "all inside bursts"
+  because it lost to the calendar model after a quiet hour (6.947 against 6.909 then). That
+  was the same effect. Scored from one hour on, Hawkes is far ahead (test years: 6.136
+  against 6.854).
+- **The classical models on the test years** (the neural model has not been scored there):
+
+  | After a quiet hour | Rate | Calendar | Hawkes |
+  |---|---|---|---|
+  | The whole stretch | 7.1434 | 6.9090 | **6.8218** |
+  | Scored from one hour on | 7.1346 | 6.8537 | **6.1356** |
+
+**The decision (2026-12-17):** the third condition is "NLL after a quiet hour, scored from one
+hour on, at most **6.1356**", the Hawkes model's, the best classical model either way. The
+owner chose it before any neural model was scored on the test years, on the trial's
+validation scores; the bar, like the other two, is a classical model's test score. The other
+choices were keeping the condition as written (the neural model would likely fail it on burst
+prediction alone, and Hawkes would ship) and dropping it (nothing would then stop a model that
+is better only inside bursts). Every report shows both numbers, and only the one from one hour
+on counts: the walk measures each stretch's first hour when the scoring asks (`head_days`), and
+`Result.nll_after_quiet_from_hour` holds the result. `filings-timeline baselines --rescore`
+adds it to saved scores (65 seconds; no number before changed).
+
+### Phase 2 result: training on Kaggle (2026-12-17)
+
+**Getting it to run.**
+
+- **A new account can't run background notebooks:** Kaggle refused `kernels push`, and "Save
+  Version" on the website, with "Your account is too new to run notebooks". The editor's own
+  sessions worked. The block lifted within about an hour.
+- **The website's "Import Notebook" mixed up the cell types:** a text cell ran as Python. Pasting
+  `train.py` as one code cell works, since its text cells are comments. `kernels push` sends
+  the notebook unchanged.
+- **The token** is now an access token in `~/.kaggle/access_token`. Kaggle CLI 2.2.5 needs
+  `uvx --with six`.
+- **Kaggle's image** has Python 3.13.16, PyTorch 2.11.0+cu130 and numpy 2.1.3, not the
+  versions above. Its numpy saved `np.savez`'s `allow_pickle=False` as one more array, which
+  `neural.load` refused, and the gate loads the model from disk. Fixed before any gate. All
+  timeline tests pass under these versions, and the notebook with the gate on a simulated
+  dataset too; before the fix, 8 failed there.
+- **Datasets mount** at `/kaggle/input/datasets/<owner>/<slug>/`. The notebook searches
+  `/kaggle/input`, so it finds them.
+
+**Speed.** On one T4, a step (32 windows of 256 events) takes about 0.05 s, about 15 times
+the laptop's CPU. A full epoch over all 15,970 training companies (46,053 windows, 1,440
+steps), with the validation years scored after it, takes 84 s. The default run (8 epochs,
+early stopping) took 11 minutes.
+
+**The first run** (the default settings):
+
+| 2022-2023, 7,258 companies, 590,807 non-routine events | Neural | Hawkes |
+|---|---|---|
+| NLL per non-routine event | **0.9966** | 1.8223 |
+| After a quiet hour, from one hour on | **5.5306** | 6.2234 |
+| After a quiet hour, the whole stretch | **6.4613** | 6.8970 |
+| In a burst | **-3.6276** | -2.4719 |
+| Calibration error | **0.0823** | 0.1167 |
+| Counts off | 0.0927 | **0.0711** |
+| Form 3/4/5 details (training frequencies: 3.0527) | **1.8215** | |
+
+- **Best epoch 5 of 7:** validation got much worse on epochs 6 and 7 (1.2872, 1.7338) while
+  the learning rate fell, so early stopping kept epoch 5.
+
+**The tuning runs** (one session, 48 minutes; the same validation companies, by SHA-256):
+
+| Settings | Minutes | NLL non-routine | From one hour on | Calibration | Validation by epoch |
+|---|---|---|---|---|---|
+| The defaults (the first run) | 11 | **0.9966** | 5.5306 | 0.0823 | 1.336 1.179 1.090 1.044 **0.997** 1.287 1.734 |
+| Learning rate 5e-4 | 12 | 1.0629 | 5.5907 | 0.0862 | ... 1.071 **1.063** 1.094 1.347 |
+| Learning rate 3e-4 | 12 | 1.1357 | 5.6597 | 0.0898 | ... 1.176 1.152 1.142 **1.136** |
+| 5e-4, 12 epochs, patience 3 | 13 | 1.0552 | 5.5769 | 0.0847 | ... 1.068 **1.055** 1.421 3.991 9.118 |
+| The defaults, seed 1 | 11 | 1.0609 | **5.5364** | **0.0788** | 1.338 1.162 1.127 1.358 **1.061** 1.360 3.054 |
+
+- **Noise:** the defaults gave 0.9966 and 1.0609 with two seeds, so differences under about
+  0.06 say little.
+- **Only validation's timing blows up.** In every run the training NLL stays flat or falls,
+  and so does the details' validation NLL; the validation NLL of the times climbs to 8 and
+  more. That is not the optimizer diverging.
+- **The cause: same-moment follow-ups are rewarded at no cost.** The first hazard range is
+  [0, 1 h). A follow-up at the same moment ends a stretch of no length, so its log intensity
+  counts with nothing expected against it. Where training always shows one (an 8-K's 9.01
+  after its 1.01), the rate climbs to the cap (log 15 a day, 3.3 million a day), and the rare
+  case without one pays the whole hour: up to 136,000 nats for one stretch. The kept first
+  model already touches the cap (log 15.00; 1,868 positions at 10 or more). Its costliest
+  validation stretch is 2,233 nats, 2,227 of them the first hour's expected events. 99.99% of
+  stretches cost under 91, and the worst 10 are 1.1% of the total. Later epochs saturate
+  more contexts until validation collapses.
+- **What it means for the gate:** a runaway stretch on the test years can only hurt the first
+  condition. The third leaves out each quiet stretch's first hour, and a few gaps don't move
+  the calibration error. On 400 validation companies, the gain splits into 23% after a quiet
+  hour, 29% at the same moment as the previous event, and 48% the rest of the burst; without
+  the same-moment events the neural model would still be 0.57 nats better.
+- **The fix:** a lower cap (`--max-log-rate`, 15 by default so saved models score as
+  before). With log 8 (about 3,000 a day), a same-moment follow-up can still be given 99%, and
+  a case without one costs at most 124 nats per type.
+
+**The cap runs** (one session, 52 minutes, from commit f841b29):
+
+| Settings | Minutes | NLL non-routine | From one hour on | Calibration | Validation by epoch |
+|---|---|---|---|---|---|
+| Cap log 8 | 12 | 0.9498 | 5.4961 | **0.0725** | ... 0.994 0.965 0.957 **0.950** |
+| Cap log 10 | 12 | 0.9715 | 5.5127 | 0.0810 | ... 0.998 **0.972** 0.985 0.997 |
+| Cap log 8, 12 epochs, patience 3 | 17 | **0.9176** | **5.4721** | 0.0786 | ... 0.939 0.927 **0.918** 0.929 0.932 |
+| Cap log 8, seed 1 | 12 | 0.9447 | 5.5002 | 0.0778 | ... 0.961 0.954 **0.945** |
+
+- **The collapse is gone.** With the cap at log 8, validation falls every epoch until mild
+  overfitting at 11 and 12, and two seeds differ by 0.005. At log 10 it turns up after
+  epoch 6.
+- **The kept model** (cap log 8, 12 epochs, best epoch 10, 1,097,706 parameters):
+  - its highest log rate is 8.00;
+  - its costliest validation stretch is 555 nats (2,233 before), and the worst 10 are 0.67% of
+    the total.
+  - On the 400 validation companies: after a quiet hour 6.4775 (Hawkes 6.9344), at the same
+    moment -3.3869 (-1.0215), the rest of the burst -3.7527 (-2.7476).
+- **The candidate for the gate** is that model, the best of the nine runs on the validation
+  years (0.9176 against Hawkes's 1.8223). It was chosen on validation alone. Its
+  `model_sha256` is `105f5dc3a7006d2bc78b09f860a838658e768ebf7ee811274c9083157c68a868`.
+- **No looking ahead:** the state at an event predicts only the gap to the next one and its
+  type, and every input is of the event itself or earlier ones (features.py). Checked by reading
+  the code and by `test_a_position_never_sees_later_events`.
+
+### Phase 2: events at the same moment (2026-12-17)
+
+A filing's items share its acceptance time: an 8-K's items, a Form 4's several reporting
+owners. The dataset stores events at the same moment in the order of their type (98.1% of such
+pairs go up in type, none down), so a model that reads the previous event's type can learn that
+a follow-up at the same moment is never of an earlier type. That is an artifact of sorting, not
+a forecast: in production a filing's items arrive together. The Hawkes model can't use it.
+
+- **How much it could matter:** 9.5% of the validation years' non-routine events (55,453) come
+  at the same moment as the company's previous event. The scores after a quiet hour, the third
+  condition's included, don't involve them.
+- **What changed:** the reports show those events apart, with the rest of the burst
+  (`Result.nll_same_time`, `events_same_time`, `nll_rest_of_burst()`). Reported only: the gate
+  and its bar are unchanged, and `baselines --rescore` changed no earlier number. Hawkes:
+  -1.0272 nats per event at the same moment on validation, -1.0764 on test.
+- **For production** (phase 3): score a filing's items together, so the order they're stored in
+  can't matter.
 
 ### In plain language
 
@@ -205,12 +521,25 @@ frequencies: 3.047 nats per insider event on test.
 - **A transformer** is the neural network behind language models. Here its "words" are events,
   so it learns patterns such as "this company's insiders sell in the two weeks after earnings"
   without being told.
+- **Attention** is how a transformer reads: each event weighs every earlier one by how
+  relevant it looks and sums what they say. **Causal** means it only ever looks back.
+- **An embedding** is a short list of numbers the model learns for each value of an input
+  (each event type, each hour of the day), so similar values can end up with similar numbers.
+- **An epoch** is one pass over the training data. **Early stopping** keeps the model from the
+  epoch that did best on the validation years, before it starts memorizing the training years.
 - **numpy** is Python's standard library for arrays of numbers. **PyTorch** is a library for
   training neural networks; it is large, so it's only installed where the model is trained.
 - **Kaggle** (owned by Google) offers free notebooks with a GPU, limited to a number of hours a
   week, with no payment details.
 - **A GitHub Release asset** is a file attached to a tagged release of the repository: free,
   public, and kept out of git history.
+- **Selecting on the outcome** means judging a forecast only where things turned out a
+  certain way. Judging burst forecasts only where no burst came favors whoever predicted the
+  fewest bursts.
+- **A wheel** is the file Python packages are installed from: the code, ready to install with
+  `pip`, without the rest of the repository.
+- **A SHA-256** is a fingerprint of a file: any change to the file gives a different one, so
+  comparing them shows a file arrived intact.
 
 ## Alternatives considered
 

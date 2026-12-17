@@ -7,8 +7,8 @@ help: ## List targets
 setup: sync ## First-time setup: install dependencies and git hooks
 	uv run pre-commit install
 
-sync: ## Install all workspace packages and dev tools into .venv
-	uv sync
+sync: ## Install all workspace packages and dev tools (and CPU PyTorch, for the timeline model) into .venv
+	uv sync --group ml
 
 .env:
 	cp .env.example .env
@@ -81,8 +81,11 @@ PIP_AUDIT_VERSION := 2.10.1
 # against PyPI's vulnerability data, without installing anything. bash's pipefail makes a failed
 # export fail the target instead of auditing an empty list.
 audit: ## Check the locked Python and website dependencies for known vulnerabilities (needs the internet)
+	@# PyTorch's CPU builds (2.15.0+cpu) are its PyPI releases built without CUDA: audit them
+	@# as the release, which is all PyPI's advisory database knows.
 	bash -o pipefail -c 'uv export --frozen --all-packages --all-groups --all-extras --no-emit-workspace \
 	  --format requirements.txt --quiet \
+	  | sed -E "s/^torch==([0-9.]+)\+cpu/torch==\1/" \
 	  | uvx pip-audit==$(PIP_AUDIT_VERSION) --disable-pip --require-hashes --progress-spinner off -r /dev/stdin'
 	npm --prefix web audit --omit=dev --audit-level=high
 

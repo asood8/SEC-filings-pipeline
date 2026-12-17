@@ -1,7 +1,6 @@
 import json
 import math
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -9,7 +8,7 @@ import pytest
 
 from filings_timeline import baselines as b
 from filings_timeline.cli import main
-from filings_timeline.evaluate import evaluate, marks_reference, rescaling_error
+from filings_timeline.evaluate import Result, evaluate, marks_reference, rescaling_error
 from filings_timeline.timeline import Timeline, Window
 
 Simulate = Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray]]
@@ -107,8 +106,38 @@ def test_the_measure_splits_into_quiet_starts_and_bursts() -> None:
     burst = 0.2 * (0.01 + 0.02) - 2 * log_rate
     assert result.events_after_quiet == 1
     assert result.nll_after_quiet == pytest.approx(quiet, rel=1e-6)
+    # From one hour on, the first hour after the 8-K at 12.01 and after the one at 20.02 is
+    # left out (the stretch from 10 starts long after the event at 0).
+    assert result.nll_after_quiet_from_hour == pytest.approx(quiet - 2 * 0.2 / 24, rel=1e-6)
     assert result.nll_in_burst == pytest.approx(burst / 2, rel=1e-6)
     assert result.nll_nonroutine == pytest.approx((quiet + burst) / 3, rel=1e-6)
+    assert (result.events_same_time, result.nll_same_time) == (0, None)  # no ties here
+    assert result.nll_rest_of_burst() == pytest.approx(result.nll_in_burst)
+
+
+def test_events_at_the_same_moment_are_reported_apart() -> None:
+    # An 8-K at 12 (after quiet), a second item at the same moment, a third 0.01 days later,
+    # and a 10-Q at that moment too (routine: not counted). Rates as above.
+    timeline = Timeline.from_arrays(
+        company=np.zeros(5, dtype=np.intp),
+        days=np.array([0.0, 12.0, 12.0, 12.01, 12.01]),
+        token=np.array([1, 1, 1, 1, 0]),
+        tokens=("10-Q", "8-K 1.01"),
+        end=30.0,
+        validation_start=5.0,
+        test_start=10.0,
+    )
+    model = b.RateModel(np.array([0.1, 0.2]), 1e12, None)
+    result = evaluate(model, timeline, timeline.windows()["test"])
+    log_rate = math.log(0.2)
+    assert result.events_same_time == 1  # the second item; the 10-Q isn't counted
+    assert result.nll_same_time == pytest.approx(-log_rate)  # no time passed: no compensator
+    assert result.nll_rest_of_burst() == pytest.approx(0.2 * 0.01 - log_rate, rel=1e-6)
+    assert result.nll_in_burst == pytest.approx((0.2 * 0.01 - 2 * log_rate) / 2, rel=1e-6)
+    saved = Result.from_json(result.to_json())
+    assert saved == result
+    old = {k: v for k, v in result.to_json().items() if "same_time" not in k}
+    assert Result.from_json(old).nll_rest_of_burst() is None  # scores saved before the split
 
 
 def test_the_parts_add_up_to_the_measure(poisson: Simulate) -> None:
@@ -134,6 +163,22 @@ def test_the_parts_add_up_to_the_measure(poisson: Simulate) -> None:
     assert result.nll_after_quiet * result.events_after_quiet + (
         result.nll_in_burst * in_burst
     ) == pytest.approx(result.nll_nonroutine * result.nonroutine_events, rel=1e-9)
+    # Leaving out each quiet stretch's first hour lowers it by that hour's non-routine
+    # events: 0.7 a day for an hour, in about 1 / 0.7 quiet stretches per non-routine event
+    # (the 10-Qs end stretches too).
+    assert result.nll_after_quiet_from_hour is not None
+    lowered = result.nll_after_quiet - result.nll_after_quiet_from_hour
+    assert lowered == pytest.approx(1 / 24, rel=0.1)
+    # The events at the same moment as the previous one: the non-routine events in the
+    # window whose company's previous event has the same timestamp.
+    window = timeline.windows()["test"]
+    scored = np.isin(timeline.company_of(), timeline.active(window))
+    first = np.zeros(len(timeline.days), dtype=bool)
+    first[timeline.starts[:-1]] = True
+    tied = np.r_[False, np.diff(timeline.days) == 0] & ~first
+    in_window = (timeline.days >= window.start) & (timeline.days < window.end)
+    counted = ~timeline.routine()[timeline.token]
+    assert result.events_same_time == int((tied & in_window & counted & scored).sum()) > 0
 
 
 def test_details_are_scored_by_their_training_frequencies() -> None:
@@ -170,42 +215,9 @@ def test_details_are_scored_by_their_training_frequencies() -> None:
     )
 
 
-def _write_dataset(path: Path, poisson: Simulate) -> None:
-    tokens = ["10-K", "10-Q", "8-K 2.02", "8-K 1.01", "4 sell", "4 buy"]
-    end = (datetime(2026, 10, 1, tzinfo=UTC) - datetime(2006, 1, 1, tzinfo=UTC)).days
-    company, days, token = poisson(
-        np.random.default_rng(9),
-        companies=40,
-        rates=[0.003, 0.008, 0.011, 0.004, 0.02, 0.005],
-        days=float(end),
-    )
-    start = datetime(2006, 1, 1, tzinfo=UTC).timestamp()
-    path.mkdir(parents=True)
-    np.savez_compressed(
-        path / "events.npz",
-        company=company.astype(np.int32),
-        time=(start + days * 86_400).astype(np.int64),
-        token=token.astype(np.int16),
-        role=np.where(token >= 4, 3, 0).astype(np.int8),
-        accession=np.arange(len(days)),
-    )
-    meta = {
-        "tokens": tokens,
-        "marks": {"role": ["UNKNOWN", "CEO", "CFO", "OFFICER", "DIRECTOR"]},
-        "splits": {
-            "start": "2006-01-01T00:00:00+00:00",
-            "end": "2026-10-01T00:00:00+00:00",
-            "validation_start": "2022-01-01T00:00:00+00:00",
-            "test_start": "2024-01-01T00:00:00+00:00",
-        },
-    }
-    (path / "meta.json").write_text(json.dumps(meta))
-
-
-def test_the_baselines_command(tmp_path: Path, poisson: Simulate) -> None:
-    _write_dataset(tmp_path / "dataset", poisson)
-    assert main(["--data-dir", str(tmp_path), "baselines", "--iterations", "3"]) == 0
-    models = tmp_path / "models"
+def test_the_baselines_command(data_dir: Path) -> None:
+    assert main(["--data-dir", str(data_dir), "baselines", "--iterations", "3"]) == 0
+    models = data_dir / "models"
     assert {p.name for p in models.iterdir()} == {
         "rate.npz",
         "calendar.npz",
@@ -222,8 +234,8 @@ def test_the_baselines_command(tmp_path: Path, poisson: Simulate) -> None:
     report = (models / "baselines.md").read_text()
     assert "## The gate" in report
     assert "## After a quiet hour, and within a burst" in report
-    assert "after a quiet hour is at most" in report
+    assert "NLL after a quiet hour, from one hour on: at most" in report
     # Scoring the saved models again gives the same numbers, keeping the fit's settings.
-    assert main(["--data-dir", str(tmp_path), "baselines", "--rescore"]) == 0
+    assert main(["--data-dir", str(data_dir), "baselines", "--rescore"]) == 0
     assert (models / "evaluation.json").read_text() == saved
     assert "| 4 sell |" in report

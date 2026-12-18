@@ -23,10 +23,12 @@ class CompanyRecord:
     exchange: str | None
 
 
-class UnknownTickersError(ValueError):
-    def __init__(self, tickers: Sequence[str]) -> None:
-        super().__init__(f"tickers not found in SEC's ticker map: {', '.join(tickers)}")
-        self.tickers = list(tickers)
+@dataclass(frozen=True)
+class Watchlist:
+    """The watchlist's CIKs, and the tickers SEC's map doesn't have."""
+
+    ciks: set[int]
+    unknown: list[str]
 
 
 def parse_company_tickers_exchange(document: dict[str, Any]) -> list[CompanyRecord]:
@@ -43,13 +45,30 @@ def parse_company_tickers_exchange(document: dict[str, Any]) -> list[CompanyReco
     ]
 
 
-def resolve_watchlist(records: Iterable[CompanyRecord], tickers: Sequence[str]) -> set[int]:
-    """CIKs for the watchlist tickers. Raises UnknownTickersError listing any that don't exist."""
+def resolve_watchlist(records: Iterable[CompanyRecord], tickers: Sequence[str]) -> Watchlist:
+    """CIKs for the watchlist tickers, and the tickers SEC's map doesn't have."""
     by_ticker = {r.ticker: r.cik for r in records}
-    unknown = [t for t in tickers if t not in by_ticker]
-    if unknown:
-        raise UnknownTickersError(unknown)
-    return {by_ticker[t] for t in tickers}
+    return Watchlist(
+        ciks={by_ticker[t] for t in tickers if t in by_ticker},
+        unknown=[t for t in tickers if t not in by_ticker],
+    )
+
+
+def watchlisted_under(session: Session, tickers: Sequence[str]) -> set[int]:
+    """CIKs of the companies already on the watchlist under these tickers.
+
+    SEC drops a ticker from its map when the company stops trading (taken private, merged away)
+    and when it changes ticker. Either way the company stays on the watchlist until someone edits
+    the file: one with a new ticker keeps filing under its CIK, and one that stopped trading
+    simply files nothing more. A typo matches no company, so it adds none.
+    """
+    if not tickers:
+        return set()
+    return set(
+        session.scalars(
+            sa.select(Company.cik).where(Company.on_watchlist, Company.ticker.in_(tickers))
+        )
+    )
 
 
 def sync_companies(

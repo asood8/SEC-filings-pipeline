@@ -681,3 +681,81 @@ groups:
           description: >-
             Filings were parsed and announced without a timeline score. The parser's log line
             "couldn't score ..." has the error. See the runbook, "Alert: Timeline scores failing".
+
+      # The daily company load (filings-discovery load-companies) found a watchlist ticker that
+      # SEC's ticker map doesn't have: a typo, or a company that stopped trading (taken private,
+      # merged away) or changed ticker. The rest of the list loaded, and a company already on the
+      # watchlist stays on it, so nothing is lost; the watchlist file needs the fix. The last 26
+      # hours hold the newest daily count only.
+      - uid: filings-watchlist-unknown-ticker
+        title: Watchlist ticker unknown
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                max(last_over_time(filings_watchlist_unknown_tickers[26h]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        dashboardUid: filings-pipeline
+        panelId: 39
+        labels:
+          severity: warning
+        annotations:
+          summary: A watchlist ticker isn't in SEC's ticker map
+          description: >-
+            The daily company load found {{ .Values.A.Value }} watchlist ticker(s) SEC doesn't
+            know. The load-companies job's log names them. See the runbook, "Alert: Watchlist
+            ticker unknown".
+
+      # As for R2 and Atlas: the check above can only fire if the company load runs. Only that
+      # job records the gauge.
+      - uid: filings-companies-not-loaded
+        title: Company list not loaded
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                count(last_over_time(filings_watchlist_unknown_tickers[7d]))
+                unless
+                count(last_over_time(filings_watchlist_unknown_tickers[50h]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: The company list hasn't loaded in two days
+          description: >-
+            The daily load-companies job hasn't finished a load for 50 hours, so new tickers and
+            watchlist changes aren't picked up (discovery still polls the companies it has).
+            Check the load-companies CronJob's runs and logs. See the runbook, "Alert: Company
+            list not loaded".

@@ -26,6 +26,8 @@ applying, reaching the cluster, Terraform state).
 - [Alert: Postgres backup shrank](#alert-postgres-backup-shrank)
 - [Alert: Earnings-call transcript overdue](#alert-earnings-call-transcript-overdue)
 - [Alert: Timeline scores failing](#alert-timeline-scores-failing)
+- [Alert: Watchlist ticker unknown](#alert-watchlist-ticker-unknown)
+- [Alert: Company list not loaded](#alert-company-list-not-loaded)
 - [Dead letters: inspect, fix, replay, trim](#dead-letters-inspect-fix-replay-trim)
 - [Deploys and rollbacks](#deploys-and-rollbacks)
 - [Pausing Argo CD for hands-on work](#pausing-argo-cd-for-hands-on-work)
@@ -308,6 +310,36 @@ have, say) fail every time; a database hiccup fails once. After fixing the cause
 missed filings again:
 `kubectl -n filings exec deploy/parser -- filings-timeline-score --days 7`. The alert clears an
 hour after the last failure.
+
+## Alert: Watchlist ticker unknown
+
+Warning. The daily company load (`load-companies`, 05:17 UTC) found a ticker in
+config/watchlist.toml that SEC's ticker map doesn't have. The rest of the list loaded as usual,
+and a company already on the watchlist under that ticker stays on it, so discovery keeps polling
+it until the file changes. Nothing is lost meanwhile.
+
+```
+kubectl -n filings logs job/<the newest load-companies job>   # "tickers not found in SEC's ticker map: ..."
+```
+
+Find out which of three it is (the company's page on sec.gov, or its latest 8-Ks):
+
+- **It stopped trading** (taken private, merged away): its last 8-Ks say so (items 2.01 and
+  3.01, a Form 25, a Form 15). Remove the ticker from the watchlist, with a line in the file's
+  header. AES left this way on 2026-12-02.
+- **It changed ticker:** put the new one in its place.
+- **A typo** in a ticker just added: fix it.
+
+The alert clears after the next daily load with the fixed file (or run `load-companies` by
+hand: `kubectl -n filings create job --from=cronjob/load-companies load-companies-now`).
+
+## Alert: Company list not loaded
+
+Warning. The daily `load-companies` job hasn't finished a load in 50 hours (it records the
+count above at the end of every load). Discovery still polls the companies it has; what waits
+is SEC's new tickers and any watchlist change. Look at its runs:
+`kubectl -n filings get jobs | grep load-companies`, then the failed one's log. SEC being down
+for a day is the usual cause, and the next run catches up.
 
 ## Dead letters: inspect, fix, replay, trim
 

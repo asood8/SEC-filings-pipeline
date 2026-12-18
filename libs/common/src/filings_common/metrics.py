@@ -233,6 +233,19 @@ SEC_THROTTLED = meter.create_counter(
     description="SEC 429 (Too Many Requests) responses: the rate limit is set too high.",
 )
 
+# --- The watchlist (filings-discovery load-companies, a daily job) ------------------------------
+
+WATCHLIST_UNKNOWN_VALUES = LatestValues()
+WATCHLIST_UNKNOWN_TICKERS = meter.create_observable_gauge(
+    "filings.watchlist.unknown_tickers",
+    callbacks=[WATCHLIST_UNKNOWN_VALUES.observe],
+    unit="{ticker}",
+    description=(
+        "Watchlist tickers missing from SEC's ticker map at the daily company load: a typo, or a "
+        "company that stopped trading or changed ticker. Counted once a day."
+    ),
+)
+
 # --- R2's free tier (filings-r2-usage, a daily job) ---------------------------------------------
 
 R2_FREE_TIER_VALUES = LatestValues()

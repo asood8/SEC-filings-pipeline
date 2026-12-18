@@ -13,6 +13,7 @@ from opentelemetry import trace
 from pymongo import MongoClient
 from sqlalchemy.orm import Session, sessionmaker
 
+from filings_common import metrics
 from filings_common.config import (
     DatabaseSettings,
     DocumentRetentionSettings,
@@ -27,10 +28,10 @@ from filings_common.mongo import TranscriptStore
 from filings_common.storage import object_store_from_settings
 from filings_common.telemetry import setup_telemetry
 from filings_discovery.companies import (
-    UnknownTickersError,
     parse_company_tickers_exchange,
     resolve_watchlist,
     sync_companies,
+    watchlisted_under,
 )
 from filings_discovery.config import DiscoverySettings
 from filings_discovery.job import backfill_exhibits, discover
@@ -96,16 +97,7 @@ def _run(command: str) -> int:
         with EdgarClient.from_settings(EdgarSettings(), redis_client) as edgar:
             if command == "load-companies":
                 with tracer.start_as_current_span("load companies"):
-                    records = parse_company_tickers_exchange(edgar.company_tickers_exchange())
-                    try:
-                        ciks = resolve_watchlist(records, tickers)
-                    except UnknownTickersError as exc:
-                        logger.error("%s", exc)
-                        return 2
-                    with sessions.begin() as session:
-                        count = sync_companies(session, records, ciks)
-                logger.info("loaded %d companies, %d on the watchlist", count, len(ciks))
-                return 0
+                    return _load_companies(edgar, sessions, tickers)
 
             store = object_store_from_settings(ObjectStoreSettings())
             if command == "fetch-exhibits":
@@ -135,6 +127,25 @@ def _run(command: str) -> int:
     finally:
         redis_client.close()
         engine.dispose()
+
+
+def _load_companies(edgar: EdgarClient, sessions: sessionmaker[Session], tickers: list[str]) -> int:
+    records = parse_company_tickers_exchange(edgar.company_tickers_exchange())
+    watchlist = resolve_watchlist(records, tickers)
+    with sessions.begin() as session:
+        ciks = watchlist.ciks | watchlisted_under(session, watchlist.unknown)
+        count = sync_companies(session, records, ciks)
+    logger.info("loaded %d companies, %d on the watchlist", count, len(ciks))
+    # The rest loaded all the same: the alert, not a failed run, asks for the edit.
+    metrics.WATCHLIST_UNKNOWN_VALUES.replace("load-companies", [(len(watchlist.unknown), {})])
+    if watchlist.unknown:
+        logger.error(
+            "tickers not found in SEC's ticker map: %s. A typo, or the company stopped trading or "
+            "changed ticker: fix or remove it in the watchlist (companies already on it stay on "
+            "it until then)",
+            ", ".join(watchlist.unknown),
+        )
+    return 0
 
 
 def _fetch_transcripts(settings: DiscoverySettings, sessions: sessionmaker[Session]) -> int:

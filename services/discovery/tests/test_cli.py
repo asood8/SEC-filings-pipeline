@@ -1,12 +1,18 @@
+import logging
 import os
 import signal
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
+import sqlalchemy as sa
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 
+from filings_common.db import Company, session_factory
+from filings_common.edgar import EdgarClient
 from filings_discovery import cli
 from filings_discovery.cli import main
 from filings_discovery.config import DiscoverySettings
@@ -99,3 +105,36 @@ def test_a_failed_transcript_site_does_not_fail_the_fetch_step(
     )
     settings = DiscoverySettings()
     assert cli._fetch_transcripts(settings, sessionmaker()) == 0
+
+
+class FakeEdgar:
+    def __init__(self, document: dict[str, Any]) -> None:
+        self.document = document
+
+    def company_tickers_exchange(self) -> dict[str, Any]:
+        return self.document
+
+
+@pytest.mark.integration
+def test_an_unknown_ticker_loads_the_rest_and_is_counted_for_the_alert(
+    clean_db: Engine,
+    company_tickers: dict[str, Any],
+    measured: Any,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    sessions = session_factory(clean_db)
+    edgar = cast(EdgarClient, FakeEdgar(company_tickers))
+    assert cli._load_companies(edgar, sessions, ["AAPL", "MSFT"]) == 0
+    assert measured.gauge("filings.watchlist.unknown_tickers") == {"": 0}
+
+    # SEC drops MSFT (taken private): the rest still loads, and Microsoft stays on the
+    # watchlist until the file changes.
+    company_tickers["data"] = [row for row in company_tickers["data"] if row[2] != "MSFT"]
+    company_tickers["data"].append([2000001, "New Listing Inc", "NEWCO", "NYSE"])
+    with caplog.at_level(logging.ERROR, logger="filings_discovery"):
+        assert cli._load_companies(edgar, sessions, ["AAPL", "MSFT", "NEWCO"]) == 0
+    assert "tickers not found in SEC's ticker map: MSFT." in caplog.text
+    assert measured.gauge("filings.watchlist.unknown_tickers") == {"": 1}
+    with sessions() as session:
+        on = set(session.scalars(sa.select(Company.cik).where(Company.on_watchlist)))
+    assert on == {320193, 789019, 2000001}

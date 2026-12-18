@@ -161,6 +161,10 @@ def test_the_model_hash_is_the_gates(timeline: Timeline, tmp_path: Path) -> None
     ("per_year", "text"),
     [
         (0.1, "about one every 10 years"),
+        (1 / 99.4, "about one every 99 years"),
+        (1 / 100, "less than one a century"),
+        (1 / 54_437_609, "less than one a century"),
+        (1e-300, "less than one a century"),
         (0.8, "about one a year"),
         (3.04, "about 3.0 a year"),
         (52, "about 52 a year"),
@@ -181,3 +185,18 @@ def test_reasons_name_the_event() -> None:
     assert score.reason("4 buy", 2.0, None, 3) == (
         "A Form 4 purchase: at that moment the model expected about 2.0 a year."
     )
+
+
+@pytest.mark.parametrize(
+    ("percentile", "text"),
+    [
+        (1.0, "more unusual than any of the company's 127 filings before"),
+        (0.996, "more unusual than 99% of the company's 127 filings before"),
+        (0.5, "more unusual than 50% of the company's 127 filings before"),
+        (0.29, "more unusual than 29% of the company's 127 filings before"),
+        (0.57, "more unusual than 57% of the company's 127 filings before"),
+        (0.0, "more unusual than 0% of the company's 127 filings before"),
+    ],
+)
+def test_how_unusual_is_rounded_down(percentile: float, text: str) -> None:
+    assert score.compared_with(percentile, 127) == text

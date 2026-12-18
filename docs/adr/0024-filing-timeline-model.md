@@ -656,7 +656,11 @@ goes out. Whatever reads the filing next (an alert filter, in phase 4) can read 
   with 127. Under 20 gives no percentile.
 - **The reason** says it in words: "An 8-K, item 3.02 (Unregistered Sales of Equity Securities):
   at that moment the model expected about one every 10 years, more unusual than 99% of the
-  company's 127 filings before." Each 8-K item counts as one of those filings.
+  company's 127 filings before." Each 8-K item counts as one of those filings. Rates rarer than
+  once a century read "less than one a century": the data covers 20 years, so a longer figure
+  is the model extrapolating (production's first scores included "one every 54,437,609 years").
+  The share is rounded down, and "any of" means every earlier filing really was less unusual
+  (2026-12-17).
 - **A Form 4's details** (who traded, how much) get their own surprise, given its type. It is
   saved, not yet used.
 - **Never in the way:** the score is written in a savepoint. A failure is logged, counted

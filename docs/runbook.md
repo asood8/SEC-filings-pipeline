@@ -307,9 +307,9 @@ kubectl -n filings logs deploy/parser | grep "couldn't score"   # the error, wit
 
 A filing's company events that the model can't read (a new event type the vocabulary doesn't
 have, say) fail every time; a database hiccup fails once. After fixing the cause, score the
-missed filings again:
-`kubectl -n filings exec deploy/parser -- filings-timeline-score --days 7`. The alert clears an
-hour after the last failure.
+missed filings again from the laptop, as in step 4 of
+[Timeline events: the seed, and scores](#timeline-events-the-seed-and-scores), with `--days 7`
+and without `--rescore`. The alert clears an hour after the last failure.
 
 ## Alert: Watchlist ticker unknown
 
@@ -946,8 +946,21 @@ To seed production, or seed again after a new insider data set:
    (no SEC calls, no events out):
    `kubectl -n filings exec deploy/parser -- filings-rebuild-key-fields --form-type 4`, then
    the same with `--form-type 4/A`.
-4. Score the filings parsed before (no SEC calls, no events out):
-   `kubectl -n filings exec deploy/parser -- filings-timeline-score --days 90`.
+4. Score the filings parsed before (no SEC calls, no events out), from the laptop through the
+   same port-forward, with the model's files from its release (the ones the parser image pins;
+   each score records the model's hash):
+
+   ```
+   gh release download timeline-model-1 -p config.json -p weights.npz -D ~/.cache/filings/timeline-model-1
+   TIMELINE_MODEL_DIR=~/.cache/filings/timeline-model-1 OPENBLAS_NUM_THREADS=1 \
+     uv run filings-timeline-score --days 90 --rescore
+   ```
+
+   `--rescore` replaces the scores the parser gave before the seed, from a timeline that was
+   still nearly empty. Not inside the parser's pod: a second process holding the model there
+   would pass the container's 256 MiB limit (the parser alone holds about 160 MiB). About 3.6
+   filings a second through the port-forward: 5,177 filings took 24 minutes on 2026-12-17
+   (5,153 scored, 24 without an earlier event, none failed).
 5. Close SSH again (set `ssh_ingress_cidr` back to null and apply).
 
 Check it:
@@ -962,7 +975,7 @@ SELECT f.form_type, count(*), avg(s.percentile) FROM timeline_scores s JOIN fili
 The parser scores each filing as it parses it. A score that fails is logged ("couldn't score
 ... with the timeline model") and counted in `filings_timeline_scores_total{filings_outcome="failed"}`;
 the filing goes on without one. Find the cause in the parser's logs, fix it, and score the
-missed ones again with `filings-timeline-score` (step 4).
+missed ones again with `filings-timeline-score` (step 4, without `--rescore`).
 
 Seeding after a new insider data set (the 2026q4 one, out in January 2027, fills the Forms 4
 filed before each company's first backfill): download into another data directory, so the

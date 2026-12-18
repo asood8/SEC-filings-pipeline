@@ -463,7 +463,9 @@ def test_a_topic_enum_and_the_brokers_topic_string_are_one_series(measured: Any)
 
 @pytest.mark.integration
 def test_lag_and_dlq_depth_from_redpanda(
-    kafka_bootstrap: str, next_message: Callable[[Consumer, float], Message]
+    kafka_bootstrap: str,
+    next_message: Callable[[Consumer, float], Message],
+    assign_when_ready: Callable[[Consumer, list[TopicPartition]], None],
 ) -> None:
     topic = f"test.{uuid.uuid4().hex[:8]}"
     dlq = f"{topic}.dlq"
@@ -476,7 +478,7 @@ def test_lag_and_dlq_depth_from_redpanda(
     first = make_consumer(kafka_bootstrap, group)
     second = make_consumer(kafka_bootstrap, group)
     try:
-        first.assign(partitions)
+        assign_when_ready(first, partitions)
         received = next_message(first, 10)
         assert received.offset() == 0
         lag = consumer_lag(first, timeout=10)
@@ -485,7 +487,7 @@ def test_lag_and_dlq_depth_from_redpanda(
 
         # A consumer that has received nothing yet counts from the group's committed offset where
         # there is one, and from the oldest message elsewhere: the same lag.
-        second.assign(partitions)
+        assign_when_ready(second, partitions)
         assert consumer_lag(second, timeout=10) == lag
         assert topic_depth(second, dlq, timeout=10) == 2
         assert topic_depth(second, f"{topic}.missing", timeout=10) is None
@@ -644,3 +646,47 @@ def test_next_message_fails_with_the_errors_it_saw(
 ) -> None:
     with pytest.raises(pytest.fail.Exception, match="UNKNOWN_TOPIC_OR_PART"):
         next_message(_Polled([_Event("UNKNOWN_TOPIC_OR_PART")]), 0.2)
+
+
+class CoordinatorLoading:
+    """A consumer whose group coordinator answers only on the third ask, as on a broker that has
+    just started."""
+
+    def __init__(self, error: int = KafkaError.NOT_COORDINATOR, answers_on: int = 3) -> None:
+        self.error = error
+        self.answers_on = answers_on
+        self.asked = 0
+        self.assigned: list[TopicPartition] | None = None
+
+    def committed(self, partitions: list[TopicPartition], timeout: float) -> list[TopicPartition]:
+        self.asked += 1
+        if self.asked < self.answers_on:
+            raise KafkaException(KafkaError(self.error))
+        return partitions
+
+    def assign(self, partitions: list[TopicPartition]) -> None:
+        assert self.asked >= self.answers_on, "assigned before the coordinator answered"
+        self.assigned = partitions
+
+
+def test_assigning_waits_for_a_new_groups_coordinator(
+    assign_when_ready: Callable[[Any, list[TopicPartition]], None],
+) -> None:
+    for error in (
+        KafkaError.NOT_COORDINATOR,
+        KafkaError.COORDINATOR_LOAD_IN_PROGRESS,
+        KafkaError._TIMED_OUT,
+    ):
+        consumer = CoordinatorLoading(error)
+        partitions = [TopicPartition("t", 0)]
+        assign_when_ready(consumer, partitions)
+        assert (consumer.asked, consumer.assigned) == (3, partitions)
+
+
+def test_assigning_fails_at_once_on_other_errors(
+    assign_when_ready: Callable[[Any, list[TopicPartition]], None],
+) -> None:
+    consumer = CoordinatorLoading(KafkaError.GROUP_AUTHORIZATION_FAILED)
+    with pytest.raises(KafkaException):
+        assign_when_ready(consumer, [TopicPartition("t", 0)])
+    assert (consumer.asked, consumer.assigned) == (1, None)

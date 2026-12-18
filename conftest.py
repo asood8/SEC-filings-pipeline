@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from sqlalchemy.engine import Engine, make_url
 
 if TYPE_CHECKING:
-    from confluent_kafka import Consumer, Message
+    from confluent_kafka import Consumer, Message, TopicPartition
     from opentelemetry.sdk.metrics.export import InMemoryMetricReader
     from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
     from pymongo.database import Database
@@ -203,6 +203,45 @@ def next_message() -> Callable[["Consumer", float], "Message"]:
         pytest.fail(f"no message within {timeout} s; error events: {errors or 'none'}")
 
     return poll
+
+
+# A new group's coordinator still loading, or moving: worth asking again.
+_COORDINATOR_NOT_READY = (
+    "NOT_COORDINATOR",
+    "COORDINATOR_LOAD_IN_PROGRESS",
+    "COORDINATOR_NOT_AVAILABLE",
+)
+
+
+@pytest.fixture
+def assign_when_ready() -> Callable[["Consumer", list["TopicPartition"]], None]:
+    """Assign partitions to a consumer of a new group once the group's coordinator answers.
+
+    assign() without offsets asks the group's coordinator for the committed ones, once. On a
+    broker that has just started (CI's), a new group's coordinator can still be loading: that
+    one lookup fails with NOT_COORDINATOR and the partitions wait for offsets that never come
+    (CI, 2026-12-17: one error event, then no message in 10 s). committed() asks the same
+    question and can be asked again, so it is asked until it answers, for up to 30 s.
+    """
+    from confluent_kafka import KafkaError, KafkaException
+
+    def assign(consumer: "Consumer", partitions: list["TopicPartition"]) -> None:
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                consumer.committed(partitions, timeout=5)
+                break
+            except KafkaException as exc:
+                error: KafkaError = exc.args[0]
+                retry = (
+                    error.name() in _COORDINATOR_NOT_READY or error.code() == KafkaError._TIMED_OUT
+                )
+                if not retry or time.monotonic() > deadline:
+                    raise
+                time.sleep(0.5)
+        consumer.assign(partitions)
+
+    return assign
 
 
 @pytest.fixture

@@ -305,6 +305,18 @@ following the branch. To check the first run: every job is green;
 shows that commit and the new tags. Then push a manifest-only change: its run skips the build and
 deploys with the same tags.
 
+### Each image runs once before it is published (2026-12-17)
+
+On 2026-12-17 the parser image built, passed every test, and deployed, then crash-looped at
+start: the app's user couldn't open the directory holding the timeline model, which the tests
+never looked at from inside the image. Since then each build runs its new image once, by
+digest, as the image's own user (`docker/smoke.py`, fed on stdin, so nothing extra goes into the
+image). Every command the image can run must import: the package's console scripts, and the
+API's app factory, which uvicorn starts. The parser must load its model. A failure stops the
+job, so the image is never tagged, published or deployed. Checked on the five deployed images
+(all pass) and on the parser image that crash-looped, which fails with the same
+`PermissionError` that production hit.
+
 ## Alternatives considered
 
 - **Committing the tags to `main`** (this ADR's first decision, 2026-10-07), with Argo CD

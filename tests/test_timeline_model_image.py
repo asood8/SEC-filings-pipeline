@@ -50,3 +50,8 @@ def test_the_parser_scores_with_the_model_in_its_image() -> None:
     (container,) = manifest["spec"]["template"]["spec"]["containers"]
     env = {e["name"]: e.get("value") for e in container["env"]}
     assert env["TIMELINE_MODEL_DIR"] == MODEL_DIR
+
+
+def test_the_image_smoke_test_loads_the_model_from_the_same_directory() -> None:
+    smoke = (ROOT / "docker" / "smoke.py").read_text()
+    assert f'MODEL_DIR = "{MODEL_DIR}"' in smoke

@@ -91,6 +91,20 @@ def test_it_builds_every_service_and_production_runs_them() -> None:
     assert len({str(image["newTag"]) for image in images}) == 1, "all from the same commit"
 
 
+def test_each_build_runs_as_its_own_user_before_it_is_published() -> None:
+    steps = _workflow()["jobs"]["build"]["steps"]
+    names = [step.get("name", step.get("uses", "")) for step in steps]
+    smoke = next(step for step in steps if step.get("name") == "Smoke-test the image")
+    built = next(i for i, step in enumerate(steps) if step.get("id") == "build")
+    saved = names.index("Save the digest for the merge job")
+    assert built < steps.index(smoke) < saved
+    assert smoke["env"]["DIGEST"] == "${{ steps.build.outputs.digest }}"
+    assert smoke["env"]["PACKAGE"] == "filings-${{ matrix.service }}"
+    assert smoke["run"] == (
+        'docker run --rm -i --entrypoint python "$IMAGE@$DIGEST" - "$PACKAGE" < docker/smoke.py'
+    )
+
+
 def test_it_runs_for_pushes_to_main_that_change_an_image_input_or_a_manifest() -> None:
     on = _workflow()[True]  # PyYAML reads the key `on` as the boolean true (YAML 1.1)
     assert on["push"]["branches"] == ["main"]

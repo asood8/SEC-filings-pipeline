@@ -15,7 +15,7 @@
 #              input (IMAGE_INPUTS). Its images are tagged sha-<short I>. If GHCR already has
 #              them (a push that changed only manifests), build and merge are skipped.
 #   2. build:  each service on a native runner per architecture (no emulation), pushed to GHCR
-#              by digest, without a tag.
+#              by digest, without a tag, then run once as its own user (docker/smoke.py).
 #   3. merge:  per service, the two builds become one multi-arch image tagged sha-<short I> and
 #              main.
 #   4. deploy: once CI has passed on S, commits S's manifests with the tags set to sha-<short I>,
@@ -240,6 +240,15 @@ jobs:
           cache-to: type=gha,scope=filings-${{ matrix.service }}-${{ matrix.arch }},mode=max
           provenance: mode=max
           sbom: true
+
+      # Run the new image as its own user before anything tags or deploys it: every command it
+      # can run imports, and the parser loads its timeline model (docker/smoke.py). Pushed by
+      # digest only, a failed image is never tagged, published, or deployed.
+      - name: Smoke-test the image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          PACKAGE: filings-${{ matrix.service }}
+        run: docker run --rm -i --entrypoint python "$IMAGE@$DIGEST" - "$PACKAGE" < docker/smoke.py
 
       - name: Save the digest for the merge job
         env:

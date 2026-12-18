@@ -690,6 +690,33 @@ Checked:
   - The parser's memory goes from about 85 MiB to about 150 MiB (scoring JPMorgan's filings,
     3,845 events), so its request goes from 128 to 160 MiB; the limit stays 256 MiB.
 
+### Phase 3 in production (2026-12-17)
+
+- **The seed** wrote 962,169 rows for the 500 watchlist companies in 7 minutes from the laptop
+  (959,773 from the dataset, 2,931 from the filing lists after 2026-10-01). Two companies
+  aren't in the dataset at all; ExxonMobil's new holding company is one. The table is 241 MB,
+  above the 210 MB estimate. The parser's Form 4 events were then filled in from MongoDB
+  (4,066 Form 4s, 18 Form 4/As).
+- **Scores:** the last 90 days, scored again once the history was in: 5,153 scored, 24 with
+  no earlier event, none failed. 8-Ks average the 77th percentile (13% at or above the 95th),
+  Form 4s the 49th (2.8%): the same pattern as on the dev database, so any threshold has to be
+  per form.
+- **An incident:** the first parser image with the model crash-looped for 80 minutes. `ADD
+  --chmod=0644` had made the model's directory 0644, which the app's user can't enter (#163).
+  Nothing was lost; filings waited in Kafka. Each built image now runs once as its own user
+  before it is published (ADR-0019).
+- **Memory:** the parser holds about 134 MiB of its own memory plus about 24 MiB of file
+  cache, within the 160 MiB request. A second process holding the model in its container would
+  pass the 256 MiB limit, so earlier filings are scored from the laptop (runbook).
+- **Companies off the watchlist:** the timeline table covers 523 companies, not 500. The
+  parser records a Form 4 under its issuer, as the dataset does, so a Form 4 that a watchlist
+  company files as an insider of another company adds an event to that company's timeline
+  (Bank of America in municipal funds, Berkshire Hathaway in Lennar or DaVita, Prudential in
+  its PGIM funds). Those events are right, and kept. But the seed covered only the watchlist,
+  so those timelines hold little more than these filings, and their scores have no percentile
+  (on the dev database: 7 such scores, none with one). **Phase 4 ranks filings by percentile,
+  never by surprise alone**: a surprise measured against a nearly empty history means nothing.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it

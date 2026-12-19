@@ -251,4 +251,86 @@ describe('CompanyPage', () => {
     expect(asked?.searchParams.get('ticker')).toBe('AAPL')
     expect(asked?.searchParams.get('limit')).toBe('1')
   })
+
+  const forecast = (forecasts: unknown[]) => ({
+    ticker: 'AAPL',
+    made_at: forecasts.length ? '2026-12-19T08:12:00Z' : null,
+    horizon_days: 90,
+    industry_group:
+      'Industrial and commercial machinery and computer equipment',
+    forecasts,
+  })
+
+  it('shows the forecasts of rare filings that passed the check', async () => {
+    mockApi({
+      '/companies/AAPL': apple,
+      '/companies/AAPL/insider-activity': () => insiderActivity(),
+      '/filings': () => ({ items: [], next_cursor: null }),
+      '/companies/AAPL/forecast': () =>
+        forecast([
+          {
+            type: 'NT 10-K',
+            filings: 'notices that an annual report will be late (NT 10-K)',
+            chance: 0.0371,
+            chance_text: '4%',
+            sentence:
+              'Notices that an annual report will be late (NT 10-K) followed filing timelines like this one within 90 days in 4% of cases.',
+            all_companies: 0.031,
+            all_companies_text: '3%',
+            industry: 0.012,
+            industry_text: '1%',
+            checked: {
+              since: '2024-01-01',
+              until: '2026-07-01',
+              forecasts: 50000,
+              observed: 410,
+              expected: 398.5,
+            },
+          },
+        ]),
+    })
+    renderRoute('/companies/AAPL')
+
+    const section = (
+      await screen.findByRole('heading', {
+        name: 'Rare filings in the next 90 days',
+      })
+    ).closest('section')!
+    const shown = within(section)
+    expect(
+      shown.getByText(
+        /followed filing timelines like this one within 90 days in 4% of cases/,
+      ),
+    ).toBeInTheDocument()
+    expect(section).toHaveTextContent(
+      "For comparison: 3% of all companies' 90-day stretches had one, and 1% of those of companies in its industry group (Industrial and commercial machinery and computer equipment).",
+    )
+    expect(section).toHaveTextContent(
+      'Checked on 50,000 forecasts from Jan 1, 2024 to Jul 1, 2026: they expected 399 such filings, and 410 came.',
+    )
+    expect(section).toHaveTextContent("aren't investment advice")
+    expect(
+      shown.getByRole('link', { name: 'How these are made' }),
+    ).toHaveAttribute('href', '/about#forecasts')
+  })
+
+  it('shows no forecasts while none passed the check', async () => {
+    const requests = mockApi({
+      '/companies/AAPL': apple,
+      '/companies/AAPL/insider-activity': () => insiderActivity(),
+      '/filings': () => ({ items: [], next_cursor: null }),
+      '/companies/AAPL/forecast': () => forecast([]),
+    })
+    renderRoute('/companies/AAPL')
+
+    await screen.findByRole('heading', { name: 'Apple Inc.' })
+    await waitFor(() =>
+      expect(
+        requests.some((url) => url.pathname === '/companies/AAPL/forecast'),
+      ).toBe(true),
+    )
+    expect(
+      screen.queryByRole('heading', { name: /Rare filings/ }),
+    ).not.toBeInTheDocument()
+  })
 })

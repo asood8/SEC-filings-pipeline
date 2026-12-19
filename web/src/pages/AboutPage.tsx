@@ -108,6 +108,32 @@ export function AboutPage() {
         get no score. Like everything here, it isn&apos;t investment advice.
       </p>
 
+      <h2 id="forecasts">Forecasts of rare filings</h2>
+      <p>
+        The same model also looks ahead. Each night it plays out many possible
+        next 90 days for each company, from its filings so far, and counts how
+        often a rare kind of filing comes up: a notice that a report will be
+        late, an 8-K saying past financial statements can&apos;t be relied on, a
+        change of auditor, a notice ending a stock&apos;s listing. The chances
+        are then adjusted to how often such filings really followed in earlier
+        years.
+      </p>
+      <p>
+        A company page shows them only for kinds of filing whose forecasts
+        passed a check on years the model never saw: enough cases, better than
+        counting the industry&apos;s past filings, close to the number that
+        really came, and able to tell likelier companies from less likely ones.
+        Each chance stands beside how often such a filing came for all companies
+        and for companies in the same industry group. Chances under 1% are shown
+        as &ldquo;under 1%&rdquo;.
+      </p>
+      <p>
+        A forecast describes filings, not what a company does or will do. A
+        chance of 5% means that 95 of every 100 timelines like it were followed
+        by no such filing. Forecasts are never sent as alerts, and companies
+        aren&apos;t ranked by them. They aren&apos;t investment advice.
+      </p>
+
       <h2>Limits</h2>
       <ul>
         <li>

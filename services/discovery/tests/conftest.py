@@ -26,6 +26,7 @@ def make_submissions() -> SubmissionsFactory:
             "cik": str(cik),
             "name": "Example Corp",
             "sicDescription": sic_description,
+            "sic": "3571" if sic_description else "",
             "filings": {
                 "recent": {
                     "accessionNumber": [f[0] for f in filings],

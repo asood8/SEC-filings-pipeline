@@ -311,6 +311,38 @@ missed filings again from the laptop, as in step 4 of
 [Timeline events: the seed, and scores](#timeline-events-the-seed-and-scores), with `--days 7`
 and without `--rescore`. The alert clears an hour after the last failure.
 
+## Alert: Timeline forecasts failing
+
+Warning. The nightly timeline-forecast job couldn't forecast one or more watchlist companies
+(ADR-0024, "Phase 5: forecasts"). The others were forecast; the ones that failed keep their last
+forecast, which the company page dates.
+
+```
+kubectl -n filings logs job/$(kubectl -n filings get jobs -l app.kubernetes.io/name=timeline-forecast \
+  --sort-by=.metadata.creationTimestamp -o name | tail -1 | cut -d/ -f2) | grep "couldn't forecast"
+```
+
+The same causes as a failing score: an event type the model doesn't know fails every night; a
+database hiccup fails once. After the fix, forecast the companies again by hand (see
+[Timeline forecasts](#timeline-forecasts)). It clears 26 hours after the failed run.
+
+## Alert: Timeline forecasts not made
+
+Warning. The timeline-forecast job reported in the last week but forecast no company in the
+last 50 hours: it didn't run, stopped before its first company (it refuses a calibration fitted
+for another model: "the calibration was fitted for the model ..." in its log), or died before
+its telemetry went out (out of memory, the 3-hour deadline). The company pages' forecasts are
+getting older but stay up, dated.
+
+```
+kubectl -n filings get cronjob timeline-forecast
+kubectl -n filings get jobs -l app.kubernetes.io/name=timeline-forecast
+kubectl -n filings describe job <the newest>   # OOMKilled, DeadlineExceeded, image pull
+```
+
+An OOM kill means the 160 MiB limit is too tight for a company's events: see
+[Timeline forecasts](#timeline-forecasts) for the memory it was measured at.
+
 ## Alert: Watchlist ticker unknown
 
 Warning. The daily company load (`load-companies`, 05:17 UTC) found a ticker in
@@ -982,6 +1014,40 @@ filed before each company's first backfill): download into another data director
 dataset the model was trained and gated on stays as it was:
 `uv run filings-timeline --data-dir ~/.cache/filings/timeline-2027q1 download`, then `build`
 and `seed` with the same `--data-dir`.
+
+## Timeline forecasts
+
+Each night at 08:10 UTC the timeline-forecast CronJob (parser image) forecasts every watchlist
+company's next 90 days from its `company_events`: the chance of at least one filing of each rare
+type, after the calibration in `libs/common/src/filings_common/timeline_forecast.json` (ADR-0024,
+"Phase 5: forecasts"). One row a company a day in `timeline_forecasts`, with the model's own
+numbers beside the calibrated ones; the job keeps 30 days and every quarter's first day's.
+Only the types in the calibration's `passed` list (those that passed the one check on the test
+years) are ever shown.
+
+Forecast companies again by hand (replaces today's rows; the same numbers for the same day):
+
+```
+kubectl -n filings create job --from=cronjob/timeline-forecast timeline-forecast-manual
+```
+
+or for a few companies, from the laptop through the port-forward of
+[Timeline events](#timeline-events-the-seed-and-scores):
+`TIMELINE_MODEL_DIR=~/.cache/filings/timeline-model-1 OPENBLAS_NUM_THREADS=1 uv run
+filings-timeline-forecast --cik 320193`.
+
+Memory and time, measured on the laptop with the dev database (99 companies, 2026-12-19):
+148 MiB at most with 32 samples drawn 8 at a time (`nightly.BATCH`; 32 at once reached 192 MiB,
+past the job's 160 MiB limit); the heaviest of the other 400 watchlist companies, traced from the
+bulk data, needs less than the heaviest dev one (Dell). About 3.6 seconds a company, half an hour
+for the watchlist on the laptop; longer on the VM. If a company ever needs more memory, lower
+`BATCH` before raising the limit: the VM's memory budget has about 150 MiB to spare
+(tests/test_k8s_manifests.py).
+
+A new model needs a new calibration: `filings-timeline forecast-check` on the validation years
+with its weights, then the test years once (with the owner's OK, as for the gate), and the new
+`timeline_forecast.json` in the same change as the model. The job refuses a calibration fitted for
+another model.
 
 ## Once a year: k3s certificates
 

@@ -9,6 +9,7 @@ dependencies = ["filings-common", "filings-timeline"]
 filings-parser = "filings_parser.cli:main"
 filings-rebuild-key-fields = "filings_parser.rebuild:main"
 filings-timeline-score = "filings_parser.scoring:main"
+filings-timeline-forecast = "filings_parser.forecasts:main"
 
 [tool.uv.sources]
 filings-common = { workspace = true }

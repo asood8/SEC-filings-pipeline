@@ -31,7 +31,7 @@ import numpy as np
 
 from filings_timeline import features
 from filings_timeline.features import ANNUAL, DEREGISTRATION, PROXY, QUARTERLY, RECENT_DAYS
-from filings_timeline.inference import NumpyModel
+from filings_timeline.inference import Memory, NumpyModel
 from filings_timeline.timeline import Timeline
 from filings_timeline.vocab import INSIDER_FORMS
 
@@ -114,12 +114,17 @@ class Forecaster:
         targets: Sequence[str] = TARGETS,
         samples: int = 32,
         max_events: int = 512,
+        batch: int | None = None,
     ):
+        """`batch`: how many samples are drawn together (all of them by default). Fewer use
+        less memory (the added events' keys and values grow with samples x events) and more
+        time; the forecast's distribution is the same."""
         config = model.config
         self.model = model
         self.tokens = config.tokens
         self.samples = samples
         self.max_events = max_events
+        self.batch = min(batch or samples, samples)
         unknown = [t for t in targets if t not in self.tokens]
         if unknown:
             raise ValueError(f"the model has no type {unknown}")
@@ -147,16 +152,54 @@ class Forecaster:
         if end <= s:
             return None
         every = features.compute(timeline) if inputs is None else inputs
-        model, config, n = self.model, self.model.config, self.samples
+        model, config = self.model, self.model.config
         begin = max(s, end - config.context)
         window = {name: values[begin:end] for name, values in every.items()}
-        hidden, memory = model.remember(window, timeline.days[begin:end], samples=n)
+        hidden, prefix = model.remember(window, timeline.days[begin:end], samples=0)
 
         history = s + feature_history(timeline.days[s:end], timeline.tokens, timeline.token[s:end])
-        base_days, base_token = timeline.days[history], timeline.token[history]
-        base_marks = {name: values[history] for name, values in timeline.marks.items()}
+        base = (
+            timeline.days[history],
+            timeline.token[history],
+            {name: values[history] for name, values in timeline.marks.items()},
+        )
+        exposure, counts, kept = [], [], []
+        stopped = 0
+        for first in range(0, self.samples, self.batch):
+            n = min(self.batch, self.samples - first)
+            got = self._simulate(
+                timeline, end, cutoff, horizon, rng, hidden[-1:], prefix.take(np.arange(n)), base
+            )
+            exposure.append(got[0])
+            counts.append(got[1])
+            stopped += got[2]
+            if paths:
+                kept.extend(got[3])
+        every_exposure, every_count = np.concatenate(exposure), np.concatenate(counts)
+        probability = np.where(
+            self.target,
+            1 - np.exp(-every_exposure).mean(axis=0),
+            (every_count > 0).mean(axis=0),
+        )
+        expected = np.where(self.target, every_exposure.mean(axis=0), every_count.mean(axis=0))
+        return Forecast(probability, expected, self.samples, stopped, tuple(kept))
 
-        last = np.repeat(hidden[-1:], n, axis=0)
+    def _simulate(
+        self,
+        timeline: Timeline,
+        end: int,
+        cutoff: float,
+        horizon: float,
+        rng: np.random.Generator,
+        hidden: np.ndarray,
+        memory: Memory,
+        base: tuple[np.ndarray, np.ndarray, Mapping[str, np.ndarray]],
+    ) -> tuple[np.ndarray, np.ndarray, int, list[tuple[np.ndarray, np.ndarray]]]:
+        """One batch of `memory.samples` futures: each sample's summed target intensity, its
+        counts of the other types, how many were stopped at the cap, and the paths drawn."""
+        model, config, n = self.model, self.model.config, memory.samples
+        base_days, base_token, base_marks = base
+        last = np.repeat(hidden, n, axis=0)
         log_rate = model.log_hazard(last)
         last_day = np.full(n, timeline.days[end - 1])
         last_token = np.full(n, timeline.token[end - 1])
@@ -242,19 +285,11 @@ class Forecaster:
             since = np.zeros(len(ids))
             active = ids
 
-        probability = np.where(
-            self.target, 1 - np.exp(-exposure).mean(axis=0), (counts > 0).mean(axis=0)
-        )
-        expected = np.where(self.target, exposure.mean(axis=0), counts.mean(axis=0))
-        kept = (
-            tuple(
-                (added_days[i, : drawn_count[i]].copy(), added_token[i, : drawn_count[i]].copy())
-                for i in range(n)
-            )
-            if paths
-            else ()
-        )
-        return Forecast(probability, expected, n, stopped, kept)
+        drawn_paths = [
+            (added_days[i, : drawn_count[i]].copy(), added_token[i, : drawn_count[i]].copy())
+            for i in range(n)
+        ]
+        return exposure, counts, stopped, drawn_paths
 
     def _inputs(
         self,

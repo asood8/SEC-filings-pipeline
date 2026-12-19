@@ -118,6 +118,12 @@ TIMELINE_SCORES = meter.create_counter(
     "unscored (no earlier event in the company's timeline, or no event at all) or failed "
     "(the filing went on without a score).",
 )
+TIMELINE_FORECASTS = meter.create_counter(
+    "filings.timeline.forecasts",
+    unit="{company}",
+    description="Watchlist companies the nightly job forecast with the timeline model, by "
+    "outcome: forecast, no history (no events yet) or failed.",
+)
 FILINGS_READY = meter.create_counter(
     "filings.ready",
     unit="{filing}",

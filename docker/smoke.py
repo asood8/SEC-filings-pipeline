@@ -6,8 +6,10 @@ The Images workflow runs it on each build before anything tags or deploys the im
 
 It checks that the user isn't root, that every command the image can run imports (the package's
 console scripts, and the API's app factory, which uvicorn starts), and that the parser loads
-its timeline model the way the parser does at start. On 2026-12-17 the parser crash-looped
-because the app's user couldn't open that model's directory; every other check had passed.
+its timeline model the way the parser does at start, and that the nightly forecast job's
+calibration (filings_common/timeline_forecast.json) was fitted for that model. On 2026-12-17 the
+parser crash-looped because the app's user couldn't open that model's directory; every other
+check had passed.
 """
 
 import importlib
@@ -47,6 +49,10 @@ def main(package: str) -> None:
         model_dir = Path(os.environ.get("TIMELINE_MODEL_DIR", MODEL_DIR))
         TimelineScoring(model_dir)
         print(f"{package}: the timeline model in {model_dir} loads")
+        from filings_timeline.nightly import Calibration, Nightly
+
+        Nightly(model_dir, Calibration.load())  # refuses a calibration for another model
+        print(f"{package}: the forecast calibration fits that model")
     print(f"{package}: ok as uid {os.getuid()}")
 
 

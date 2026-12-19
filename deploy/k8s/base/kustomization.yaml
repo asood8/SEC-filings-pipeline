@@ -33,6 +33,7 @@ resources:
   - postgres-backup.yaml
   - r2-usage.yaml
   - atlas-usage.yaml
+  - timeline-forecast.yaml
   - oci-inventory.yaml
   - cloudflared.yaml
   - otel-collector.yaml

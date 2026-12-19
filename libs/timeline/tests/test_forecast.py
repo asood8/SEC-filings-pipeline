@@ -63,11 +63,11 @@ def test_the_intensity_is_followed_through_its_ranges(timeline: Timeline) -> Non
     assert got.expected[timeline.tokens.index("8-K 1.01")] == pytest.approx(expected, rel=1e-9)
 
 
-def test_futures_stop_at_the_most_events(timeline: Timeline) -> None:
+@pytest.mark.parametrize("batch", [None, 3])  # 3: batches of 3, 3 and 1
+def test_futures_stop_at_the_most_events(timeline: Timeline, batch: int | None) -> None:
     model = fixed_rates(timeline, {"4 sell": 1000.0})
-    got = Forecaster(model, targets=["8-K 1.01"], samples=7, max_events=5).forecast(
-        timeline, 0, timeline.days[100], 90.0, np.random.default_rng(3)
-    )
+    forecaster = Forecaster(model, targets=["8-K 1.01"], samples=7, max_events=5, batch=batch)
+    got = forecaster.forecast(timeline, 0, timeline.days[100], 90.0, np.random.default_rng(3))
     assert got is not None
     assert got.stopped == 7
     assert got.expected[timeline.tokens.index("4 sell")] == 5
@@ -149,3 +149,27 @@ def test_only_an_8ks_items_come_at_the_same_moment(
     else:
         assert (gaps > 0).all()
         assert (gaps < 1 / 1440).mean() > 0.6
+
+
+def test_batches_change_the_draws_not_the_forecast(timeline: Timeline) -> None:
+    model = random_model(timeline, seed=3, max_log_rate=-4.0)
+    company = 4
+    cutoff = timeline.days[int(timeline.starts[company]) + 40] + 0.5
+
+    def forecast(batch: int | None, samples: int, seed: int) -> np.ndarray:
+        forecaster = Forecaster(model, targets=["8-K 1.01"], samples=samples, batch=batch)
+        got = forecaster.forecast(timeline, company, cutoff, 90.0, np.random.default_rng(seed))
+        assert got is not None
+        assert got.samples == samples
+        return np.concatenate([got.probability, got.expected, [got.stopped]])
+
+    # One batch of all the samples is the forecast drawn all together, draw for draw.
+    assert np.array_equal(forecast(None, 12, 0), forecast(12, 12, 0))
+    assert np.array_equal(forecast(None, 12, 0), forecast(40, 12, 0))
+    # Smaller batches (the last one short) draw other futures from the same distribution.
+    together, batched = forecast(None, 600, 1), forecast(7, 600, 2)
+    assert not np.array_equal(together, batched)
+    types = timeline.types
+    # Each chance's sampling error is at most sqrt(0.25 / 600) = 0.02, so a difference's is at
+    # most 0.029: 0.08 is almost three of them.
+    np.testing.assert_allclose(batched[:types], together[:types], atol=0.08)

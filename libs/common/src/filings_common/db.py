@@ -86,6 +86,7 @@ class Company(Base):
     # SEC's description of the company's SIC code ("Electronic Computers"), from the submissions
     # API that discovery reads anyway; NULL until discovery has polled the company.
     industry: Mapped[str | None]
+    sic: Mapped[str | None]  # the SIC code itself ("3571"), from the same API
     on_watchlist: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=sa.func.now(), onupdate=sa.func.now()
@@ -515,6 +516,27 @@ class TimelineScore(Base):
     # (filings_common.unusual), so changes of wording reach every score.
     reason: Mapped[str]
     scored_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
+
+
+class TimelineForecast(Base):
+    """A company's forecast by the timeline model (ADR-0024, phase 5; filings_timeline.nightly):
+    for each rare type, the chance of at least one in the 90 days from `made_at`, after the
+    calibration fitted on the validation years, and the model's own (`raw`). One row a company
+    a day; the nightly job keeps the last 30 days and each quarter's first, to compare with what
+    followed."""
+
+    __tablename__ = "timeline_forecasts"
+
+    cik: Mapped[int] = mapped_column(
+        sa.BigInteger, sa.ForeignKey("companies.cik", ondelete="CASCADE"), primary_key=True
+    )
+    made_on: Mapped[date] = mapped_column(primary_key=True)
+    made_at: Mapped[datetime]
+    model_sha256: Mapped[str]
+    method_version: Mapped[int]
+    probabilities: Mapped[dict[str, float]] = mapped_column(JSONB)
+    raw: Mapped[dict[str, float]] = mapped_column(JSONB)
+    stopped: Mapped[int] = mapped_column(server_default="0")  # samples cut short at the cap
 
 
 class User(Base):

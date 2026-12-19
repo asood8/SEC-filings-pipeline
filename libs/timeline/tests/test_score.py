@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from filings_common import unusual
 from filings_timeline import features, inference, score
 from filings_timeline.timeline import YEAR_DAYS, Timeline, Window
 from filings_timeline.vocab import START
@@ -157,46 +158,18 @@ def test_the_model_hash_is_the_gates(timeline: Timeline, tmp_path: Path) -> None
     assert score.MODEL_FILES == gate.MODEL_FILES
 
 
-@pytest.mark.parametrize(
-    ("per_year", "text"),
-    [
-        (0.1, "about one every 10 years"),
-        (1 / 99.4, "about one every 99 years"),
-        (1 / 100, "less than one a century"),
-        (1 / 54_437_609, "less than one a century"),
-        (1e-300, "less than one a century"),
-        (0.8, "about one a year"),
-        (3.04, "about 3.0 a year"),
-        (52, "about 52 a year"),
-        (1100, "about 3 a day"),
-    ],
-)
-def test_expected_rates_in_words(per_year: float, text: str) -> None:
-    assert score.expected_rate(per_year) == text
+def test_the_wording_counts_years_as_the_timeline_does() -> None:
+    assert unusual.YEAR_DAYS == YEAR_DAYS
 
 
-def test_reasons_name_the_event() -> None:
-    assert score.reason("8-K 5.02", 0.25, 0.97, 127) == (
-        "An 8-K, item 5.02 (Departure of Directors or Certain Officers; Election of Directors; "
-        "Appointment of Certain Officers; Compensatory Arrangements of Certain Officers): at "
-        "that moment the model expected about one every 4 years, more unusual than 97% of the "
-        "company's 127 filings before."
+def test_the_saved_reason_is_the_shared_wording(timeline: Timeline, tmp_path: Path) -> None:
+    """The API words scores when they're read (filings_common.unusual); the parser's saved text
+    says the same."""
+    scorer = score.Scorer(saved_model(timeline, tmp_path / "model", context=64), vocabulary=None)
+    events = company_events(timeline, 0)
+    result = scorer.score(events, f"acc-{int(timeline.starts[0]) + len(events) - 1}")
+    assert result is not None
+    assert result.percentile is not None
+    assert result.reason == unusual.reason(
+        result.token, result.expected_per_year, result.percentile, result.compared_with
     )
-    assert score.reason("4 buy", 2.0, None, 3) == (
-        "A Form 4 purchase: at that moment the model expected about 2.0 a year."
-    )
-
-
-@pytest.mark.parametrize(
-    ("percentile", "text"),
-    [
-        (1.0, "more unusual than any of the company's 127 filings before"),
-        (0.996, "more unusual than 99% of the company's 127 filings before"),
-        (0.5, "more unusual than 50% of the company's 127 filings before"),
-        (0.29, "more unusual than 29% of the company's 127 filings before"),
-        (0.57, "more unusual than 57% of the company's 127 filings before"),
-        (0.0, "more unusual than 0% of the company's 127 filings before"),
-    ],
-)
-def test_how_unusual_is_rounded_down(percentile: float, text: str) -> None:
-    assert score.compared_with(percentile, 127) == text

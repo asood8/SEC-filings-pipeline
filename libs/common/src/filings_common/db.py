@@ -511,6 +511,8 @@ class TimelineScore(Base):
     percentile: Mapped[float | None]  # None with fewer than 20 earlier events to compare with
     compared_with: Mapped[int]
     details_surprise: Mapped[float | None]  # nats, Form 3/4/5 details given the type
+    # As the parser worded it. The API words the numbers again when they're read
+    # (filings_common.unusual), so changes of wording reach every score.
     reason: Mapped[str]
     scored_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
 

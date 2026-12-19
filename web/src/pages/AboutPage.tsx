@@ -124,8 +124,10 @@ export function AboutPage() {
         counting the industry&apos;s past filings, close to the number that
         really came, and able to tell likelier companies from less likely ones.
         Each chance stands beside how often such a filing came for all companies
-        and for companies in the same industry group. Chances under 1% are shown
-        as &ldquo;under 1%&rdquo;.
+        and for companies in the same industry group, and beside how the check
+        went for that kind of filing. The likeliest come first. Chances under 1%
+        are shown as &ldquo;under 1%&rdquo;, and are folded away until asked
+        for.
       </p>
       <p>
         A forecast describes filings, not what a company does or will do. A

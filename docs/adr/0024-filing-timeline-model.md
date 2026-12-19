@@ -872,7 +872,8 @@ for a busy company (the drawn events' keys and values grow with futures times ev
 they're drawn 8 at a time, the same draws in distribution, and events are read as plain rows:
 148 MiB at most on the dev database, under the job's 160 MiB limit; the heaviest of the other
 400 watchlist companies (traced from the bulk data) needs less than the heaviest dev one. Time:
-about 3.6 seconds a company on the laptop, half an hour for the watchlist. Alerts: "Timeline
+94 seconds for the 99 dev companies, the heaviest filers, on an idle laptop (146 MiB), so under
+10 minutes for the watchlist; longer on the VM. Alerts: "Timeline
 forecasts failing" (a company failed) and "Timeline forecasts not made" (no company forecast in
 50 hours), dashboard panel 40.
 

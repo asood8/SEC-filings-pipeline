@@ -782,7 +782,7 @@ share of all companies' 90-day stretches with one (5 years before), the share in
 SIC major group (pulled toward all, weight 50 stretches), and the company's own last 12
 quarters (pulled toward its group's share, weight 4).
 
-**The check, proposed** (the same practice as the gate: written down before the test years are
+**The check** (the same practice as the gate: written down before the test years were
 seen, run once, logged in `models/forecast-log.jsonl`; another calibration or model needs
 `--again REASON`). A type's forecasts are shown only if, on the test years (2024 on), it had at
 least 20 filings, the forecasts' log loss is below the industry share's, observed over expected
@@ -818,13 +818,51 @@ and judged on 2023, 15 of 21 types pass:
 The model's log loss is below the industry share's for every type, and it ranks companies
 better than their own past for every type with events. Its weak point is level: a year's shift
 moves rare types' counts more than the model can know (8-K 1.03's forecasts, shifted to fit 2022,
-expected 45 filings in 2023, and 90 came). The test years have not been looked at: running the check waits for
-the owner's OK.
+expected 45 filings in 2023, and 90 came).
+
+**The check's result** (2026-12-19, run once with the owner's OK; the log's one entry). 68,958
+forecasts at the starts of the 11 quarters from 2024-01-01 to 2026-07-01, with the calibration
+fitted on both validation years, 97 minutes on 8 laptop cores (no training). 20 of 21 types
+pass and are shown:
+
+| Type | Had one | Expected | Observed / expected (industry's) | Skill over industry | AUC (own past's) | Passes |
+|---|---:|---:|---:|---:|---:|---|
+| NT 10-K | 1840 | 2100.3 | 0.88 (1.06) | 43.9% | 0.955 (0.761) | yes |
+| NT 10-Q | 3031 | 3018.8 | 1.00 (0.85) | 39.4% | 0.937 (0.852) | yes |
+| 10-K/A | 1875 | 1915.0 | 0.98 (0.94) | 16.3% | 0.824 (0.645) | yes |
+| 10-Q/A | 559 | 861.8 | 0.65 (0.57) | 10.1% | 0.765 (0.630) | yes |
+| 8-K 1.02 | 2374 | 2359.7 | 1.01 (1.03) | 8.6% | 0.743 (0.614) | yes |
+| 8-K 1.03 | 233 | 247.6 | 0.94 (1.16) | 29.0% | 0.912 (0.703) | yes |
+| 8-K 2.04 | 358 | 381.9 | 0.94 (1.11) | 12.3% | 0.810 (0.635) | yes |
+| 8-K 2.05 | 713 | 852.5 | 0.84 (1.09) | 4.2% | 0.773 (0.789) | yes |
+| 8-K 2.06 | 155 | 143.2 | 1.08 (0.93) | 3.8% | 0.728 (0.668) | yes |
+| 8-K 3.01 | 3945 | 4511.0 | 0.87 (1.33) | 28.4% | 0.894 (0.783) | yes |
+| 8-K 4.01 | 1768 | 1506.7 | 1.17 (1.19) | 9.8% | 0.770 (0.623) | yes |
+| 8-K 4.02 | 414 | 414.8 | 1.00 (0.54) | 14.1% | 0.789 (0.614) | yes |
+| 8-K 5.01 | 1031 | 884.9 | 1.17 (0.98) | 19.0% | 0.838 (0.547) | yes |
+| DEFC14A | 100 | 111.1 | 0.90 (1.07) | 32.9% | 0.916 (0.674) | yes |
+| DFAN14A | 267 | 297.8 | 0.90 (1.03) | 23.6% | 0.834 (0.729) | yes |
+| PX14A6G | 419 | 539.2 | 0.78 (1.07) | 30.7% | 0.948 (0.861) | yes |
+| 15-12B | 0 | 133.2 | 0.00 (0.00) | 60.7% | - (-) | no: enough events, ranks well |
+| 15-12G | 1052 | 1013.3 | 1.04 (1.78) | 28.2% | 0.869 (0.505) | yes |
+| 15-15D | 50 | 49.2 | 1.02 (0.86) | 6.8% | 0.748 (0.556) | yes |
+| 25-NSE | 1406 | 1647.0 | 0.85 (1.05) | 24.7% | 0.864 (0.551) | yes |
+| 25 | 195 | 200.4 | 0.97 (1.20) | 8.4% | 0.755 (0.518) | yes |
+
+With the shift fitted on both years, levels were closer than in 2023: 17 of the 20 within 0.85
+to 1.18. The weak spots, as the rules allow them: 10-Q/A passes only by being no further off
+than the industry share (its forecasts expected 862 filings and 559 came; the share's were off
+by more, 0.57); PX14A6G's expected 539 and 419 came, and 8-K 2.05's 853 and 713. 8-K 2.05 is the one type the company's own past
+ranks better (AUC 0.789 against 0.773), and its and 8-K 2.06's gains over the industry share are
+small (4.2%, 3.8%). 15-12B fails with no filings: SEC's own submissions data has almost none
+after 2022 (in 40,000 companies' files, 64 in 2021, 19 in 2022, none since), while 15-12G and
+15-15D go on, so the model, which saw about 230 a year until 2021, still expects them. It isn't
+shown.
 
 **In production** (the timeline-forecast CronJob, 08:10 UTC, parser image; `filings_timeline.
 nightly`, `filings-timeline-forecast`). Each watchlist company's forecast from its
 `company_events` before the run, calibrated by `filings_common/timeline_forecast.json` (the
-validation file, `passed` added by the check), into `timeline_forecasts`: one row a company a
+validation file with the check's results and its `passed` list), into `timeline_forecasts`: one row a company a
 day, the calibrated and the model's own chances for all 21 types, 30 days kept plus each
 quarter's first day's, to compare later with what came. Repeatable (its random draws are seeded
 by company and day). It refuses a calibration fitted for another model, and the image's smoke
@@ -839,7 +877,7 @@ forecasts failing" (a company failed) and "Timeline forecasts not made" (no comp
 50 hours), dashboard panel 40.
 
 **Shown** (`filings_common.forecasts`, `GET /companies/{ticker}/forecast`, the company page,
-the About page), by the rules above: only the passed types, nothing until the check has run; as
+the About page), by the rules above: only the 20 types that passed; as
 filings ("8-Ks reporting item 4.02 (...) followed filing timelines like this one within 90 days
 in 2% of cases"); beside the shares for all companies and the industry group; with the check's
 numbers for the type; "under 1%" below 1%; by company only, never in alerts.

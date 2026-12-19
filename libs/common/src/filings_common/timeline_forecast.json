@@ -3952,5 +3952,558 @@
   "quarters": 132750,
   "since": "2021-09-30",
   "until": "2026-10-01"
- }
+ },
+ "tested_on": {
+  "since": "2024-01-01",
+  "until": "2026-10-01"
+ },
+ "test": [
+  {
+   "type": "NT 10-K",
+   "forecasts": 68958,
+   "observed": 1840,
+   "expected": 2100.330213344032,
+   "observed_over_expected": 0.8760527217624755,
+   "industry_observed_over_expected": 1.0616631008491821,
+   "log_loss": {
+    "model": 0.06805253236602483,
+    "all companies": 0.12309185386451166,
+    "industry": 0.12125108315214483,
+    "own past": 0.11278002482408936
+   },
+   "skill_over_industry": 0.43874701489773005,
+   "auc": 0.9546033381183302,
+   "auc_own_past": 0.7612382499284194,
+   "shift": 0.4141591054204062,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "NT 10-Q",
+   "forecasts": 68958,
+   "observed": 3031,
+   "expected": 3018.8299705447066,
+   "observed_over_expected": 1.0040313729405228,
+   "industry_observed_over_expected": 0.8461998853948579,
+   "log_loss": {
+    "model": 0.1071807446736929,
+    "all companies": 0.18085887532323736,
+    "industry": 0.17679158378821982,
+    "own past": 0.13960220956568076
+   },
+   "skill_over_industry": 0.39374520903616295,
+   "auc": 0.9373888854411454,
+   "auc_own_past": 0.852154806038854,
+   "shift": 0.2160100319212813,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "10-K/A",
+   "forecasts": 68958,
+   "observed": 1875,
+   "expected": 1915.0330473376252,
+   "observed_over_expected": 0.9790953751982081,
+   "industry_observed_over_expected": 0.9419391852713511,
+   "log_loss": {
+    "model": 0.10407368361722207,
+    "all companies": 0.12487060355304608,
+    "industry": 0.12434935725771483,
+    "own past": 0.12796290929252815
+   },
+   "skill_over_industry": 0.16305410890440952,
+   "auc": 0.8242787949256891,
+   "auc_own_past": 0.6446641881450342,
+   "shift": -0.3184236544412908,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "10-Q/A",
+   "forecasts": 68958,
+   "observed": 559,
+   "expected": 861.812598247577,
+   "observed_over_expected": 0.6486328943632053,
+   "industry_observed_over_expected": 0.5670149343946972,
+   "log_loss": {
+    "model": 0.04369384358403062,
+    "all companies": 0.04862163993054583,
+    "industry": 0.04858220007053756,
+    "own past": 0.050380569947184116
+   },
+   "skill_over_industry": 0.10062031936407634,
+   "auc": 0.7650690893727563,
+   "auc_own_past": 0.6296869146812213,
+   "shift": -0.4074272022974224,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "8-K 1.02",
+   "forecasts": 68958,
+   "observed": 2374,
+   "expected": 2359.719096727366,
+   "observed_over_expected": 1.006051950544639,
+   "industry_observed_over_expected": 1.028247802840962,
+   "log_loss": {
+    "model": 0.13551372157550337,
+    "all companies": 0.14982628233383372,
+    "industry": 0.1483220818195848,
+    "own past": 0.15846542552846893
+   },
+   "skill_over_industry": 0.08635504630835211,
+   "auc": 0.7427255774413853,
+   "auc_own_past": 0.6135255600263619,
+   "shift": -0.26810805416894995,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "8-K 1.03",
+   "forecasts": 68958,
+   "observed": 233,
+   "expected": 247.62780680810977,
+   "observed_over_expected": 0.9409282543965466,
+   "industry_observed_over_expected": 1.1590854304542755,
+   "log_loss": {
+    "model": 0.016646281280163853,
+    "all companies": 0.02262459002619735,
+    "industry": 0.023448568342851184,
+    "own past": 0.021794519640934425
+   },
+   "skill_over_industry": 0.2900939180263924,
+   "auc": 0.9115366805252632,
+   "auc_own_past": 0.7031440539439234,
+   "shift": -0.2454039845411708,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "8-K 2.04",
+   "forecasts": 68958,
+   "observed": 358,
+   "expected": 381.91903499303965,
+   "observed_over_expected": 0.9373714510106165,
+   "industry_observed_over_expected": 1.1077082033011612,
+   "log_loss": {
+    "model": 0.028692637325902992,
+    "all companies": 0.03251706182461504,
+    "industry": 0.03270703056121639,
+    "own past": 0.03363824924593597
+   },
+   "skill_over_industry": 0.12273793023795987,
+   "auc": 0.8101066420183397,
+   "auc_own_past": 0.6354238195677313,
+   "shift": -0.08368004625816598,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "8-K 2.05",
+   "forecasts": 68958,
+   "observed": 713,
+   "expected": 852.4874815262128,
+   "observed_over_expected": 0.8363759180645237,
+   "industry_observed_over_expected": 1.0894912582176794,
+   "log_loss": {
+    "model": 0.05244485346248153,
+    "all companies": 0.0576234055833891,
+    "industry": 0.05472759545192314,
+    "own past": 0.05455866179747316
+   },
+   "skill_over_industry": 0.04171098639710824,
+   "auc": 0.7725136941123666,
+   "auc_own_past": 0.7885446349402989,
+   "shift": 0.26149472657557954,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "8-K 2.06",
+   "forecasts": 68958,
+   "observed": 155,
+   "expected": 143.16565988641597,
+   "observed_over_expected": 1.0826618626489977,
+   "industry_observed_over_expected": 0.9289985444046327,
+   "log_loss": {
+    "model": 0.015222148486837169,
+    "all companies": 0.015955633564670783,
+    "industry": 0.01582323329487344,
+    "own past": 0.01642033947203892
+   },
+   "skill_over_industry": 0.03798748314170508,
+   "auc": 0.7284391668967923,
+   "auc_own_past": 0.6683678928103753,
+   "shift": -0.295165191842189,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "8-K 3.01",
+   "forecasts": 68958,
+   "observed": 3945,
+   "expected": 4510.958596984512,
+   "observed_over_expected": 0.8745369559891673,
+   "industry_observed_over_expected": 1.3329894156663855,
+   "log_loss": {
+    "model": 0.1559422078615246,
+    "all companies": 0.22180426889416702,
+    "industry": 0.21790833383094282,
+    "own past": 0.19176790905938224
+   },
+   "skill_over_industry": 0.2843678572545677,
+   "auc": 0.8940203945171773,
+   "auc_own_past": 0.7828769821740049,
+   "shift": 0.7815982368491348,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "8-K 4.01",
+   "forecasts": 68958,
+   "observed": 1768,
+   "expected": 1506.663227095175,
+   "observed_over_expected": 1.1734540063134604,
+   "industry_observed_over_expected": 1.1883194859741508,
+   "log_loss": {
+    "model": 0.10745540537566646,
+    "all companies": 0.11967391416778508,
+    "industry": 0.11913932288993276,
+    "own past": 0.12940689528095342
+   },
+   "skill_over_industry": 0.09806936308560799,
+   "auc": 0.7700993173609788,
+   "auc_own_past": 0.6233086349643983,
+   "shift": 0.12787856005224635,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "8-K 4.02",
+   "forecasts": 68958,
+   "observed": 414,
+   "expected": 414.7723123915784,
+   "observed_over_expected": 0.9981379847002678,
+   "industry_observed_over_expected": 0.5410010068446359,
+   "log_loss": {
+    "model": 0.03393899374366887,
+    "all companies": 0.03795631077199131,
+    "industry": 0.03948763050339569,
+    "own past": 0.04094460518056603
+   },
+   "skill_over_industry": 0.14051581948553915,
+   "auc": 0.7888584806909882,
+   "auc_own_past": 0.614489895696604,
+   "shift": -0.33638728236307935,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "8-K 5.01",
+   "forecasts": 68958,
+   "observed": 1031,
+   "expected": 884.8502666569732,
+   "observed_over_expected": 1.165168886590486,
+   "industry_observed_over_expected": 0.9831877884382932,
+   "log_loss": {
+    "model": 0.06285517046890837,
+    "all companies": 0.07767813079745299,
+    "industry": 0.07758844688540309,
+    "own past": 0.09001268399416099
+   },
+   "skill_over_industry": 0.18989008039116362,
+   "auc": 0.8380758844253081,
+   "auc_own_past": 0.5470363809999315,
+   "shift": 0.7112261004501326,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "DEFC14A",
+   "forecasts": 68958,
+   "observed": 100,
+   "expected": 111.13088957723554,
+   "observed_over_expected": 0.8998398229369017,
+   "industry_observed_over_expected": 1.0666025907377978,
+   "log_loss": {
+    "model": 0.007303028810897545,
+    "all companies": 0.010929448225986857,
+    "industry": 0.010879170052591853,
+    "own past": 0.011174193314289734
+   },
+   "skill_over_industry": 0.32871452734046824,
+   "auc": 0.9156990473147637,
+   "auc_own_past": 0.6739586540416509,
+   "shift": -0.264881618911209,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "DFAN14A",
+   "forecasts": 68958,
+   "observed": 267,
+   "expected": 297.77868854125404,
+   "observed_over_expected": 0.8966390486437045,
+   "industry_observed_over_expected": 1.026393918497743,
+   "log_loss": {
+    "model": 0.019407269525789653,
+    "all companies": 0.02536955660678083,
+    "industry": 0.02538688830550768,
+    "own past": 0.022682130058105335
+   },
+   "skill_over_industry": 0.2355396497498573,
+   "auc": 0.8344188546253681,
+   "auc_own_past": 0.7286473752592418,
+   "shift": -0.9070676396691639,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "PX14A6G",
+   "forecasts": 68958,
+   "observed": 419,
+   "expected": 539.2310399866392,
+   "observed_over_expected": 0.7770324201113901,
+   "industry_observed_over_expected": 1.0725008368331783,
+   "log_loss": {
+    "model": 0.024393633945601373,
+    "all companies": 0.037083081222494235,
+    "industry": 0.03518900285766223,
+    "own past": 0.027133799110351506
+   },
+   "skill_over_industry": 0.30678246143340826,
+   "auc": 0.9481365956444985,
+   "auc_own_past": 0.8614146690205576,
+   "shift": 0.3023890496981681,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "15-12B",
+   "forecasts": 68958,
+   "observed": 0,
+   "expected": 133.2022943519092,
+   "observed_over_expected": 0.0,
+   "industry_observed_over_expected": 0.0,
+   "log_loss": {
+    "model": 0.0021700742945538593,
+    "all companies": 0.005657298198413116,
+    "industry": 0.005525905186054481,
+    "own past": 0.001671550807900787
+   },
+   "skill_over_industry": 0.6072907113878113,
+   "auc": null,
+   "auc_own_past": null,
+   "shift": -1.1681680345205792,
+   "checks": {
+    "enough events": false,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": false
+   },
+   "passed": false
+  },
+  {
+   "type": "15-12G",
+   "forecasts": 68958,
+   "observed": 1052,
+   "expected": 1013.3376999196073,
+   "observed_over_expected": 1.0381534211975534,
+   "industry_observed_over_expected": 1.7802611483685686,
+   "log_loss": {
+    "model": 0.05940140946456436,
+    "all companies": 0.08108627481951011,
+    "industry": 0.08268717715824549,
+    "own past": 0.10132968672497283
+   },
+   "skill_over_industry": 0.2816128025403162,
+   "auc": 0.8693950141769449,
+   "auc_own_past": 0.5049401773128791,
+   "shift": 0.9109714049657954,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "15-15D",
+   "forecasts": 68958,
+   "observed": 50,
+   "expected": 49.15117356204452,
+   "observed_over_expected": 1.0172697084614672,
+   "industry_observed_over_expected": 0.8608705476933199,
+   "log_loss": {
+    "model": 0.005685618016210287,
+    "all companies": 0.00597831170811281,
+    "industry": 0.006103209903923054,
+    "own past": 0.006639790391480205
+   },
+   "skill_over_industry": 0.068421682079842,
+   "auc": 0.7478236198989958,
+   "auc_own_past": 0.5562741626516515,
+   "shift": -0.6394212584049389,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "25-NSE",
+   "forecasts": 68958,
+   "observed": 1406,
+   "expected": 1646.9534433854787,
+   "observed_over_expected": 0.8536974773918474,
+   "industry_observed_over_expected": 1.049008846820278,
+   "log_loss": {
+    "model": 0.07505684454112961,
+    "all companies": 0.0995718409630928,
+    "industry": 0.0996575013872685,
+    "own past": 0.1130674031175774
+   },
+   "skill_over_industry": 0.24685203325077232,
+   "auc": 0.8644834927862116,
+   "auc_own_past": 0.5513585540634878,
+   "shift": 0.42723283156754577,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  },
+  {
+   "type": "25",
+   "forecasts": 68958,
+   "observed": 195,
+   "expected": 200.3853135672972,
+   "observed_over_expected": 0.9731252082728677,
+   "industry_observed_over_expected": 1.203863132458289,
+   "log_loss": {
+    "model": 0.01803816259490175,
+    "all companies": 0.01945969258607607,
+    "industry": 0.019702410343085217,
+    "own past": 0.023249010988653455
+   },
+   "skill_over_industry": 0.0844692461076243,
+   "auc": 0.7545012094682703,
+   "auc_own_past": 0.517756530513391,
+   "shift": 0.07250508247359234,
+   "checks": {
+    "enough events": true,
+    "beats the industry's share": true,
+    "expected close to observed": true,
+    "ranks well": true
+   },
+   "passed": true
+  }
+ ],
+ "passed": [
+  "NT 10-K",
+  "NT 10-Q",
+  "10-K/A",
+  "10-Q/A",
+  "8-K 1.02",
+  "8-K 1.03",
+  "8-K 2.04",
+  "8-K 2.05",
+  "8-K 2.06",
+  "8-K 3.01",
+  "8-K 4.01",
+  "8-K 4.02",
+  "8-K 5.01",
+  "DEFC14A",
+  "DFAN14A",
+  "PX14A6G",
+  "15-12G",
+  "15-15D",
+  "25-NSE",
+  "25"
+ ]
 }

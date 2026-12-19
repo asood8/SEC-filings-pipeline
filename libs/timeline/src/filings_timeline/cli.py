@@ -8,6 +8,8 @@
     filings-timeline train [--sample N]     # fit the neural model, score validation (phase 2)
     filings-timeline package --owner USER   # the training run's files for Kaggle (phase 2)
     filings-timeline gate                   # the chosen model on the test years, once
+    filings-timeline forecast-check         # its forecasts on the validation years (phase 5)
+    filings-timeline forecast-check --window test  # ... and on the test years, once
 
 Everything lives under `--data-dir` (default ~/.cache/filings/timeline): `raw/` for the
 downloads (a few GB), `dataset/` for the dataset, `models/` for fitted models and scores
@@ -116,6 +118,26 @@ def main(argv: list[str] | None = None) -> int:
         help="score a model although the log has others: a second look at the test years, "
         "recorded with this reason",
     )
+    forecast_command = commands.add_parser(
+        "forecast-check",
+        help="judge the model's 90-day forecasts against what happened (validation, or the "
+        "test years once)",
+    )
+    forecast_command.add_argument("--window", choices=("validation", "test"), default="validation")
+    forecast_command.add_argument("--model", type=Path, help="default: <data-dir>/models/neural")
+    forecast_command.add_argument(
+        "--companies", type=int, help="a random sample of this many companies (default: all)"
+    )
+    forecast_command.add_argument("--samples", type=int, default=32, help="futures per forecast")
+    forecast_command.add_argument("--workers", type=int, help="processes (default: half the cores)")
+    forecast_command.add_argument(
+        "--log", type=Path, help="default: <data-dir>/models/forecast-log.jsonl"
+    )
+    forecast_command.add_argument(
+        "--again",
+        metavar="REASON",
+        help="check on the test years although the log has another method: recorded with it",
+    )
     package_command = commands.add_parser(
         "package", help="write the dataset and notebook folders to upload to Kaggle"
     )
@@ -160,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
         return _gate(args, dataset)
     if args.command == "seed":
         return _seed(args, dataset)
+    if args.command == "forecast-check":
+        return _forecast_check(args, dataset)
     from filings_timeline.stats import write_report
 
     report = write_report(dataset)
@@ -176,6 +200,102 @@ def _seed(args: argparse.Namespace, dataset: Path) -> int:
 
     engine = create_engine(DatabaseSettings().database_url.get_secret_value(), hide_parameters=True)
     seed(session_factory(engine), dataset, RawFiles(args.data_dir / "raw").submissions)
+    return 0
+
+
+def _forecast_check(args: argparse.Namespace, dataset: Path) -> int:
+    import json
+    from datetime import UTC, datetime
+
+    import numpy as np
+
+    from filings_timeline import forecast_check as check
+    from filings_timeline.score import model_sha256
+    from filings_timeline.timeline import Timeline
+
+    model_dir = args.model or args.data_dir / "models" / "neural"
+    out = args.data_dir / "models" / "forecasts"
+    log_path = args.log or args.data_dir / "models" / "forecast-log.jsonl"
+    calibration_path = out / "calibration.json"
+    timeline = Timeline.load(dataset)
+    industry = check.industry_of(json.loads((dataset / "companies.json").read_text()))
+    window = timeline.windows()[args.window]
+    workers = args.workers or max(1, (os.cpu_count() or 2) // 2)
+    model = model_sha256(model_dir)
+    if args.window == "test":
+        if not calibration_path.exists():
+            print(
+                "no calibration: run forecast-check on the validation years first", file=sys.stderr
+            )
+            return 2
+        calibration = json.loads(calibration_path.read_text())
+        if calibration["model_sha256"] != model:
+            print("the calibration was fitted for another model", file=sys.stderr)
+            return 2
+        seen = check.calibration_id(calibration)
+        try:
+            check.refuse_seen(check.check_log(log_path), model, seen, args.again)
+        except check.CheckError as error:
+            print(error, file=sys.stderr)
+            return 2
+
+    targets = check.targets_of(timeline.tokens)
+    outcomes = check.run(
+        timeline,
+        model_dir,
+        window,
+        targets=targets,
+        companies=args.companies,
+        samples=args.samples,
+        workers=workers,
+        progress=True,
+    )
+    outcomes.save(out / f"{args.window}.npz")
+    if args.window == "validation":
+        shift, rows, rates = check.validation_check(timeline, outcomes, industry, window, targets)
+        data = check.calibration_json(outcomes, shift, rows, rates, window, targets)
+        data["display_base_rates"] = check.base_rates(timeline, industry, timeline.end).to_json(
+            list(timeline.tokens), list(data["shift"])
+        )
+        calibration_path.write_text(json.dumps(data, indent=1) + "\n")
+        report = check.render(
+            rows,
+            "Forecasts on the validation years",
+            f"{len(outcomes.company):,} forecasts; calibration fitted on the first year's "
+            "quarters and judged on the second's (the check's rules, for information: the "
+            "check itself is on the test years).",
+        )
+        (out / "validation.md").write_text(report)
+        print(report)
+        return 0
+
+    shift = np.array([calibration["shift"].get(token, 0.0) for token in timeline.tokens])
+    rates = check.base_rates(timeline, industry, window.start)
+    simple = check.simple_forecasts(timeline, outcomes, industry, rates)
+    rows = check.judge(outcomes, shift, simple, targets)
+    passed = [r["type"] for r in rows if r["passed"]]
+    calibration["test"] = rows
+    calibration["passed"] = passed
+    calibration_path.write_text(json.dumps(calibration, indent=1) + "\n")
+    report = check.render(
+        rows,
+        "Forecasts on the test years",
+        f"{len(outcomes.company):,} forecasts, with the calibration from the validation years. "
+        f"Passed: {', '.join(passed) or 'none'}.",
+    )
+    (out / "test.md").write_text(report)
+    with log_path.open("a") as log:
+        entry = {
+            "at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "model_sha256": model,
+            "calibration_id": seen,
+            "method_version": check.METHOD_VERSION,
+            "forecasts": len(outcomes.company),
+            "passed": passed,
+            "again": args.again,
+        }
+        log.write(json.dumps(entry) + "\n")
+    print(report)
     return 0
 
 

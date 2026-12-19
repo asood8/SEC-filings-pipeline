@@ -755,6 +755,104 @@ API, the website, then alerts.
   alert about an unusual filing says why. These describe past filings, so the rule that adverse
   forecasts never appear in alerts doesn't apply to them.
 
+### Phase 5: forecasts (2026-12-19)
+
+**How a forecast is made** (`filings_timeline.forecast`). For a company and a day, the model
+plays out 32 possible next 90 days from the company's events so far: when the next event comes
+(from the model's intensities over its hazard ranges), which type, and a Form 3/4/5's details,
+then reads that event back and draws the next, until the 90 days are up. Each drawn event is read
+by the stored keys and values of the ones before it (`NumpyModel.remember`/`extend`), so a
+future costs one forward pass an event. The 21 rare types forecast (late-filing notices,
+amended reports, 8-K items 1.02, 1.03, 2.04, 2.05, 2.06, 3.01, 4.01, 4.02, 5.01, contested
+proxies, deregistrations, delistings) are never drawn: their intensity is summed along each
+future, and the chance of at least one is one minus the mean of exp(-sum), with much less noise
+than counting the rare draws. Two details follow SEC's data: an 8-K item drawn less than a minute
+after another comes at the same moment, as an 8-K's items do, and a future stops at 512 events
+(202 of the 1.8 million futures below did, one in 9,000).
+
+**Calibration and baselines** (`filings_timeline.forecast_check`, `filings-timeline
+forecast-check`). Forecasts are made at the start of each quarter for every company with events
+before it, and judged by whether a filing of the type came in the 90 days after. On the
+validation years (2022-2023: 56,640 forecasts, about 1.5 hours on 8 laptop cores, no training) each
+type gets one shift of its log-odds, fitted by logistic regression and pulled toward none; the
+model's own forecasts were off in level for many types (2023's observed over expected: NT 10-Q
+1.5, 8-K 3.01 1.9, 15-12G 2.5, DFAN14A 0.4), as were base rates from 2017-2021, so the period
+shifted (the SPACs' wind-downs) rather than the model failing. Three plain forecasts to beat: the
+share of all companies' 90-day stretches with one (5 years before), the share in the company's
+SIC major group (pulled toward all, weight 50 stretches), and the company's own last 12
+quarters (pulled toward its group's share, weight 4).
+
+**The check, proposed** (the same practice as the gate: written down before the test years are
+seen, run once, logged in `models/forecast-log.jsonl`; another calibration or model needs
+`--again REASON`). A type's forecasts are shown only if, on the test years (2024 on), it had at
+least 20 filings, the forecasts' log loss is below the industry share's, observed over expected
+is within 2/3 to 3/2 or no further off than the industry share's, and the area under the ROC curve
+is at least 0.7 (likelier companies rank above less likely ones). The check judges the
+calibration fitted on both validation years; on the validation years themselves, fitted on 2022
+and judged on 2023, 15 of 21 types pass:
+
+| Type | Had one | Expected | Observed / expected (industry's) | Skill over industry | AUC (own past's) | Passes |
+|---|---:|---:|---:|---:|---:|---|
+| NT 10-K | 316 | 325.7 | 0.97 (0.61) | 55.7% | 0.978 (0.766) | yes |
+| NT 10-Q | 1621 | 1068.3 | 1.52 (1.50) | 36.3% | 0.921 (0.837) | no: expected close to observed |
+| 10-K/A | 592 | 539.8 | 1.10 (0.96) | 17.6% | 0.840 (0.660) | yes |
+| 10-Q/A | 228 | 354.5 | 0.64 (0.70) | 6.3% | 0.736 (0.596) | no: expected close to observed |
+| 8-K 1.02 | 695 | 690.8 | 1.01 (0.98) | 8.8% | 0.741 (0.610) | yes |
+| 8-K 1.03 | 90 | 44.9 | 2.01 (1.60) | 29.8% | 0.932 (0.703) | no: expected close to observed |
+| 8-K 2.04 | 122 | 95.4 | 1.28 (1.38) | 15.9% | 0.848 (0.667) | yes |
+| 8-K 2.05 | 273 | 229.8 | 1.19 (1.82) | 9.5% | 0.788 (0.771) | yes |
+| 8-K 2.06 | 50 | 33.0 | 1.51 (0.91) | 4.4% | 0.736 (0.596) | no: expected close to observed |
+| 8-K 3.01 | 1539 | 1182.5 | 1.30 (2.42) | 32.6% | 0.886 (0.777) | yes |
+| 8-K 4.01 | 530 | 412.0 | 1.29 (1.21) | 9.8% | 0.786 (0.649) | yes |
+| 8-K 4.02 | 155 | 119.6 | 1.30 (0.70) | 13.1% | 0.786 (0.621) | yes |
+| 8-K 5.01 | 274 | 272.5 | 1.01 (0.81) | 20.9% | 0.854 (0.563) | yes |
+| DEFC14A | 33 | 30.6 | 1.08 (1.17) | 31.4% | 0.902 (0.662) | yes |
+| DFAN14A | 70 | 78.3 | 0.89 (0.88) | 29.5% | 0.843 (0.748) | yes |
+| PX14A6G | 156 | 147.7 | 1.06 (1.80) | 37.7% | 0.957 (0.840) | yes |
+| 15-12B | 0 | 64.3 | 0.00 (0.00) | 53.2% | - (-) | no: enough events, ranks well |
+| 15-12G | 379 | 251.9 | 1.50 (3.53) | 29.8% | 0.866 (0.559) | yes |
+| 15-15D | 9 | 14.8 | 0.61 (0.42) | 6.7% | 0.739 (0.644) | no: enough events |
+| 25-NSE | 518 | 494.4 | 1.05 (1.57) | 24.4% | 0.848 (0.588) | yes |
+| 25 | 59 | 61.1 | 0.97 (1.35) | 8.8% | 0.723 (0.501) | yes |
+
+The model's log loss is below the industry share's for every type, and it ranks companies
+better than their own past for every type with events. Its weak point is level: a year's shift
+moves rare types' counts more than the model can know (8-K 1.03's forecasts, shifted to fit 2022,
+expected 45 filings in 2023, and 90 came). The test years have not been looked at: running the check waits for
+the owner's OK.
+
+**In production** (the timeline-forecast CronJob, 08:10 UTC, parser image; `filings_timeline.
+nightly`, `filings-timeline-forecast`). Each watchlist company's forecast from its
+`company_events` before the run, calibrated by `filings_common/timeline_forecast.json` (the
+validation file, `passed` added by the check), into `timeline_forecasts`: one row a company a
+day, the calibrated and the model's own chances for all 21 types, 30 days kept plus each
+quarter's first day's, to compare later with what came. Repeatable (its random draws are seeded
+by company and day). It refuses a calibration fitted for another model, and the image's smoke
+test runs that check on every build. `companies.sic` (from the submissions API discovery
+already reads) gives the industry share. Memory: 32 futures drawn together held up to 192 MiB
+for a busy company (the drawn events' keys and values grow with futures times events), so
+they're drawn 8 at a time, the same draws in distribution, and events are read as plain rows:
+148 MiB at most on the dev database, under the job's 160 MiB limit; the heaviest of the other
+400 watchlist companies (traced from the bulk data) needs less than the heaviest dev one. Time:
+about 3.6 seconds a company on the laptop, half an hour for the watchlist. Alerts: "Timeline
+forecasts failing" (a company failed) and "Timeline forecasts not made" (no company forecast in
+50 hours), dashboard panel 40.
+
+**Shown** (`filings_common.forecasts`, `GET /companies/{ticker}/forecast`, the company page,
+the About page), by the rules above: only the passed types, nothing until the check has run; as
+filings ("8-Ks reporting item 4.02 (...) followed filing timelines like this one within 90 days
+in 2% of cases"); beside the shares for all companies and the industry group; with the check's
+numbers for the type; "under 1%" below 1%; by company only, never in alerts.
+
+**Similar companies: not built.** The plan had company embeddings for a "similar companies"
+list: the model's summary after each of a company's events in the past year, averaged. Across all
+7,040 companies filing at the start of 2023, 22.4% of a company's 10 nearest neighbours shared
+its SIC major group (13.9% its 4-digit code), against 7.1% (2.6%) by chance and 19.9% (12.9%) for
+plain shares of each filing type. Among the 499 watchlist companies, the only ones production
+has timelines for, it was 6.3% against 3.8% by chance and 5.2% for the shares: large companies'
+filing patterns say little about their business, so the list would look arbitrary. It doesn't
+earn its place.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it
@@ -791,6 +889,14 @@ API, the website, then alerts.
   `pip`, without the rest of the repository.
 - **A forward pass** is running a trained network on an input to get its output, without
   changing its weights. Training needs more (the gradients); production needs only this.
+- **Monte Carlo** means estimating a chance by playing out many random possibilities and
+  counting. Here each one is a possible next 90 days of a company's filings.
+- **Log-odds** are a way of writing a chance p as log(p / (1 - p)), so that shifting them by a
+  fixed amount raises or lowers every chance of a type in proportion, small ones staying small.
+- **Log loss** scores forecasts of yes-or-no outcomes: it punishes a confident miss heavily, and
+  lower is better. **Skill** is how much lower it is than a plain forecast's, as a share.
+- **AUC** (the area under the ROC curve) is the chance that a company that had the filing was
+  given a higher forecast than one that didn't: 0.5 is guessing, 1 is perfect ranking.
 - **A SHA-256** is a fingerprint of a file: any change to the file gives a different one, so
   comparing them shows a file arrived intact.
 

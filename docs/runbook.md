@@ -1037,10 +1037,12 @@ or for a few companies, from the laptop through the port-forward of
 filings-timeline-forecast --cik 320193`.
 
 Memory and time, measured on the laptop with the dev database (99 companies, 2026-12-19):
-about 140 MiB at most with 32 samples drawn 8 at a time (`nightly.BATCH`; 32 at once reached
-192 MiB, past the job's 160 MiB limit), a few seconds a company. If a company's events ever
-need more, lower `BATCH` before raising the limit: the VM's memory budget has about 150 MiB to
-spare (tests/test_k8s_manifests.py).
+148 MiB at most with 32 samples drawn 8 at a time (`nightly.BATCH`; 32 at once reached 192 MiB,
+past the job's 160 MiB limit); the heaviest of the other 400 watchlist companies, traced from the
+bulk data, needs less than the heaviest dev one (Dell). About 3.6 seconds a company, half an hour
+for the watchlist on the laptop; longer on the VM. If a company ever needs more memory, lower
+`BATCH` before raising the limit: the VM's memory budget has about 150 MiB to spare
+(tests/test_k8s_manifests.py).
 
 A new model needs a new calibration: `filings-timeline forecast-check` on the validation years
 with its weights, then the test years once (with the owner's OK, as for the gate), and the new

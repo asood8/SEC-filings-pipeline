@@ -62,6 +62,7 @@ const APPLE_ALERT: Subscription = {
   form4_trades: 'all',
   form4_min_value: null,
   form8k_items: [],
+  unusual_only: false,
   query: null,
   channel: 'discord',
   target: 'https://discord.com/api/webhooks/123/…abcd',
@@ -161,6 +162,7 @@ describe('AlertsPage', () => {
       form4_trades: 'all', // every Form 4 unless a filter is chosen
       form4_min_value: null,
       form8k_items: [], // every 8-K
+      unusual_only: false,
       query: null,
       destinations: [
         { channel: 'discord', target_from: 7 },
@@ -226,6 +228,95 @@ describe('AlertsPage', () => {
         name: 'Remove the “buyback” Email alert',
       }),
     ).toBeInTheDocument()
+  })
+
+  it("adds an alert on every company's unusual filings", async () => {
+    let sent: unknown
+    let previewed: URL | undefined
+    const UNUSUAL_ALERT: Subscription = {
+      ...APPLE_ALERT,
+      id: 13,
+      company: null,
+      unusual_only: true,
+      channel: 'email',
+      target: 'ada@example.com',
+    }
+    mockApi({
+      '/me': () => USER,
+      'GET /subscriptions': () => subscriptions,
+      'POST /subscriptions/batch': async (_url, request) => {
+        sent = await request.json()
+        subscriptions = [...subscriptions, UNUSUAL_ALERT]
+        return Response.json(
+          { created: [UNUSUAL_ALERT], existing: [] },
+          { status: 201 },
+        )
+      },
+      '/subscriptions/preview': (url) => {
+        previewed = url
+        return {
+          since: '2026-07-24',
+          matched: 0,
+          capped: false,
+          items: [],
+          calls_matched: 0,
+          calls: [],
+        }
+      },
+      '/companies': () => WATCHLIST,
+    })
+    renderRoute('/alerts')
+
+    const form = (
+      await screen.findByRole('heading', { name: 'Add alerts' })
+    ).closest('form')!
+    const preview = within(form).getByRole('button', {
+      name: 'Preview the last 90 days',
+    })
+    expect(preview).toBeDisabled()
+    await userEvent.click(within(form).getByLabelText('Only unusual filings'))
+    expect(
+      within(form).getByRole('link', { name: 'what counts' }),
+    ).toHaveAttribute('href', '/about#unusual-filings')
+    // No company and no words: every company's unusual filings.
+    await userEvent.click(preview)
+    await waitFor(() =>
+      expect(previewed?.searchParams.get('unusual_only')).toBe('true'),
+    )
+    expect(previewed?.searchParams.getAll('tickers')).toEqual([])
+    await userEvent.click(
+      within(form).getByRole('checkbox', { name: /^Email to / }),
+    )
+    await userEvent.click(
+      within(form).getByRole('button', { name: 'Add 1 alert' }),
+    )
+    await waitFor(() =>
+      expect(sent).toMatchObject({
+        tickers: [],
+        query: null,
+        unusual_only: true,
+      }),
+    )
+    expect(
+      within(form).getByLabelText('Only unusual filings'),
+    ).not.toBeChecked()
+
+    const group = (await screen.findByText('Any watchlist company')).closest(
+      'li',
+    )!
+    expect(group).toHaveTextContent('unusual filings only')
+    await userEvent.click(
+      within(group).getByRole('button', {
+        name: 'Edit the forms and filters for the unusual filings Email alert',
+      }),
+    )
+    // Without a company or words, unusual filings are all it can be about.
+    const edit = within(group).getByRole('form', {
+      name: 'Forms for the unusual filings Email alert',
+    })
+    expect(
+      within(edit).queryByLabelText('Only unusual filings'),
+    ).not.toBeInTheDocument()
   })
 
   it('previews which recent filings the settings would have sent', async () => {
@@ -368,7 +459,7 @@ describe('AlertsPage', () => {
       await screen.findByRole('heading', { name: 'Add alerts' })
     ).closest('form')!
     const submit = within(form).getByRole('button', {
-      name: /Choose companies/,
+      name: /Choose what to follow/,
     })
     expect(submit).toBeDisabled()
     await userEvent.click(
@@ -508,6 +599,7 @@ describe('AlertsPage', () => {
       form4_trades: 'purchases',
       form4_min_value: 100000,
       form8k_items: ['2.02'],
+      unusual_only: false,
     })
     expect(
       screen.queryByRole('form', { name: 'Forms for the AAPL Discord alert' }),

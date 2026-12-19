@@ -662,7 +662,7 @@ def test_keyword_alerts_on_every_company_or_one(sign_in: SignIn) -> None:
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        ({"channel": "email"}, "give a ticker, a query, or both"),
+        ({"channel": "email"}, "give a ticker, a query, or unusual_only (or a combination)"),
         ({"query": "the", "channel": "email"}, "has no searchable words"),
         ({"query": "   ", "channel": "email"}, "at least 1 character"),
         ({"query": "x" * 101, "channel": "email"}, "at most 100 characters"),
@@ -693,6 +693,54 @@ def test_batch_makes_keyword_alerts_on_every_company(sign_in: SignIn) -> None:
     again = batch(alice, tickers=[], query="resign OR retire")
     assert [s["id"] for s in again.json()["existing"]] == [created[0]["id"]]
     assert batch(alice, tickers=[]).status_code == 422  # no tickers and no query
+
+
+# --- Unusual filings only (ADR-0024) --------------------------------------------------------
+
+
+def test_unusual_only_alerts_on_one_company_or_every_one(sign_in: SignIn) -> None:
+    alice = sign_in("alice")
+    everywhere = alice.post(
+        "/subscriptions", json={"unusual_only": True, "channel": "discord", "target": DISCORD}
+    )
+    assert everywhere.status_code == 201, everywhere.text
+    created = everywhere.json()
+    assert (created["company"], created["query"], created["unusual_only"]) == (None, None, True)
+    again = alice.post(
+        "/subscriptions", json={"unusual_only": True, "channel": "discord", "target": DISCORD}
+    )
+    assert again.status_code == 409
+    assert "every company" in again.json()["detail"]
+
+    apple = subscribe(alice, unusual_only=True)
+    assert (apple.status_code, apple.json()["unusual_only"]) == (201, True)
+    # A company alert can stop being unusual-only; one on every company would then be
+    # about everything, which isn't an alert this site offers.
+    changed = alice.patch(f"/subscriptions/{apple.json()['id']}", json={"unusual_only": False})
+    assert (changed.status_code, changed.json()["unusual_only"]) == (200, False)
+    refused = alice.patch(f"/subscriptions/{created['id']}", json={"unusual_only": False})
+    assert refused.status_code == 422
+    assert "needs a query or unusual_only" in refused.json()["detail"]
+    listed = alice.get("/subscriptions").json()
+    assert [(s["company"] and s["company"]["ticker"], s["unusual_only"]) for s in listed] == [
+        (None, True),
+        ("AAPL", False),
+    ]
+
+
+def test_batch_makes_unusual_only_alerts_on_every_company(sign_in: SignIn) -> None:
+    alice = sign_in("alice")
+    response = batch(
+        alice,
+        tickers=[],
+        unusual_only=True,
+        destinations=[{"channel": "discord", "target": DISCORD}, {"channel": "email"}],
+    )
+    assert response.status_code == 201, response.text
+    assert [
+        (s["company"], s["query"], s["unusual_only"], s["channel"])
+        for s in response.json()["created"]
+    ] == [(None, None, True, "discord"), (None, None, True, "email")]
 
 
 # --- Preview: which recent filings an alert would have sent ---------------------------------
@@ -880,7 +928,7 @@ def test_preview_reports_when_it_checked_only_the_newest(
 @pytest.mark.parametrize(
     ("params", "detail"),
     [
-        ({}, "give tickers, a query, or both"),
+        ({}, "give tickers, a query, or unusual_only (or a combination)"),
         ({"tickers": "NOPE"}, "unknown ticker(s): NOPE"),
         ({"tickers": "ZZZZ"}, "not on the watchlist"),
         ({"query": "the"}, "has no searchable words"),
@@ -944,6 +992,21 @@ def summarized_calls(seeded: Engine) -> dict[str, int]:
 
 
 @pytest.mark.usefixtures("ready")
+def test_preview_of_unusual_filings_only(
+    sign_in: SignIn, ids: Any, add_score: Callable[..., None]
+) -> None:
+    add_score(ids.form4, 0.97, token="4 sell")  # a Form 4 from the 95th percentile
+    add_score(ids.apple_8k, 0.97)  # an 8-K only from the 99th
+    add_score(ids.msft_8k, 1.0)
+    alice = sign_in("alice")
+    assert accessions(preview(alice, tickers="AAPL", unusual_only=True)) == [ids.form4]
+    # Every company's: the alert this needs no ticker for.
+    everywhere = preview(alice, unusual_only=True)
+    assert accessions(everywhere) == [ids.form4, ids.msft_8k]
+    assert everywhere["items"][1]["timeline_score"]["unusual"] is True
+
+
+@pytest.mark.usefixtures("ready")
 def test_preview_lists_the_summarized_calls_an_alert_would_have_sent(
     sign_in: SignIn, summarized_calls: dict[str, int]
 ) -> None:
@@ -964,4 +1027,6 @@ def test_preview_lists_the_summarized_calls_an_alert_would_have_sent(
     assert preview(alice, tickers="AAPL", form_types="8-K")["calls"] == []
     # A keyword alert matches filings' search documents only, as in the notifier.
     assert preview(alice, tickers="AAPL", query="buyback")["calls"] == []
+    # Calls aren't scored: an unusual-only alert gets none, as in the notifier.
+    assert preview(alice, tickers="AAPL", unusual_only=True)["calls"] == []
     assert preview(alice, tickers="AAPL", days=365)["calls_matched"] == 2

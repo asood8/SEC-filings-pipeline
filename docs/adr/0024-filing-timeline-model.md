@@ -750,6 +750,10 @@ API, the website, then alerts.
   unusual" section on the filing page with the reason, for every filing with a score, and an
   About page section on what the mark is and isn't. The About page states the thresholds in
   words; a test checks them against `filings_common.unusual`.
+- **Alerts** (ADR-0012, "Unusual filings only"): any alert can be limited to unusual filings,
+  and one with no company and no query follows every unusual filing on the watchlist. Every
+  alert about an unusual filing says why. These describe past filings, so the rule that adverse
+  forecasts never appear in alerts doesn't apply to them.
 
 ### In plain language
 

@@ -226,6 +226,32 @@ the others), so its enforcement couldn't be checked. The notifier keeps its own 
 an email alert fails with that reason (retrying would only dead-letter the event, and the other
 channels' alerts still go out).
 
+### Unusual filings only (added 2026-12-18)
+
+An alert can take `unusual_only`: only the filings the timeline model found unusual for their
+company (`filings_common.unusual`, ADR-0024, "Phase 4: unusual filings"). It is one more filter,
+beside the form types and the Form 4 and 8-K settings, so it combines with a company, a keyword
+query, or neither: with no company and no query, it is an alert on **every unusual filing on the
+watchlist**, which the subject check (`cik IS NOT NULL OR query IS NOT NULL OR unusual_only`,
+migration fabb8b5920d8) now allows. Such an alert follows every company, so, like a keyword alert,
+it skips filings discovered more than three days after they were filed: a company joining the
+watchlist brings a month of old filings. The unique key is unchanged, so a company's plain alert
+and an unusual-only one to the same target are one subscription; the setting is changed in place.
+An alert on every company with no query can't drop the setting (422): it would be about
+everything.
+
+- **The score** is the one the parser saved, read in the notifier when the filing is ready, by
+  the same rule as the API and website (`is_unusual`). A filing without a score, or without a
+  percentile, is never unusual.
+- **Earnings-call Q&A** isn't scored, so an unusual-only alert never sends it.
+- **Every alert about an unusual filing says why**, whatever its filters: a Discord field, a
+  Slack line and an email paragraph, "Unusual for AAPL: An 8-K, item 3.02 (...): at that moment the
+  model expected about one every 10 years, more unusual than 99% of the company's 127 filings
+  before." An unusual-only alert's footer also names the filter ("Your alert: any watchlist company ·
+  unusual filings only").
+- **The preview** applies it in SQL, so its candidate cap counts unusual filings, and shows no
+  calls.
+
 ## Alternatives considered
 
 - **Dedupe in Redis.** It's lost on eviction or restart, and can't show what was delivered. The

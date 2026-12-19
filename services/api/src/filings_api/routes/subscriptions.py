@@ -63,6 +63,7 @@ from filings_common.db import (
 from filings_common.names import company_name
 from filings_common.parsed import EASTERN
 from filings_common.targets import masked_target, target_is_valid
+from filings_common.unusual import unusual_clause
 
 # Per user. Keeps the list short enough to need no pages, and bounds one account's alert fan-out.
 MAX_SUBSCRIPTIONS = 25
@@ -107,7 +108,8 @@ def _duplicate(subject: str) -> HTTPException:
 
 
 def _subject(company: Company | None, query: str | None) -> str:
-    """What a subscription is about, for messages: "AAPL", "filings mentioning “buyback”"."""
+    """What a subscription is about, for messages: "AAPL", "filings mentioning “buyback”", or
+    "every company" (unusual-only alerts on the watchlist)."""
     if query is None:
         return company.ticker if company is not None else "every company"
     mentioning = f"filings mentioning \u201c{query}\u201d"
@@ -161,6 +163,7 @@ def _subscription_out(
         form4_trades=subscription.form4_trades,
         form4_min_value=subscription.form4_min_value,
         form8k_items=subscription.form8k_items,
+        unusual_only=subscription.unusual_only,
         channel=subscription.channel,
         target=masked_target(subscription.channel, subscription.target),
         created_at=subscription.created_at,
@@ -336,6 +339,7 @@ def create_subscription(
         form4_trades=body.form4_trades,
         form4_min_value=body.form4_min_value,
         form8k_items=body.form8k_items,
+        unusual_only=body.unusual_only,
         channel=body.channel,
         target=target,
     )
@@ -382,7 +386,7 @@ def create_subscriptions(
 ) -> SubscriptionBatchOut:
     companies = _watchlist_companies(session, body.tickers)
     query = _checked_query(session, body.query) if body.query is not None else None
-    # No tickers (with a query): one keyword alert on every company per destination.
+    # No tickers (with a query or unusual only): one alert on every company per destination.
     subjects: list[Company | None] = list(companies.values()) or [None]
 
     user = _lock_user(session, user)
@@ -419,6 +423,7 @@ def create_subscriptions(
                     form4_trades=body.form4_trades,
                     form4_min_value=body.form4_min_value,
                     form8k_items=list(body.form8k_items),
+                    unusual_only=body.unusual_only,
                     channel=channel,
                     target=target,
                 )
@@ -499,6 +504,8 @@ def preview_alert(
         query = query.where(
             FilingSearch.tsv.op("@@")(sa.func.websearch_to_tsquery("english", words))
         )
+    if params.unusual_only:
+        query = query.where(unusual_clause())
     rows = session.execute(query).all()
     capped = len(rows) > PREVIEW_CANDIDATES
     rows = rows[:PREVIEW_CANDIDATES]
@@ -534,8 +541,9 @@ def _call_preview(
     """The summarized earnings calls since `since` that the alert would have sent, as the notifier
     matches them (filings_notifier.handler.CallNotificationHandler): the alert follows the
     company, isn't a keyword alert, and takes every form or earnings-call Q&A. Their count and
-    the newest few, each with its current summary's headline."""
-    if params.query is not None or not ciks:
+    the newest few, each with its current summary's headline. Calls aren't scored, so an
+    unusual-only alert gets none."""
+    if params.query is not None or params.unusual_only or not ciks:
         return 0, []
     if params.form_types and CALL_QA not in params.form_types:
         return 0, []
@@ -613,6 +621,12 @@ def update_subscription(
         subscription.form4_min_value = body.form4_min_value
     if body.form8k_items is not None:
         subscription.form8k_items = list(body.form8k_items)
+    if body.unusual_only is not None:
+        if not body.unusual_only and company is None and subscription.query is None:
+            raise _error(
+                422, "an alert on every company needs a query or unusual_only; delete it instead"
+            )
+        subscription.unusual_only = body.unusual_only
     subscription.channel, subscription.target = channel, target
     _commit(session, _subject(company, subscription.query))
     last = _last_deliveries(session, [subscription.id])

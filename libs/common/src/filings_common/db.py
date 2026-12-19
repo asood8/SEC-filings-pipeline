@@ -579,7 +579,8 @@ class UserSession(Base):
 class Subscription(Base):
     """Alert `target` (a webhook URL or an email address) about a company's new filings, about
     any watchlist filing matching `query` (a keyword alert), or about a company's filings
-    matching `query`."""
+    matching `query`; with `unusual_only`, only the unusual ones, which needs neither a company
+    nor a query (every unusual watchlist filing)."""
 
     __tablename__ = "subscriptions"
     __table_args__ = (
@@ -589,7 +590,7 @@ class Subscription(Base):
             "user_id", "cik", "query", "channel", "target", postgresql_nulls_not_distinct=True
         ),
         sa.Index("ix_subscriptions_cik", "cik"),
-        sa.CheckConstraint("cik IS NOT NULL OR query IS NOT NULL", name="subject"),
+        sa.CheckConstraint("cik IS NOT NULL OR query IS NOT NULL OR unusual_only", name="subject"),
         sa.CheckConstraint(
             "form4_trades IN ('all', 'open_market', 'purchases')", name="form4_trades"
         ),
@@ -621,6 +622,10 @@ class Subscription(Base):
     form8k_items: Mapped[list[str]] = mapped_column(
         ARRAY(sa.Text()), server_default=sa.text("'{}'::text[]")
     )
+    # Only filings the timeline model found unusual for their company (filings_common.unusual,
+    # ADR-0024); never earnings-call Q&A, which isn't scored. With no company and no query: every
+    # unusual filing on the watchlist.
+    unusual_only: Mapped[bool] = mapped_column(server_default=sa.false())
     created_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
 
 

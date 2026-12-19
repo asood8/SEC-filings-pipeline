@@ -108,6 +108,22 @@ PLAIN: dict[str, Any] = {
             "Your alert: \u201cbuyback\u201d (any watchlist company)",
         ),
         ("8-K", {"ticker": "AAPL", "query": "buyback"}, "Your alert: AAPL \u201cbuyback\u201d"),
+        # Unusual filings only (ADR-0024): every form says so.
+        (
+            "8-K",
+            {"ticker": "AAPL", "unusual_only": True},
+            "Your alert: AAPL \u00b7 unusual filings only",
+        ),
+        (
+            "4",
+            {"ticker": None, "unusual_only": True},
+            "Your alert: any watchlist company \u00b7 unusual filings only",
+        ),
+        (
+            "8-K",
+            {"ticker": None, "query": "buyback", "unusual_only": True},
+            "Your alert: \u201cbuyback\u201d (any watchlist company) \u00b7 unusual filings only",
+        ),
     ],
 )
 def test_alert_reason(form_type: str, settings: dict[str, Any], reason: str | None) -> None:

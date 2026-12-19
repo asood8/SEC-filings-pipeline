@@ -518,7 +518,7 @@ export interface components {
             items: components["schemas"]["FilingOut"][];
             /**
              * Calls Matched
-             * @description How many earnings calls since then would have sent it, once their Q&A was summarized (ADR-0022): for an alert on companies, not a keyword alert, that takes every form or earnings-call.
+             * @description How many earnings calls since then would have sent it, once their Q&A was summarized (ADR-0022): for an alert on companies, not a keyword or unusual-only alert, that takes every form or earnings-call.
              */
             calls_matched: number;
             /**
@@ -1380,12 +1380,12 @@ export interface components {
         /**
          * SubscriptionBatch
          * @description Every combination of `tickers` and `destinations`, with the same settings; with a `query`
-         *     and no tickers, one keyword alert on every watchlist company per destination.
+         *     or `unusual_only` and no tickers, one alert on every watchlist company per destination.
          */
         SubscriptionBatch: {
             /**
              * Tickers
-             * @description Optional with a `query`: none means every watchlist company.
+             * @description Optional with a `query` or `unusual_only`: none means every watchlist company.
              * @example [
              *       "AAPL",
              *       "MSFT"
@@ -1419,6 +1419,12 @@ export interface components {
              * @description 8-Ks only: alert only when the 8-K reports one of these items, e.g. 2.02 (results) or 5.02 (officer changes); empty means every 8-K. Other forms ignore it.
              */
             form8k_items?: string[];
+            /**
+             * Unusual Only
+             * @description Only filings the timeline model found unusual for their company (`timeline_score.unusual` on filings), never earnings-call Q&A, which isn't scored. With no ticker and no query: every unusual filing on the watchlist.
+             * @default false
+             */
+            unusual_only: boolean;
             /** Destinations */
             destinations: components["schemas"]["Destination"][];
         };
@@ -1436,7 +1442,7 @@ export interface components {
         SubscriptionCreate: {
             /**
              * Ticker
-             * @description The company. Optional with a `query`: without one, every watchlist company.
+             * @description The company. Optional with a `query` or `unusual_only`: without one, every watchlist company.
              * @example AAPL
              */
             ticker?: string | null;
@@ -1467,6 +1473,12 @@ export interface components {
              * @description 8-Ks only: alert only when the 8-K reports one of these items, e.g. 2.02 (results) or 5.02 (officer changes); empty means every 8-K. Other forms ignore it.
              */
             form8k_items?: string[];
+            /**
+             * Unusual Only
+             * @description Only filings the timeline model found unusual for their company (`timeline_score.unusual` on filings), never earnings-call Q&A, which isn't scored. With no ticker and no query: every unusual filing on the watchlist.
+             * @default false
+             */
+            unusual_only: boolean;
             channel: components["schemas"]["Channel"];
             /**
              * Target
@@ -1478,7 +1490,7 @@ export interface components {
         SubscriptionOut: {
             /** Id */
             id: number;
-            /** @description Null for a keyword alert on every watchlist company. */
+            /** @description Null for a keyword or unusual-only alert on every watchlist company. */
             company: components["schemas"]["CompanyRef"] | null;
             /**
              * Query
@@ -1506,6 +1518,11 @@ export interface components {
              * @description 8-Ks only: alert only when the 8-K reports one of these items, e.g. 2.02 (results) or 5.02 (officer changes); empty means every 8-K. Other forms ignore it.
              */
             form8k_items: string[];
+            /**
+             * Unusual Only
+             * @description Only filings the timeline model found unusual for their company (`timeline_score.unusual` on filings), never earnings-call Q&A, which isn't scored. With no ticker and no query: every unusual filing on the watchlist.
+             */
+            unusual_only: boolean;
             channel: components["schemas"]["Channel"];
             /**
              * Target
@@ -1545,6 +1562,11 @@ export interface components {
              * @description 8-Ks only: alert only when the 8-K reports one of these items, e.g. 2.02 (results) or 5.02 (officer changes); empty means every 8-K. Other forms ignore it.
              */
             form8k_items?: string[] | null;
+            /**
+             * Unusual Only
+             * @description Only filings the timeline model found unusual for their company (`timeline_score.unusual` on filings), never earnings-call Q&A, which isn't scored. With no ticker and no query: every unusual filing on the watchlist.
+             */
+            unusual_only?: boolean | null;
             /** @description A new channel needs a new `target`, except email, which uses your address. */
             channel?: components["schemas"]["Channel"] | null;
             /**
@@ -2375,7 +2397,7 @@ export interface operations {
     preview_alert_subscriptions_preview_get: {
         parameters: {
             query?: {
-                /** @description Optional with a `query`: none means every watchlist company. */
+                /** @description Optional with a `query` or `unusual_only`: none means every watchlist company. */
                 tickers?: string[];
                 /** @description Keyword alert: only filings whose summary matches this search, with the search's syntax ("buyback", "resign OR retire", '"credit facility"', "-routine"). Without a ticker, any watchlist company's matching filings. */
                 query?: string | null;
@@ -2387,6 +2409,8 @@ export interface operations {
                 form4_min_value?: number | null;
                 /** @description 8-Ks only: alert only when the 8-K reports one of these items, e.g. 2.02 (results) or 5.02 (officer changes); empty means every 8-K. Other forms ignore it. */
                 form8k_items?: string[];
+                /** @description Only filings the timeline model found unusual for their company (`timeline_score.unusual` on filings), never earnings-call Q&A, which isn't scored. With no ticker and no query: every unusual filing on the watchlist. */
+                unusual_only?: boolean;
                 /** @description How far back, by filing date. */
                 days?: number;
             };

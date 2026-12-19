@@ -95,6 +95,41 @@ def test_every_channel_says_why_when_given_a_reason(monkeypatch: pytest.MonkeyPa
     assert "\n\nYour alert: LEN\nAutomated summary" in FakeSmtp.sent[0].get_content()
 
 
+UNUSUAL = (
+    "An 8-K, item 3.02 (Unregistered Sales of Equity Securities): at that moment the model "
+    "expected about one every 10 years, more unusual than 99% of the company's 127 filings before."
+)
+
+
+def test_every_channel_says_why_a_filing_is_unusual(monkeypatch: pytest.MonkeyPatch) -> None:
+    alert = replace(ALERT, unusual=UNUSUAL)
+    transport, requests = recorder(httpx2.Response(204), httpx2.Response(200, text="ok"))
+    DiscordSender(transport=transport).send(DISCORD, alert)
+    SlackSender(transport=transport).send(SLACK, alert)
+    discord, slack = (json.loads(r.content) for r in requests)
+    assert {"name": "Unusual for AAPL", "value": UNUSUAL, "inline": False} in discord["embeds"][0][
+        "fields"
+    ]
+    assert (
+        "\n_Unusual for AAPL:_ An 8-K, item 3.02 (Unregistered Sales of Equity Securities): at"
+        in slack["blocks"][0]["text"]["text"]
+    )
+    monkeypatch.setattr(smtplib, "SMTP", FakeSmtp)
+    FakeSmtp.sent, FakeSmtp.refuse = [], False
+    SmtpEmailSender(host="smtp", port=587, username="u", password="p", sender="a@example.com").send(
+        "ops@example.com", alert
+    )
+    assert f"\n\nUnusual for AAPL: {UNUSUAL}\n\n" in FakeSmtp.sent[0].get_content()
+
+
+def test_an_ordinary_filing_says_nothing_about_it() -> None:
+    transport, requests = recorder(httpx2.Response(204), httpx2.Response(200, text="ok"))
+    DiscordSender(transport=transport).send(DISCORD, ALERT)
+    SlackSender(transport=transport).send(SLACK, ALERT)
+    assert "Unusual" not in requests[0].content.decode()
+    assert "Unusual" not in requests[1].content.decode()
+
+
 def test_slack_fallback_text_cant_mention_the_channel() -> None:
     transport, requests = recorder(httpx2.Response(200, text="ok"))
     SlackSender(transport=transport).send(SLACK, replace(ALERT, headline="Results <!channel>"))

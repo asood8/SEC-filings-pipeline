@@ -520,6 +520,13 @@ _FORM8K_ITEMS_HELP = (
     "8-Ks only: alert only when the 8-K reports one of these items, e.g. 2.02 (results) or 5.02 "
     "(officer changes); empty means every 8-K. Other forms ignore it."
 )
+_UNUSUAL_ONLY_HELP = (
+    "Only filings the timeline model found unusual for their company (`timeline_score.unusual` "
+    "on filings), never earnings-call Q&A, which isn't scored. With no ticker and no query: "
+    "every unusual filing on the watchlist."
+)
+NO_SUBJECT = "give a ticker, a query, or unusual_only (or a combination)"
+NO_SUBJECTS = "give tickers, a query, or unusual_only (or a combination)"
 
 
 class SubscriptionCreate(BaseModel):
@@ -530,20 +537,22 @@ class SubscriptionCreate(BaseModel):
         min_length=1,
         max_length=20,
         examples=["AAPL"],
-        description="The company. Optional with a `query`: without one, every watchlist company.",
+        description="The company. Optional with a `query` or `unusual_only`: without one, every "
+        "watchlist company.",
     )
     query: AlertQuery | None = Field(default=None, description=_QUERY_HELP)
     form_types: FormTypes = Field(default_factory=list, description=_FORM_TYPES_HELP)
     form4_trades: Form4Trades = Field(default="all", description=_FORM4_TRADES_HELP)
     form4_min_value: Form4MinValue | None = Field(default=None, description=_FORM4_MIN_VALUE_HELP)
     form8k_items: Form8KItems = Field(default_factory=list, description=_FORM8K_ITEMS_HELP)
+    unusual_only: bool = Field(default=False, description=_UNUSUAL_ONLY_HELP)
     channel: Channel
     target: str | None = Field(default=None, max_length=500, description=_TARGET_HELP)
 
     @model_validator(mode="after")
     def _has_a_subject(self) -> "SubscriptionCreate":
-        if self.ticker is None and self.query is None:
-            raise ValueError("give a ticker, a query, or both")
+        if self.ticker is None and self.query is None and not self.unusual_only:
+            raise ValueError(NO_SUBJECT)
         return self
 
 
@@ -559,6 +568,7 @@ class SubscriptionUpdate(BaseModel):
         description=_FORM4_MIN_VALUE_HELP + " To remove a minimum, send null explicitly.",
     )
     form8k_items: Form8KItems | None = Field(default=None, description=_FORM8K_ITEMS_HELP)
+    unusual_only: bool | None = Field(default=None, description=_UNUSUAL_ONLY_HELP)
     channel: Channel | None = Field(
         default=None,
         description="A new channel needs a new `target`, except email, which uses your address.",
@@ -592,13 +602,14 @@ class DeliveryOut(BaseModel):
 class SubscriptionOut(BaseModel):
     id: int
     company: CompanyRef | None = Field(
-        description="Null for a keyword alert on every watchlist company."
+        description="Null for a keyword or unusual-only alert on every watchlist company."
     )
     query: str | None = Field(description="A keyword alert's search; null for a plain one.")
     form_types: list[str] = Field(description="Empty means every form.")
     form4_trades: Form4Trades = Field(description=_FORM4_TRADES_HELP)
     form4_min_value: int | None = Field(description=_FORM4_MIN_VALUE_HELP)
     form8k_items: list[str] = Field(description=_FORM8K_ITEMS_HELP)
+    unusual_only: bool = Field(description=_UNUSUAL_ONLY_HELP)
     channel: Channel
     target: str = Field(
         description=(
@@ -630,7 +641,7 @@ class Destination(BaseModel):
 
 class SubscriptionBatch(BaseModel):
     """Every combination of `tickers` and `destinations`, with the same settings; with a `query`
-    and no tickers, one keyword alert on every watchlist company per destination."""
+    or `unusual_only` and no tickers, one alert on every watchlist company per destination."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -638,19 +649,21 @@ class SubscriptionBatch(BaseModel):
         default_factory=list,
         max_length=25,
         examples=[["AAPL", "MSFT"]],
-        description="Optional with a `query`: none means every watchlist company.",
+        description="Optional with a `query` or `unusual_only`: none means every watchlist "
+        "company.",
     )
     query: AlertQuery | None = Field(default=None, description=_QUERY_HELP)
     form_types: FormTypes = Field(default_factory=list, description=_FORM_TYPES_HELP)
     form4_trades: Form4Trades = Field(default="all", description=_FORM4_TRADES_HELP)
     form4_min_value: Form4MinValue | None = Field(default=None, description=_FORM4_MIN_VALUE_HELP)
     form8k_items: Form8KItems = Field(default_factory=list, description=_FORM8K_ITEMS_HELP)
+    unusual_only: bool = Field(default=False, description=_UNUSUAL_ONLY_HELP)
     destinations: list[Destination] = Field(min_length=1, max_length=5)
 
     @model_validator(mode="after")
     def _has_a_subject(self) -> "SubscriptionBatch":
-        if not self.tickers and self.query is None:
-            raise ValueError("give tickers, a query, or both")
+        if not self.tickers and self.query is None and not self.unusual_only:
+            raise ValueError(NO_SUBJECTS)
         return self
 
 
@@ -665,21 +678,23 @@ class AlertPreviewQuery(BaseModel):
     tickers: list[Annotated[str, Field(min_length=1, max_length=20)]] = Field(
         default_factory=list,
         max_length=25,
-        description="Optional with a `query`: none means every watchlist company.",
+        description="Optional with a `query` or `unusual_only`: none means every watchlist "
+        "company.",
     )
     query: AlertQuery | None = Field(default=None, description=_QUERY_HELP)
     form_types: FormTypes = Field(default_factory=list, description=_FORM_TYPES_HELP)
     form4_trades: Form4Trades = Field(default="all", description=_FORM4_TRADES_HELP)
     form4_min_value: Form4MinValue | None = Field(default=None, description=_FORM4_MIN_VALUE_HELP)
     form8k_items: Form8KItems = Field(default_factory=list, description=_FORM8K_ITEMS_HELP)
+    unusual_only: bool = Field(default=False, description=_UNUSUAL_ONLY_HELP)
     days: int = Field(
         default=90, ge=1, le=MAX_PREVIEW_DAYS, description="How far back, by filing date."
     )
 
     @model_validator(mode="after")
     def _has_a_subject(self) -> "AlertPreviewQuery":
-        if not self.tickers and self.query is None:
-            raise ValueError("give tickers, a query, or both")
+        if not self.tickers and self.query is None and not self.unusual_only:
+            raise ValueError(NO_SUBJECTS)
         return self
 
 
@@ -701,8 +716,8 @@ class AlertPreview(BaseModel):
     calls_matched: int = Field(
         description=(
             "How many earnings calls since then would have sent it, once their Q&A was "
-            "summarized (ADR-0022): for an alert on companies, not a keyword alert, that takes "
-            "every form or earnings-call."
+            "summarized (ADR-0022): for an alert on companies, not a keyword or unusual-only "
+            "alert, that takes every form or earnings-call."
         ),
     )
     calls: list[CallPreviewOut] = Field(description="The newest of those calls, at most 10.")

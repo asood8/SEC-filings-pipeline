@@ -63,6 +63,13 @@ class Alert:
     # and the website's page that confirms it (a link in the body), both carrying a signed token.
     unsubscribe_url: str | None = None
     unsubscribe_page: str | None = None
+    # Why the filing is unusual for its company, when the timeline model found it so
+    # (filings_common.unusual, ADR-0024): "An 8-K, item 3.02 (...): at that moment ...".
+    unusual: str | None = None
+
+    @property
+    def unusual_label(self) -> str:
+        return f"Unusual for {self.ticker}"
 
     @property
     def link(self) -> str:
@@ -118,6 +125,7 @@ class DiscordSender:
                             "inline": True,
                         },
                         *_discord_what(alert),
+                        *_discord_unusual_field(alert),
                         *_discord_call_field(alert.investor_call),
                         *_discord_original_field(alert),
                     ],
@@ -135,6 +143,12 @@ def _discord_what(alert: Alert) -> list[dict[str, Any]]:
         {"name": "Form", "value": alert.form_type, "inline": True},
         {"name": "Filed", "value": alert.filed_at.isoformat(), "inline": True},
     ]
+
+
+def _discord_unusual_field(alert: Alert) -> list[dict[str, Any]]:
+    if alert.unusual is None:
+        return []
+    return [{"name": alert.unusual_label, "value": alert.unusual[:1024], "inline": False}]
 
 
 def _discord_original_field(alert: Alert) -> list[dict[str, Any]]:
@@ -193,6 +207,11 @@ class SlackSender:
                         "text": f"*<{alert.link}|{_slack_escape(alert.headline)}>*\n"
                         f"{_slack_escape(alert.summary)}"
                         + (
+                            f"\n_{alert.unusual_label}:_ {_slack_escape(alert.unusual)}"
+                            if alert.unusual
+                            else ""
+                        )
+                        + (
                             f"\n{_slack_escape(alert.investor_call.describe())}"
                             if alert.investor_call
                             else ""
@@ -230,6 +249,7 @@ def _email_message(
         message["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
     points = "\n".join(f"- {p}" for p in alert.key_points)
     call = f"{alert.investor_call.describe()}\n\n" if alert.investor_call else ""
+    unusual = f"{alert.unusual_label}: {alert.unusual}\n\n" if alert.unusual else ""
     if alert.call_id is not None:
         about = (
             f"{alert.company_name} ({alert.ticker}), earnings call of "
@@ -243,7 +263,7 @@ def _email_message(
     if alert.page_url is not None:
         about = f"On the website: {alert.page_url}\n{about}"
     message.set_content(
-        f"{alert.headline}\n\n{alert.summary}\n\n{points}\n\n{call}{about}\n\n"
+        f"{alert.headline}\n\n{alert.summary}\n\n{points}\n\n{unusual}{call}{about}\n\n"
         + (f"{alert.reason}\n" if alert.reason else "")
         + f"{DISCLAIMER}\n"
         + (f"\nStop these alerts: {alert.unsubscribe_page}\n" if alert.unsubscribe_page else "")

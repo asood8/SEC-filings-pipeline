@@ -144,10 +144,13 @@ function Destination({ subscription, onRemove, removing }: DestinationProps) {
   const subject = [
     subscription.company?.ticker,
     subscription.query && quoted(subscription.query),
+    subscription.unusual_only && 'unusual filings',
   ]
     .filter(Boolean)
     .join(' ')
   const label = `${subject} ${channel} alert`
+  // An alert on every company with no words is only about unusual filings: that stays.
+  const unusualFixed = subscription.company === null && !subscription.query
   const filters = [
     form4FilterLabel(subscription),
     form8kItemsLabel(subscription),
@@ -171,6 +174,7 @@ function Destination({ subscription, onRemove, removing }: DestinationProps) {
         form_types: forms,
         ...readForm4Filters(data),
         form8k_items: readForm8KItems(data),
+        ...(unusualFixed ? {} : { unusual_only: data.has('unusual') }),
       },
       { onSuccess: close },
     )
@@ -190,6 +194,7 @@ function Destination({ subscription, onRemove, removing }: DestinationProps) {
           {subscription.query && (
             <span>mentioning {quoted(subscription.query)}</span>
           )}{' '}
+          {subscription.unusual_only && <span>unusual filings only</span>}{' '}
           <span className="muted">({formsLabel(subscription.form_types)})</span>
           {filters && <span className="muted"> · {filters}</span>}
         </span>
@@ -254,6 +259,16 @@ function Destination({ subscription, onRemove, removing }: DestinationProps) {
             minValue={subscription.form4_min_value}
           />
           <Form8KItemFields items={subscription.form8k_items} />
+          {!unusualFixed && (
+            <label className={styles.inline}>
+              <input
+                type="checkbox"
+                name="unusual"
+                defaultChecked={subscription.unusual_only}
+              />{' '}
+              Only unusual filings
+            </label>
+          )}
           <button type="submit" disabled={update.isPending}>
             {update.isPending ? 'Saving…' : 'Save'}
           </button>

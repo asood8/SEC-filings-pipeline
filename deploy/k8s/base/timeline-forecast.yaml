@@ -2,8 +2,8 @@
 # libs/timeline/src/filings_timeline/nightly.py): for each company, from its events in Postgres,
 # the chance of each rare filing type in the next 90 days, calibrated, into timeline_forecasts.
 # Only the types that passed the check on the test years are shown (the calibration's `passed`);
-# the rest are kept to watch. The parser's image has the model; numpy on one thread, a few
-# seconds a company: half an hour for the watchlist on the laptop, longer here. Up to 148 MiB
+# the rest are kept to watch. The parser's image has the model; numpy on one thread, about
+# a second a company: under 10 minutes for the watchlist on the laptop, longer here. Up to 148 MiB
 # measured (docs/runbook.md, "Timeline forecasts"). No SEC calls, no events out.
 apiVersion: batch/v1
 kind: CronJob

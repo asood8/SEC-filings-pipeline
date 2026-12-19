@@ -1039,8 +1039,9 @@ filings-timeline-forecast --cik 320193`.
 Memory and time, measured on the laptop with the dev database (99 companies, 2026-12-19):
 148 MiB at most with 32 samples drawn 8 at a time (`nightly.BATCH`; 32 at once reached 192 MiB,
 past the job's 160 MiB limit); the heaviest of the other 400 watchlist companies, traced from the
-bulk data, needs less than the heaviest dev one (Dell). About 3.6 seconds a company, half an hour
-for the watchlist on the laptop; longer on the VM. If a company ever needs more memory, lower
+bulk data, needs less than the heaviest dev one (Dell). 94 seconds for the 99 dev companies, the
+heaviest filers, on an idle laptop: under 10 minutes for the watchlist; longer on the VM, where
+the job shares the cores with the summarizer's model. If a company ever needs more memory, lower
 `BATCH` before raising the limit: the VM's memory budget has about 150 MiB to spare
 (tests/test_k8s_manifests.py).
 

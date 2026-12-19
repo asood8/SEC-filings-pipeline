@@ -16,13 +16,17 @@ from filings_api.queries import (
 )
 from filings_api.schemas import (
     CompanyDetail,
+    CompanyForecast,
     CompanyOut,
+    FilingForecast,
+    ForecastCheck,
     InsiderActivity,
     OwnerActivity,
     Page,
     TradeTotals,
 )
-from filings_common.db import Company, Filing, Form4Filing, Form4Transaction
+from filings_common import forecasts
+from filings_common.db import Company, Filing, Form4Filing, Form4Transaction, TimelineForecast
 from filings_common.names import company_name
 
 router = APIRouter(tags=["companies"])
@@ -231,4 +235,65 @@ def _owner_activity(filings: Sequence[RowMapping]) -> OwnerActivity:
         sold=_totals(filings, "sold"),
         filings=len(filings),
         latest_date=latest["latest_date"],
+    )
+
+
+@router.get(
+    "/companies/{ticker}/forecast",
+    summary="The timeline model's forecast of a company's rare filings",
+)
+def get_forecast(session: SessionDep, ticker: str) -> CompanyForecast:
+    """The newest nightly forecast (ADR-0024, phase 5): for each rare filing type whose
+    forecasts passed the check on the held-out years, the chance of at least one in the next 90
+    days given the company's filing timeline, beside the share of all companies' 90-day
+    stretches with one and the share in its industry group. It describes filings, not what the
+    company does; it isn't investment advice. Forecasts are by company only: there is no list
+    of companies ranked by one."""
+    company = company_by_ticker(session, ticker)
+    if company is None:
+        raise HTTPException(status_code=404, detail="company not found")
+    data = forecasts.calibration()
+    shown = forecasts.shown_types(data)
+    group = forecasts.industry_group(company.sic)
+    horizon = int(data.get("horizon_days", 90))
+    row = None
+    if shown:
+        row = session.scalars(
+            sa.select(TimelineForecast)
+            .where(
+                TimelineForecast.cik == company.cik,
+                # Made with this calibration: a forecast from another model isn't one it checked.
+                TimelineForecast.model_sha256 == data["model_sha256"],
+                TimelineForecast.method_version == data["method_version"],
+            )
+            .order_by(TimelineForecast.made_on.desc())
+            .limit(1)
+        ).one_or_none()
+    items = []
+    for token in shown if row else ():
+        probability = row.probabilities.get(token) if row else None
+        if probability is None:
+            continue
+        overall, industry = forecasts.base_rates(token, group, data)
+        check = forecasts.type_check(token, data)
+        items.append(
+            FilingForecast(
+                type=token,
+                filings=forecasts.filings(token),
+                chance=probability,
+                chance_text=forecasts.chance(probability),
+                sentence=forecasts.sentence(token, probability, horizon),
+                all_companies=overall,
+                all_companies_text=forecasts.chance(overall) if overall is not None else None,
+                industry=industry,
+                industry_text=forecasts.chance(industry) if industry is not None else None,
+                checked=ForecastCheck(**vars(check)) if check else None,
+            )
+        )
+    return CompanyForecast(
+        ticker=company.ticker,
+        made_at=row.made_at if row and items else None,
+        horizon_days=horizon,
+        industry_group=forecasts.SIC_MAJOR_GROUPS.get(group) if group else None,
+        forecasts=items,
     )

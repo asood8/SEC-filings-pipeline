@@ -576,6 +576,56 @@ class SubscriptionUpdate(BaseModel):
     target: str | None = Field(default=None, max_length=500, description=_TARGET_HELP)
 
 
+class ForecastCheck(BaseModel):
+    """How this type's forecasts did on the years held out for the check (ADR-0024, phase 5)."""
+
+    since: date | None
+    until: date | None
+    forecasts: int = Field(description="Company forecasts checked.")
+    observed: int = Field(description="Of them, how many had a filing of the type within 90 days.")
+    expected: float = Field(description="How many the forecasts expected, summed.")
+
+
+class FilingForecast(BaseModel):
+    """The chance of at least one filing of a rare type in the next 90 days, as the timeline model
+    gives it from the company's filing timeline, calibrated. It describes filings, not what a
+    company does or will do. It isn't investment advice."""
+
+    type: str = Field(description='The filing type: "NT 10-K", "8-K 4.02".')
+    filings: str = Field(description="The type in words, as filings.")
+    chance: float = Field(ge=0, le=1)
+    chance_text: str = Field(description='As a whole percentage, or "under 1%".')
+    sentence: str = Field(
+        description="The forecast in a sentence: such filings followed timelines like this one "
+        "within 90 days in so many cases."
+    )
+    all_companies: float | None = Field(
+        description="The share of all companies' 90-day stretches with such a filing."
+    )
+    all_companies_text: str | None
+    industry: float | None = Field(
+        description="The same share among companies in the company's SIC major group; null when "
+        "the company has no SIC code."
+    )
+    industry_text: str | None
+    checked: ForecastCheck | None
+
+
+class CompanyForecast(BaseModel):
+    ticker: str
+    made_at: datetime | None = Field(
+        description="When the newest forecast was made (each night); null when there is none."
+    )
+    horizon_days: int
+    industry_group: str | None = Field(
+        description="The company's SIC major group, which the industry shares are for."
+    )
+    forecasts: list[FilingForecast] = Field(
+        description="Only the types whose forecasts passed the check on the held-out years; "
+        "empty until any has."
+    )
+
+
 class CompanyRef(BaseModel):
     cik: int
     ticker: str

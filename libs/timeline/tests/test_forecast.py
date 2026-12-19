@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from filings_timeline import features
-from filings_timeline.forecast import Forecaster, feature_history
+from filings_timeline.forecast import TARGETS, Forecaster, feature_history
 from filings_timeline.inference import MIN_LOG_RATE, NumpyModel
 from filings_timeline.timeline import Timeline
 
@@ -173,3 +173,12 @@ def test_batches_change_the_draws_not_the_forecast(timeline: Timeline) -> None:
     # Each chance's sampling error is at most sqrt(0.25 / 600) = 0.02, so a difference's is at
     # most 0.029: 0.08 is almost three of them.
     np.testing.assert_allclose(batched[:types], together[:types], atol=0.08)
+
+
+def test_every_forecast_type_has_its_own_wording() -> None:
+    from filings_common import forecasts
+
+    for token in TARGETS:
+        words = forecasts.filings(token)
+        assert not words.startswith("Forms "), token  # the fallback
+        assert "(" in words, token  # names the form or item

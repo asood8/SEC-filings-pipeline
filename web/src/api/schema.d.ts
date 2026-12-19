@@ -101,6 +101,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{ticker}/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The timeline model's forecast of a company's rare filings
+         * @description The newest nightly forecast (ADR-0024, phase 5): for each rare filing type whose
+         *     forecasts passed the check on the held-out years, the chance of at least one in the next 90
+         *     days given the company's filing timeline, beside the share of all companies' 90-day
+         *     stretches with one and the share in its industry group. It describes filings, not what the
+         *     company does; it isn't investment advice. Forecasts are by company only: there is no list
+         *     of companies ranked by one.
+         */
+        get: operations["get_forecast_companies__ticker__forecast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/insider-trades": {
         parameters: {
             query?: never;
@@ -668,6 +693,28 @@ export interface components {
             /** Recent Filings */
             recent_filings: components["schemas"]["FilingOut"][];
         };
+        /** CompanyForecast */
+        CompanyForecast: {
+            /** Ticker */
+            ticker: string;
+            /**
+             * Made At
+             * @description When the newest forecast was made (each night); null when there is none.
+             */
+            made_at: string | null;
+            /** Horizon Days */
+            horizon_days: number;
+            /**
+             * Industry Group
+             * @description The company's SIC major group, which the industry shares are for.
+             */
+            industry_group: string | null;
+            /**
+             * Forecasts
+             * @description Only the types whose forecasts passed the check on the held-out years; empty until any has.
+             */
+            forecasts: components["schemas"]["FilingForecast"][];
+        };
         /** CompanyOut */
         CompanyOut: {
             /** Cik */
@@ -895,6 +942,51 @@ export interface components {
              */
             amended_by: components["schemas"]["FilingOut"][];
         };
+        /**
+         * FilingForecast
+         * @description The chance of at least one filing of a rare type in the next 90 days, as the timeline model
+         *     gives it from the company's filing timeline, calibrated. It describes filings, not what a
+         *     company does or will do. It isn't investment advice.
+         */
+        FilingForecast: {
+            /**
+             * Type
+             * @description The filing type: "NT 10-K", "8-K 4.02".
+             */
+            type: string;
+            /**
+             * Filings
+             * @description The type in words, as filings.
+             */
+            filings: string;
+            /** Chance */
+            chance: number;
+            /**
+             * Chance Text
+             * @description As a whole percentage, or "under 1%".
+             */
+            chance_text: string;
+            /**
+             * Sentence
+             * @description The forecast in a sentence: such filings followed timelines like this one within 90 days in so many cases.
+             */
+            sentence: string;
+            /**
+             * All Companies
+             * @description The share of all companies' 90-day stretches with such a filing.
+             */
+            all_companies: number | null;
+            /** All Companies Text */
+            all_companies_text: string | null;
+            /**
+             * Industry
+             * @description The same share among companies in the company's SIC major group; null when the company has no SIC code.
+             */
+            industry: number | null;
+            /** Industry Text */
+            industry_text: string | null;
+            checked: components["schemas"]["ForecastCheck"] | null;
+        };
         /** FilingOut */
         FilingOut: {
             /** Accession No */
@@ -943,6 +1035,31 @@ export interface components {
          * @enum {string}
          */
         FilingStatus: "discovered" | "parsed" | "ready" | "notified" | "failed";
+        /**
+         * ForecastCheck
+         * @description How this type's forecasts did on the years held out for the check (ADR-0024, phase 5).
+         */
+        ForecastCheck: {
+            /** Since */
+            since: string | null;
+            /** Until */
+            until: string | null;
+            /**
+             * Forecasts
+             * @description Company forecasts checked.
+             */
+            forecasts: number;
+            /**
+             * Observed
+             * @description Of them, how many had a filing of the type within 90 days.
+             */
+            observed: number;
+            /**
+             * Expected
+             * @description How many the forecasts expected, summed.
+             */
+            expected: number;
+        };
         /** Form4Details */
         Form4Details: {
             /**
@@ -1942,6 +2059,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InsiderActivity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_forecast_companies__ticker__forecast_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyForecast"];
                 };
             };
             /** @description Validation Error */

@@ -93,6 +93,17 @@ export const insiderActivityQuery = (ticker: string, days: number) =>
       ),
   })
 
+export const companyForecastQuery = (ticker: string) =>
+  queryOptions({
+    queryKey: ['company-forecast', ticker.toUpperCase()],
+    queryFn: () =>
+      unwrap(
+        api.GET('/companies/{ticker}/forecast', {
+          params: { path: { ticker } },
+        }),
+      ),
+  })
+
 export const insiderTradesQuery = (
   side: TradeSide,
   days: number,

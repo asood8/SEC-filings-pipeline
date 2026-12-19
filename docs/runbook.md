@@ -328,9 +328,11 @@ database hiccup fails once. After the fix, forecast the companies again by hand 
 
 ## Alert: Timeline forecasts not made
 
-Warning. The timeline-forecast job reported in the last week but not in the last 50 hours: it
-didn't run, or died before its telemetry went out (out of memory, the 3-hour deadline). The
-company pages' forecasts are getting older but stay up, dated.
+Warning. The timeline-forecast job reported in the last week but forecast no company in the
+last 50 hours: it didn't run, stopped before its first company (it refuses a calibration fitted
+for another model: "the calibration was fitted for the model ..." in its log), or died before
+its telemetry went out (out of memory, the 3-hour deadline). The company pages' forecasts are
+getting older but stay up, dated.
 
 ```
 kubectl -n filings get cronjob timeline-forecast

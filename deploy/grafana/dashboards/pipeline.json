@@ -2633,7 +2633,7 @@
     {
       "type": "stat",
       "title": "Timeline forecasts, last night",
-      "description": "Watchlist companies the nightly timeline-forecast job forecast (ADR-0024, phase 5), by outcome over the last 26 hours: forecast, no history (no events yet) or failed (runbook \"Timeline forecasts\"). Failed above 0 fires 'Timeline forecasts failing'; no run in 50 hours, 'Timeline forecasts not made'.",
+      "description": "Watchlist companies the nightly timeline-forecast job forecast (ADR-0024, phase 5), by outcome in the newest run of the last 26 hours: forecast, no history (no events yet) or failed (runbook \"Timeline forecasts\"). Failed above 0 fires 'Timeline forecasts failing'; no run in 50 hours, 'Timeline forecasts not made'.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2704,7 +2704,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (filings_outcome) (increase(filings_timeline_forecasts_total[26h]))",
+          "expr": "max by (filings_outcome) (max_over_time(filings_timeline_forecasts_total[26h]))",
           "legendFormat": "{{filings_outcome}}",
           "refId": "A",
           "instant": true,

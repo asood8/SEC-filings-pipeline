@@ -488,12 +488,17 @@ def calibration_json(
         "model_sha256": outcomes.model_sha256,
         "horizon_days": HORIZON,
         "samples": outcomes.samples,
-        "fitted_on": {"since": _date(window.start), "until": _date(window.end)},
+        "fitted_on": window_json(window),
         "forecasts": len(outcomes.company),
         "shift": {name: float(shift[tokens.index(name)]) for name in targets},
         "validation": rows,
         "base_rates": rates.to_json(tokens, targets),
     }
+
+
+def window_json(window: Window) -> dict[str, str]:
+    """The years a window's forecasts start in, as dates."""
+    return {"since": _date(window.start), "until": _date(window.end)}
 
 
 def calibration_id(calibration: dict[str, Any]) -> str:

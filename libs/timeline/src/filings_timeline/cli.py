@@ -274,6 +274,7 @@ def _forecast_check(args: argparse.Namespace, dataset: Path) -> int:
     simple = check.simple_forecasts(timeline, outcomes, industry, rates)
     rows = check.judge(outcomes, shift, simple, targets)
     passed = [r["type"] for r in rows if r["passed"]]
+    calibration["tested_on"] = check.window_json(window)
     calibration["test"] = rows
     calibration["passed"] = passed
     calibration_path.write_text(json.dumps(calibration, indent=1) + "\n")

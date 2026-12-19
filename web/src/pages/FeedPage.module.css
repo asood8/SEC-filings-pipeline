@@ -39,3 +39,9 @@
 .item select {
   max-width: 100%;
 }
+
+.unusual {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}

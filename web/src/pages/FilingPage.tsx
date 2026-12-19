@@ -44,6 +44,9 @@ export function FilingPage() {
         </Link>
         <span>{filing.company_name}</span>
         <span className="badge">{formLabel(filing.form_type)}</span>
+        {filing.timeline_score?.unusual && (
+          <span className="badge unusual">Unusual</span>
+        )}
         <span>
           Filed{' '}
           <time dateTime={filing.filed_at}>{formatDate(filing.filed_at)}</time>
@@ -58,6 +61,7 @@ export function FilingPage() {
 
       <Amendments filing={filing} />
       <Summary filing={filing} />
+      <HowUnusual filing={filing} />
       {filing.investor_call && <InvestorCall call={filing.investor_call} />}
       {filing.form4 && <Form4Section filing={filing} form4={filing.form4} />}
       {filing.items && filing.items.length > 0 && (
@@ -119,6 +123,29 @@ export function FilingPage() {
 /** The headline, or "8-K filing" until the filing is summarized. */
 function filingTitle(filing: FilingDetail): string {
   return filing.headline ?? `${formLabel(filing.form_type)} filing`
+}
+
+/**
+ * How unusual the filing was for its company when it arrived, by the timeline model
+ * (ADR-0024). Filings without a score (too little history to compare with) show nothing.
+ */
+function HowUnusual({ filing }: { filing: FilingDetail }) {
+  const score = filing.timeline_score
+  if (!score) return null
+  return (
+    <section>
+      <h2>How unusual</h2>
+      <p>
+        {score.unusual && <strong>Unusual for {filing.ticker}. </strong>}
+        {score.reason}
+      </p>
+      <p className="muted">
+        From a model of each company&apos;s filing history. It describes the
+        filing&apos;s type and timing, not whether its news is good or bad.{' '}
+        <Link to="/about#unusual-filings">How it works</Link>
+      </p>
+    </section>
+  )
 }
 
 /** What an amendment amends, and what amended this filing (ADR-0021). */

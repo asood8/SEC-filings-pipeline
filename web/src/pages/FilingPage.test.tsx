@@ -7,6 +7,7 @@ import {
   filingDetail,
   form4Transaction,
   TANEJA,
+  timelineScore,
   withoutRelationship,
 } from '../test/data'
 import { mockApi, renderRoute } from '../test/render'
@@ -41,6 +42,52 @@ describe('FilingPage', () => {
     expect(
       screen.queryByRole('heading', { name: 'Around the same time' }),
     ).not.toBeInTheDocument() // nothing nearby
+    expect(
+      screen.queryByRole('heading', { name: 'How unusual' }),
+    ).not.toBeInTheDocument() // not scored
+  })
+
+  it('says how unusual the filing was for its company', async () => {
+    mockApi({
+      '/filings/0000320193-26-000001': () =>
+        filingDetail({ timeline_score: timelineScore() }),
+    })
+    renderRoute('/filings/0000320193-26-000001')
+
+    const heading = await screen.findByRole('heading', {
+      level: 2,
+      name: 'How unusual',
+    })
+    const section = heading.closest('section')!
+    expect(section).toHaveTextContent(
+      'Unusual for AAPL. An 8-K, item 5.02 (Departure of Directors or Certain Officers): ' +
+        'at that moment the model expected about one every 10 years',
+    )
+    expect(section).toHaveTextContent('not whether its news is good or bad')
+    expect(
+      within(section).getByRole('link', { name: 'How it works' }),
+    ).toHaveAttribute('href', '/about#unusual-filings')
+    expect(screen.getAllByText('Unusual')).toHaveLength(1) // the badge
+  })
+
+  it('gives an ordinary score without calling it unusual', async () => {
+    mockApi({
+      '/filings/0000320193-26-000001': () =>
+        filingDetail({
+          timeline_score: timelineScore({
+            unusual: false,
+            percentile: 0.4,
+            reason: 'An 8-K, item 5.02: more unusual than 40% of them.',
+          }),
+        }),
+    })
+    renderRoute('/filings/0000320193-26-000001')
+
+    const heading = await screen.findByRole('heading', { name: 'How unusual' })
+    expect(heading.closest('section')).toHaveTextContent(
+      /^How unusualAn 8-K, item 5\.02: more unusual than 40% of them\./,
+    )
+    expect(screen.queryByText('Unusual')).not.toBeInTheDocument()
   })
 
   it("lists the company's other filings from around the same time", async () => {

@@ -745,6 +745,11 @@ API, the website, then alerts.
 - **The API:** every filing carries `timeline_score` (`unusual`, `percentile`, `compared_with`,
   `event`, `expected_per_year`, `reason`), in every list and on its page. `GET /filings` and the
   Atom feed take `unusual=true`; an unusual filing's feed entry says why.
+- **The website:** an "Unusual" badge on filings in every list (the feed, search, company and
+  filing pages), an "Only unusual filings" choice on the feed (its Atom link follows), a "How
+  unusual" section on the filing page with the reason, for every filing with a score, and an
+  About page section on what the mark is and isn't. The About page states the thresholds in
+  words; a test checks them against `filings_common.unusual`.
 
 ### In plain language
 

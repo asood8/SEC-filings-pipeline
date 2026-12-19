@@ -20,6 +20,7 @@ describe('AboutPage', () => {
       'Where the data comes from',
       'How fresh it is',
       'How summaries are written',
+      'Unusual filings',
       'Limits',
     ])
       expect(
@@ -32,6 +33,10 @@ describe('AboutPage', () => {
     expect(screen.getByText(/every 10 minutes/)).toBeInTheDocument()
     expect(screen.getByText(/isn't affiliated with/)).toBeInTheDocument()
     expect(screen.getByText(/Built with Llama\./)).toBeInTheDocument()
+    expect(
+      screen.getByText(/the top 1% for 8-Ks, the top\s+5% for Form 4s/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/isn.t necessarily bad news/)).toBeInTheDocument()
     expect(
       screen.getByText(/Nothing on this site is investment advice\./),
     ).toBeInTheDocument()

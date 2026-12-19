@@ -7,11 +7,17 @@ import { api, unwrap, type Company, type TradeSide } from './client'
 
 const PAGE_SIZE = 25
 
-export type FilingFilters = { formType?: string; cik?: number; item?: string }
+export type FilingFilters = {
+  formType?: string
+  cik?: number
+  item?: string
+  /** Only the filings the timeline model found unusual for their company. */
+  unusual?: boolean
+}
 
-export const filingsQuery = ({ formType, cik, item }: FilingFilters) =>
+export const filingsQuery = ({ formType, cik, item, unusual }: FilingFilters) =>
   infiniteQueryOptions({
-    queryKey: ['filings', { formType, cik, item }],
+    queryKey: ['filings', { formType, cik, item, unusual }],
     queryFn: ({ pageParam }) =>
       unwrap(
         api.GET('/filings', {
@@ -20,6 +26,7 @@ export const filingsQuery = ({ formType, cik, item }: FilingFilters) =>
               form_type: formType,
               cik,
               item,
+              unusual: unusual || undefined,
               cursor: pageParam,
               limit: PAGE_SIZE,
             },

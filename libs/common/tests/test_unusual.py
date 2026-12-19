@@ -1,6 +1,7 @@
 """Timeline scores in words, and which filings count as unusual (filings_common.unusual)."""
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -82,6 +83,15 @@ def test_the_thresholds_in_words() -> None:
     assert unusual.thresholds_in_words() == (
         "the 99th percentile for 8-Ks, the 95th percentile for Form 4s"
     )
+
+
+def test_the_about_page_states_the_thresholds() -> None:
+    """The website can't import them, so its About page says them in words: change both."""
+    about = Path(__file__).parents[3] / "web" / "src" / "pages" / "AboutPage.tsx"
+    text = " ".join(about.read_text().split())
+    for form, name in [("8-K", "8-Ks"), ("4", "Form 4s")]:
+        top = round((1 - unusual.UNUSUAL_FROM[form]) * 100)
+        assert f"the top {top}% for {name}" in text
 
 
 def test_the_sql_agrees_with_python(clean_db: Engine) -> None:

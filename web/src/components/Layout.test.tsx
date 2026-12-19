@@ -65,4 +65,29 @@ describe('Layout', () => {
       await screen.findByRole('heading', { level: 1, name: 'Companies' }),
     ).toHaveFocus()
   })
+
+  it('scrolls to and focuses the part of a page a link names', async () => {
+    mockApi({ '/filings': () => EMPTY })
+    renderRoute('/')
+    await userEvent.click(
+      await screen.findByRole('link', { name: 'What counts as unusual?' }),
+    )
+    const part = await screen.findByRole('heading', {
+      level: 2,
+      name: 'Unusual filings',
+    })
+    expect(part).toHaveFocus()
+    expect(part.scrollIntoView).toHaveBeenCalled()
+  })
+
+  it('only scrolls there on the first load', async () => {
+    mockApi({})
+    renderRoute('/about#unusual-filings')
+    const part = await screen.findByRole('heading', {
+      level: 2,
+      name: 'Unusual filings',
+    })
+    expect(part.scrollIntoView).toHaveBeenCalled()
+    expect(document.body).toHaveFocus()
+  })
 })

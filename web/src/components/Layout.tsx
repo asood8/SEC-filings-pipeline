@@ -91,18 +91,37 @@ export function Layout() {
  * there. Without it, focus stays on the link just followed, and a screen reader says nothing
  * about the new page. Changes to the query string alone (filters, a new search) leave focus
  * where it is, and so does the first load, so the skip link stays the first stop.
+ *
+ * A link to a part of a page (/about#unusual-filings) scrolls to that part and focuses it, which
+ * React Router doesn't do; on the first load it only scrolls there.
  */
 function useFocusOnNavigation(main: RefObject<HTMLElement | null>) {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   const previous = useRef(pathname)
+  const loaded = useRef(false)
   useEffect(() => {
+    const firstLoad = !loaded.current
+    loaded.current = true
+    const part = hash
+      ? document.getElementById(decodeURIComponent(hash.slice(1)))
+      : null
+    if (part) {
+      previous.current = pathname
+      part.scrollIntoView()
+      if (firstLoad) return
+      focusable(part).focus({ preventScroll: true })
+      return
+    }
     if (previous.current === pathname) return
     previous.current = pathname
     const heading = main.current?.querySelector('h1')
-    const target = heading ?? main.current
-    if (!target) return
-    if (heading && !heading.hasAttribute('tabindex'))
-      heading.setAttribute('tabindex', '-1')
-    target.focus({ preventScroll: true })
-  }, [main, pathname])
+    const target = heading ? focusable(heading) : main.current
+    target?.focus({ preventScroll: true })
+  }, [main, pathname, hash])
+}
+
+/** An element focus can be moved to from code, though not reached with Tab. */
+function focusable(element: HTMLElement): HTMLElement {
+  if (!element.hasAttribute('tabindex')) element.setAttribute('tabindex', '-1')
+  return element
 }

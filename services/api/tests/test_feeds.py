@@ -1,5 +1,6 @@
 import uuid
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -232,3 +233,30 @@ def test_a_form_4_links_its_readable_page_and_keeps_its_id(
     ]
     assert entry.find("a:link", NS).get("href") == view  # type: ignore[union-attr]
     assert client.get(f"/filings/{ids.form4}").json()["sec_url"] == view
+
+
+def test_unusual_filings_only(client: TestClient, ids: Any, add_score: Callable[..., None]) -> None:
+    add_score(ids.form4, 0.97, token="4 sell", per_year=2.0, compared=40)
+    add_score(ids.msft_8k, 0.97)  # not unusual for an 8-K
+    feed = parse(client.get("/feeds/filings.atom", params={"unusual": True}))
+    assert feed.findtext("a:title", namespaces=NS) == "Filingwire: unusual only"
+    assert titles(feed) == ["AAPL Form 4: Tim Cook sold 50,000 AAPL shares"]
+    content = feed.find("a:entry/a:content", NS)
+    assert content is not None
+    assert content.text is not None
+    assert (
+        "<p><strong>Unusual for the company.</strong> A Form 4 sale: at that moment the model "
+        "expected about 2.0 a year, more unusual than 97% of the company&#x27;s 40 filings "
+        "before.</p>"
+    ) in content.text
+    # Its own feed id; the feeds without the option keep theirs.
+    feed_id = feed.findtext("a:id", namespaces=NS)
+    plain = uuid.uuid5(uuid.NAMESPACE_URL, "sec-filings:filings?cik=&form_type=")
+    unusual = uuid.uuid5(uuid.NAMESPACE_URL, "sec-filings:filings?cik=&form_type=&unusual=true")
+    assert feed_id == f"urn:uuid:{unusual}"
+    everything = parse(client.get("/feeds/filings.atom"))
+    assert everything.findtext("a:id", namespaces=NS) == f"urn:uuid:{plain}"
+    # The full feed says why too, for the unusual filing only.
+    entries = everything.iterfind("a:entry", NS)
+    contents = [e.findtext("a:content", namespaces=NS) or "" for e in entries]
+    assert ["Unusual for the company" in c for c in contents] == [True, False, False]

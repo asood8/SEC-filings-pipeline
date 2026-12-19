@@ -88,6 +88,7 @@ export function filing(overrides: Partial<Filing> = {}): Filing {
     sec_url: 'https://www.sec.gov/Archives/edgar/data/320193/x.htm',
     amends_accession_no: null,
     amends_filed_at: null,
+    timeline_score: null,
     ...overrides,
   }
 }

@@ -31,6 +31,7 @@ from filings_common.db import (
     Form4Transaction,
     Form8KFiling,
     Summary,
+    TimelineScore,
     session_factory,
 )
 from filings_common.embeddings import EmbeddingError
@@ -240,6 +241,38 @@ class Ids:
     form4: str = FORM4
     apple_8k: str = APPLE_8K
     msft_8k: str = MSFT_8K
+
+
+@pytest.fixture
+def add_score(seeded: Engine) -> Callable[..., None]:
+    """Saves a timeline score for a seeded filing, as the parser would (ADR-0024, phase 3)."""
+
+    def add(
+        accession_no: str,
+        percentile: float | None,
+        *,
+        token: str = "8-K 1.01",
+        per_year: float = 0.5,
+        compared: int = 127,
+    ) -> None:
+        with session_factory(seeded).begin() as session:
+            filing = session.get(Filing, accession_no)
+            assert filing is not None
+            session.add(
+                TimelineScore(
+                    accession_no=accession_no,
+                    cik=filing.cik,
+                    model_sha256="0" * 64,
+                    token=token,
+                    surprise=5.0,
+                    expected_per_year=per_year,
+                    percentile=percentile,
+                    compared_with=compared,
+                    reason="The parser's words, from the day it scored the filing.",
+                )
+            )
+
+    return add
 
 
 @pytest.fixture

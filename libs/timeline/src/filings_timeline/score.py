@@ -26,7 +26,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from filings_common.db import CompanyEvent, TimelineScore
-from filings_common.parsed import ITEM_TITLES
+from filings_common.unusual import reason
 from filings_timeline import features
 from filings_timeline.events import MARK_COLUMNS
 from filings_timeline.inference import NumpyModel
@@ -171,63 +171,6 @@ def save_score(
             set_={**values, "scored_at": sa.func.now()},
         ).returning(TimelineScore)
     ).scalar_one()
-
-
-def describe(token: str) -> str:
-    """The event in words: "an 8-K, item 5.02 (Departure of ...)", "a Form 4 sale"."""
-    if token.startswith("8-K "):
-        item = token.removeprefix("8-K ")
-        title = ITEM_TITLES.get(item)
-        return f"an 8-K, item {item}" + (f" ({title})" if title else "")
-    kinds = {
-        "buy": "purchase",
-        "sell": "sale",
-        "gift": "gift",
-        "award": "award",
-        "exercise": "option exercise",
-        "tax": "tax withholding",
-        "other": "transaction",
-        "none": "filing",
-    }
-    if token.startswith("4 "):
-        return f"a Form 4 {kinds.get(token.removeprefix('4 '), 'filing')}"
-    return f"a Form {token}"
-
-
-# The training data covers 2006 to 2026: a rate rarer than once a century is the model
-# extrapolating, and its exact figure (once every 54 million years, say) means nothing.
-CENTURY_YEARS = 100
-
-
-def expected_rate(per_year: float) -> str:
-    if per_year >= 2 * YEAR_DAYS:
-        return f"about {per_year / YEAR_DAYS:.0f} a day"
-    if per_year >= 1:
-        return f"about {per_year:.0f} a year" if per_year >= 10 else f"about {per_year:.1f} a year"
-    years = 1 / per_year
-    if years >= CENTURY_YEARS:
-        return "less than one a century"
-    return f"about one every {years:.0f} years" if years >= 1.5 else "about one a year"
-
-
-def compared_with(percentile: float, compared: int) -> str:
-    """How unusual, against the company's earlier filings. Rounded down, so "100%" is never said
-    of a filing some earlier one outdid."""
-    if percentile >= 1:
-        return f"more unusual than any of the company's {compared} filings before"
-    # The tolerance keeps 0.29 at 29%: in floating point, 0.29 * 100 is 28.999999999999996.
-    percent = math.floor(percentile * 100 + 1e-9)
-    return f"more unusual than {percent}% of the company's {compared} filings before"
-
-
-def reason(token: str, per_year: float, percentile: float | None, compared: int) -> str:
-    text = describe(token)
-    said = (
-        f"{text[0].upper()}{text[1:]}: at that moment the model expected {expected_rate(per_year)}"
-    )
-    if percentile is None:
-        return said + "."
-    return f"{said}, {compared_with(percentile, compared)}."
 
 
 def _form(token: str) -> str:

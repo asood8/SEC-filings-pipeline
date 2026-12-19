@@ -224,7 +224,8 @@ export interface paths {
          * @description The 50 latest filings that have a summary, newest first, each with its summary, key
          *     points, and a link to the filing on sec.gov. Paste the URL into a feed reader; `cik`,
          *     `form_type`, and `item` narrow it to one company, one form (with its amendments: 4/As are
-         *     Form 4s), or 8-Ks reporting one item.
+         *     Form 4s), or 8-Ks reporting one item; `unusual` keeps only the filings the timeline model found
+         *     unusual for their company.
          */
         get: operations["filings_feed_feeds_filings_atom_get"];
         put?: never;
@@ -868,6 +869,8 @@ export interface components {
              * @description The filing date of the filing an amendment amends, as the amendment states it; null when it states none, and for other forms.
              */
             amends_filed_at: string | null;
+            /** @description How unusual the filing was for its company when it arrived. Null when it isn't scored, or its company had too few earlier filings to compare it with. */
+            timeline_score: components["schemas"]["TimelineScoreOut"] | null;
             summary: components["schemas"]["SummaryOut"] | null;
             form4: components["schemas"]["Form4Details"] | null;
             /**
@@ -932,6 +935,8 @@ export interface components {
              * @description The filing date of the filing an amendment amends, as the amendment states it; null when it states none, and for other forms.
              */
             amends_filed_at: string | null;
+            /** @description How unusual the filing was for its company when it arrived. Null when it isn't scored, or its company had too few earlier filings to compare it with. */
+            timeline_score: components["schemas"]["TimelineScoreOut"] | null;
         };
         /**
          * FilingStatus
@@ -1349,6 +1354,8 @@ export interface components {
              * @description The filing date of the filing an amendment amends, as the amendment states it; null when it states none, and for other forms.
              */
             amends_filed_at: string | null;
+            /** @description How unusual the filing was for its company when it arrived. Null when it isn't scored, or its company had too few earlier filings to compare it with. */
+            timeline_score: components["schemas"]["TimelineScoreOut"] | null;
             /**
              * Score
              * @description Higher is better; comparable within one response only.
@@ -1579,6 +1586,44 @@ export interface components {
              */
             ungrounded_names?: string[] | null;
         };
+        /**
+         * TimelineScoreOut
+         * @description How unusual a filing was for its company when it arrived, by the timeline model (ADR-0024):
+         *     how rare its type was at that moment, given the company's earlier filings. It describes the
+         *     filing's type and timing, not whether its news is good or bad. It isn't investment advice.
+         */
+        TimelineScoreOut: {
+            /**
+             * Unusual
+             * @description At or above its form's threshold: the 99th percentile for 8-Ks, the 95th percentile for Form 4s (amendments as their form).
+             */
+            unusual: boolean;
+            /**
+             * Percentile
+             * @description The share of the company's earlier filings, read the same way, that were less unusual (each 8-K item counts as one).
+             */
+            percentile: number;
+            /**
+             * Compared With
+             * @description How many earlier filings it was compared with.
+             */
+            compared_with: number;
+            /**
+             * Event
+             * @description The filing's most unusual event: "8-K 5.02" for an 8-K's item, "4 sell" for a Form 4 by its kind of trade.
+             */
+            event: string;
+            /**
+             * Expected Per Year
+             * @description How many events of that type a year the model expected at that moment.
+             */
+            expected_per_year: number;
+            /**
+             * Reason
+             * @description The score in words: "An 8-K, item 3.02 (Unregistered Sales of Equity Securities): at that moment the model expected about one every 10 years, more unusual than 99% of the company's 127 filings before."
+             */
+            reason: string;
+        };
         /** TradeTotals */
         TradeTotals: {
             /** Shares */
@@ -1724,6 +1769,8 @@ export interface operations {
                 form_type?: string | null;
                 /** @description Only 8-Ks reporting this item, e.g. 2.02 (results) or 5.02 (officer changes). */
                 item?: string | null;
+                /** @description Only filings the timeline model found unusual for their company (`timeline_score.unusual`). */
+                unusual?: boolean;
                 /** @description Only filings filed on or after this date. */
                 since?: string | null;
                 /** @description Only filings filed on or before this date. */
@@ -2075,6 +2122,8 @@ export interface operations {
                 form_type?: ("4" | "8-K") | null;
                 /** @description Only 8-Ks reporting this item, e.g. 2.02 (results) or 5.02 (officer changes). */
                 item?: string | null;
+                /** @description Only filings the timeline model found unusual for their company (`timeline_score.unusual`). */
+                unusual?: boolean;
             };
             header?: never;
             path?: never;

@@ -11,6 +11,7 @@ from filings_api.queries import (
     SessionDep,
     Since,
     Until,
+    UnusualFilter,
     check_dates,
     filing_select,
     reporting_owners_out,
@@ -39,6 +40,7 @@ from filings_common.db import (
 from filings_common.edgar import archive_url
 from filings_common.names import company_name
 from filings_common.summaries import FilingSummary
+from filings_common.unusual import unusual_clause
 
 router = APIRouter(tags=["filings"])
 
@@ -56,6 +58,7 @@ def list_filings(
         Query(description="A form and its amendments (4: Form 4s and 4/As), or an amendment."),
     ] = None,
     item: ItemFilter = None,
+    unusual: UnusualFilter = False,
     since: Since = None,
     until: Until = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
@@ -69,6 +72,8 @@ def list_filings(
         query = query.where(Filing.form_type.in_(matching_forms(form_type)))
     if item is not None:
         query = query.where(reports_item(item))
+    if unusual:
+        query = query.where(unusual_clause())
     if since is not None:
         query = query.where(Filing.filed_at >= since)
     if until is not None:

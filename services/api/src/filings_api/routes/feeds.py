@@ -1,5 +1,6 @@
 """The latest summarized filings as an Atom feed, for feed readers and chat apps that follow
-feeds (Slack's RSS app, for one): all watchlist filings, or one company's, or one form type's."""
+feeds (Slack's RSS app, for one): all watchlist filings, or one company's, or one form type's,
+or only the unusual ones."""
 
 import uuid
 from datetime import UTC, datetime, time
@@ -11,12 +12,21 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from filings_api import atom
 from filings_api.conditional import conditional_response
-from filings_api.queries import CikFilter, ItemFilter, SessionDep, filing_select, reports_item
+from filings_api.queries import (
+    CikFilter,
+    ItemFilter,
+    SessionDep,
+    UnusualFilter,
+    filing_select,
+    reports_item,
+    timeline_score_out,
+)
 from filings_common.amendments import base_form, matching_forms
 from filings_common.db import Company, Filing, Summary
 from filings_common.names import company_name
 from filings_common.parsed import EASTERN
 from filings_common.summaries import DISCLAIMER, FilingSummary
+from filings_common.unusual import unusual_clause
 
 router = APIRouter(tags=["feeds"])
 
@@ -28,14 +38,16 @@ def _form_label(form_type: str) -> str:
     return f"Form {form_type}" if base_form(form_type) == "4" else form_type
 
 
-def _html(summary: FilingSummary, sec_url: str) -> str:
-    """The summary's paragraphs and key points, then the filing's link and the disclaimer. Every
-    piece is escaped: summaries are model output."""
+def _html(summary: FilingSummary, sec_url: str, unusual: str | None = None) -> str:
+    """The summary's paragraphs and key points, why the filing is unusual if it is, then the
+    filing's link and the disclaimer. Every piece is escaped: summaries are model output."""
     parts = [f"<p>{escape(p.strip())}</p>" for p in summary.summary.split("\n\n") if p.strip()]
     if summary.key_points:
         parts.append(
             "<ul>" + "".join(f"<li>{escape(k)}</li>" for k in summary.key_points) + "</ul>"
         )
+    if unusual is not None:
+        parts.append(f"<p><strong>Unusual for the company.</strong> {escape(unusual)}</p>")
     parts.append(f'<p><a href="{escape(sec_url)}">The filing on sec.gov</a></p>')
     parts.append(f"<p><small>{escape(DISCLAIMER)}</small></p>")
     return "".join(parts)
@@ -56,11 +68,13 @@ def filings_feed(
     cik: CikFilter = None,
     form_type: Annotated[Literal["4", "8-K"] | None, Query()] = None,
     item: ItemFilter = None,
+    unusual: UnusualFilter = False,
 ) -> Response:
     """The 50 latest filings that have a summary, newest first, each with its summary, key
     points, and a link to the filing on sec.gov. Paste the URL into a feed reader; `cik`,
     `form_type`, and `item` narrow it to one company, one form (with its amendments: 4/As are
-    Form 4s), or 8-Ks reporting one item."""
+    Form 4s), or 8-Ks reporting one item; `unusual` keeps only the filings the timeline model found
+    unusual for their company."""
     parts = []
     if cik is not None:
         ticker = session.scalar(sa.select(Company.ticker).where(Company.cik == cik))
@@ -71,6 +85,8 @@ def filings_feed(
         parts.append(f"8-K item {item}")
     elif form_type is not None:
         parts.append(f"{_form_label(form_type)}s")
+    if unusual:
+        parts.append("unusual only")
     title = "Filingwire" + (f": {', '.join(parts)}" if parts else "")
 
     current = (
@@ -93,10 +109,13 @@ def filings_feed(
         query = query.where(Filing.form_type.in_(matching_forms(form_type)))
     if item is not None:
         query = query.where(reports_item(item))
+    if unusual:
+        query = query.where(unusual_clause())
 
     entries = []
-    for filing, ticker, name, _, summary_json, summarized_at in session.execute(query).all():
+    for filing, ticker, name, _, score, summary_json, summarized_at in session.execute(query).all():
         summary = FilingSummary.model_validate(summary_json)
+        scored = timeline_score_out(filing.form_type, score)
         published = filing.accepted_at or datetime.combine(filing.filed_at, time(), EASTERN)
         entries.append(
             atom.Entry(
@@ -109,13 +128,19 @@ def filings_feed(
                 link=filing.readable_url,
                 author=company_name(name),
                 category=filing.form_type,
-                html=_html(summary, filing.readable_url),
+                html=_html(
+                    summary,
+                    filing.readable_url,
+                    scored.reason if scored is not None and scored.unusual else None,
+                ),
             )
         )
     # Stable whatever host or scheme the request came through, unlike the URL itself.
     view = f"filings?cik={cik or ''}&form_type={form_type or ''}"
     if item is not None:  # appended only when set, so the existing feeds keep their ids
         view += f"&item={item}"
+    if unusual:
+        view += "&unusual=true"
     body = atom.feed(
         entries,
         id=f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'sec-filings:{view}')}",

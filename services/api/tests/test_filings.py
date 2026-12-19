@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import date
 from typing import Any
 
@@ -365,3 +366,54 @@ def test_a_form_filter_includes_its_amendments(client: TestClient, ids: Any) -> 
         ids.msft_8k,
         ids.apple_8k,
     ]
+
+
+def test_scores_are_worded_when_read(
+    client: TestClient, ids: Any, add_score: Callable[..., None]
+) -> None:
+    # Saved with older words: the API words the numbers now (filings_common.unusual).
+    add_score(ids.apple_8k, 1.0, token="8-K 5.02", per_year=1 / 54_437_609)
+    score = client.get(f"/filings/{ids.apple_8k}").json()["timeline_score"]
+    assert score == {
+        "unusual": True,
+        "percentile": 1.0,
+        "compared_with": 127,
+        "event": "8-K 5.02",
+        "expected_per_year": pytest.approx(1 / 54_437_609),
+        "reason": "An 8-K, item 5.02 (Departure of Directors or Certain Officers; Election of "
+        "Directors; Appointment of Certain Officers; Compensatory Arrangements of Certain "
+        "Officers): at that moment the model expected less than one a century, more unusual "
+        "than any of the company's 127 filings before.",
+    }
+    items = client.get("/filings").json()["items"]
+    listed = {f["accession_no"]: f["timeline_score"] for f in items}
+    assert listed[ids.apple_8k] == score
+    assert listed[ids.msft_8k] is None  # not scored
+
+
+def test_a_score_without_a_percentile_isnt_shown(
+    client: TestClient, ids: Any, add_score: Callable[..., None]
+) -> None:
+    # Too few earlier filings: the surprise alone, against a nearly empty history, means nothing.
+    add_score(ids.apple_8k, None, per_year=1e-9, compared=3)
+    assert client.get(f"/filings/{ids.apple_8k}").json()["timeline_score"] is None
+    assert accessions(client.get("/filings", params={"unusual": True}).json()) == []
+
+
+def test_unusual_filings_by_each_forms_threshold(
+    client: TestClient, ids: Any, add_score: Callable[..., None]
+) -> None:
+    add_score(ids.form4, 0.97, token="4 sell")  # a Form 4 from the 95th percentile
+    add_score(ids.msft_8k, 0.97)  # an 8-K only from the 99th
+    add_score(ids.apple_8k, 0.99)
+    assert accessions(client.get("/filings", params={"unusual": True}).json()) == [
+        ids.form4,
+        ids.apple_8k,
+    ]
+    assert accessions(
+        client.get("/filings", params={"unusual": True, "form_type": "8-K"}).json()
+    ) == [ids.apple_8k]
+    assert client.get(f"/filings/{ids.msft_8k}").json()["timeline_score"]["unusual"] is False
+    # Every list of filings carries the score: a company's, too.
+    recent = client.get("/companies/AAPL").json()["recent_filings"]
+    assert [f["timeline_score"]["unusual"] for f in recent] == [True, True]

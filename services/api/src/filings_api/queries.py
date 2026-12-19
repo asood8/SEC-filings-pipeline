@@ -1,5 +1,5 @@
-"""Shared query pieces: a filing joined with its company and current headline, a Form 4's
-reporting owners, and a company looked up by ticker."""
+"""Shared query pieces: a filing joined with its company, current headline and timeline score, a
+Form 4's reporting owners, and a company looked up by ticker."""
 
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import date
@@ -9,11 +9,12 @@ import sqlalchemy as sa
 from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session, sessionmaker
 
-from filings_api.schemas import FilingOut, ReportingOwnerOut
-from filings_common.db import Company, Filing, FilingSearch, Form8KFiling
+from filings_api.schemas import FilingOut, ReportingOwnerOut, TimelineScoreOut
+from filings_common.db import Company, Filing, FilingSearch, Form8KFiling, TimelineScore
 from filings_common.embeddings import Embedder
 from filings_common.names import company_name, display_name, relationship_label
 from filings_common.parsed import OwnerRelationship
+from filings_common.unusual import is_unusual, reason
 
 
 def get_session(request: Request) -> Iterator[Session]:
@@ -38,6 +39,13 @@ ItemFilter = Annotated[
         description="Only 8-Ks reporting this item, e.g. 2.02 (results) or 5.02 (officer changes).",
     ),
 ]
+UnusualFilter = Annotated[
+    bool,
+    Query(
+        description="Only filings the timeline model found unusual for their company "
+        "(`timeline_score.unusual`)."
+    ),
+]
 Since = Annotated[date | None, Query(description="Only filings filed on or after this date.")]
 Until = Annotated[date | None, Query(description="Only filings filed on or before this date.")]
 
@@ -54,15 +62,18 @@ def check_dates(since: date | None, until: date | None) -> None:
         raise HTTPException(status_code=422, detail="since is after until")
 
 
-def filing_select() -> sa.Select[Filing, str, str, str | None]:
+def filing_select() -> sa.Select[Filing, str, str, str | None, TimelineScore | None]:
     return (
-        sa.select(Filing, Company.ticker, Company.name, FilingSearch.title)
+        sa.select(Filing, Company.ticker, Company.name, FilingSearch.title, TimelineScore)
         .join(Company, Company.cik == Filing.cik)
         .outerjoin(FilingSearch, FilingSearch.accession_no == Filing.accession_no)
+        .outerjoin(TimelineScore, TimelineScore.accession_no == Filing.accession_no)
     )
 
 
-def to_filing_out(filing: Filing, ticker: str, name: str, headline: str | None) -> FilingOut:
+def to_filing_out(
+    filing: Filing, ticker: str, name: str, headline: str | None, score: TimelineScore | None
+) -> FilingOut:
     return FilingOut(
         accession_no=filing.accession_no,
         cik=filing.cik,
@@ -76,6 +87,22 @@ def to_filing_out(filing: Filing, ticker: str, name: str, headline: str | None) 
         sec_url=filing.readable_url,
         amends_accession_no=filing.amends_accession_no,
         amends_filed_at=filing.amends_filed_at,
+        timeline_score=timeline_score_out(filing.form_type, score),
+    )
+
+
+def timeline_score_out(form_type: str, score: TimelineScore | None) -> TimelineScoreOut | None:
+    """The score as the API shows it, worded now (filings_common.unusual). None without a
+    percentile: a surprise measured against a nearly empty history means nothing."""
+    if score is None or score.percentile is None:
+        return None
+    return TimelineScoreOut(
+        unusual=is_unusual(form_type, score.percentile),
+        percentile=score.percentile,
+        compared_with=score.compared_with,
+        event=score.token,
+        expected_per_year=score.expected_per_year,
+        reason=reason(score.token, score.expected_per_year, score.percentile, score.compared_with),
     )
 
 

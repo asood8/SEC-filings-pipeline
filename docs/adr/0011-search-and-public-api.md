@@ -229,6 +229,9 @@ the production ranking.
   (`5.02`, officer changes; `2.02`, results), an `EXISTS` on the 8-K's `items` array. The website's
   feed page offers the items alerts offer once "Current reports (8-K)" is chosen, and its feed
   link follows. A feed's id gains the item only when one is set, so existing feeds keep theirs.
+- **Unusual filings (added 2026-12-18):** every filing in the API carries `timeline_score`, the
+  timeline model's score worded when it's read, and `GET /filings` and the Atom feed take
+  `unusual=true` (ADR-0024, "Phase 4: unusual filings"). A feed's id gains it only when set.
 - **Docs:** typed response models generate the OpenAPI docs at `/docs`. _Since 2026-11-18 the
   page is our own (`filings_api.docs_page`): FastAPI's loads whatever `swagger-ui-dist@5` is
   newest from jsDelivr, unchecked, on the API's origin, where a signed-in user's cookie works.

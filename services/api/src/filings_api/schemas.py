@@ -15,6 +15,7 @@ from pydantic import (
 from filings_common.alert_filters import Form4Trades
 from filings_common.db import Channel, FilingStatus
 from filings_common.parsed import ITEM_TITLES, CallKind
+from filings_common.unusual import thresholds_in_words
 
 # The forms a subscription can choose to be alerted about: the ones the pipeline parses and
 # summarizes. A form the pipeline learns later must be added here before anyone can pick it.
@@ -27,6 +28,36 @@ class Page[T](BaseModel):
     items: list[T]
     next_cursor: str | None = Field(
         description="Pass as `cursor` to get the next page; null on the last page."
+    )
+
+
+class TimelineScoreOut(BaseModel):
+    """How unusual a filing was for its company when it arrived, by the timeline model (ADR-0024):
+    how rare its type was at that moment, given the company's earlier filings. It describes the
+    filing's type and timing, not whether its news is good or bad. It isn't investment advice."""
+
+    unusual: bool = Field(
+        description=f"At or above its form's threshold: {thresholds_in_words()} (amendments as "
+        "their form)."
+    )
+    percentile: float = Field(
+        ge=0,
+        le=1,
+        description="The share of the company's earlier filings, read the same way, that were "
+        "less unusual (each 8-K item counts as one).",
+    )
+    compared_with: int = Field(description="How many earlier filings it was compared with.")
+    event: str = Field(
+        description='The filing\'s most unusual event: "8-K 5.02" for an 8-K\'s item, "4 sell" for '
+        "a Form 4 by its kind of trade."
+    )
+    expected_per_year: float = Field(
+        description="How many events of that type a year the model expected at that moment."
+    )
+    reason: str = Field(
+        description='The score in words: "An 8-K, item 3.02 (Unregistered Sales of Equity '
+        "Securities): at that moment the model expected about one every 10 years, more unusual "
+        "than 99% of the company's 127 filings before.\""
     )
 
 
@@ -57,6 +88,10 @@ class FilingOut(BaseModel):
             "The filing date of the filing an amendment amends, as the amendment states it; null "
             "when it states none, and for other forms."
         )
+    )
+    timeline_score: TimelineScoreOut | None = Field(
+        description="How unusual the filing was for its company when it arrived. Null when it "
+        "isn't scored, or its company had too few earlier filings to compare it with."
     )
 
 

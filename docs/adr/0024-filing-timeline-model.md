@@ -721,6 +721,31 @@ Checked:
   (on the dev database: 7 such scores, none with one). **Phase 4 ranks filings by percentile,
   never by surprise alone**: a surprise measured against a nearly empty history means nothing.
 
+### Phase 4: unusual filings (2026-12-18)
+
+Decided with the user on 2026-12-18. Three pull requests, each deployed before the next: the
+API, the website, then alerts.
+
+- **What "unusual" means:** the model found the filing's type and timing rarer than almost all
+  of the company's recent filings. It says nothing about whether the news is good or bad, and it
+  isn't investment advice. The website's About page says so.
+- **A threshold for each form** (`filings_common.unusual`): 8-Ks are unusual from the 99th
+  percentile, Form 4s from the 95th, and amendments count as their form. One threshold for both
+  would flag 13% of 8-Ks and 3% of Form 4s (production's first 90 days of scores, at the 95th),
+  because the comparison is with all of the company's recent filings, mostly Form 4s. The
+  estimate at these thresholds: about two unusual filings a day across the 499 companies, one or
+  two a year for a typical company (the 8-K share extrapolated from the dev database). They are
+  checked against production's scores once the API shows them, before alerts use them.
+- **No percentile, nothing shown:** a filing compared with fewer than 20 earlier filings has no
+  score in the API, and is never unusual ("Phase 3 in production").
+- **Worded when read:** the wording moved from `filings_timeline.score` to
+  `filings_common.unusual`, plain Python, and the API words each score from its numbers when it's
+  read. The reasons saved before the wording changed (#167) read the new way without a
+  rescoring, and so will any later change of wording. The parser still saves its own text.
+- **The API:** every filing carries `timeline_score` (`unusual`, `percentile`, `compared_with`,
+  `event`, `expected_per_year`, `reason`), in every list and on its page. `GET /filings` and the
+  Atom feed take `unusual=true`; an unusual filing's feed entry says why.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it

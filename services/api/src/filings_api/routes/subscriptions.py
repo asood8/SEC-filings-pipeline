@@ -522,7 +522,7 @@ def preview_alert(
         since=since,
         matched=len(matches),
         capped=capped,
-        items=[to_filing_out(*row[:4]) for row in matches[:PREVIEW_ITEMS]],
+        items=[to_filing_out(*row[:5]) for row in matches[:PREVIEW_ITEMS]],
         calls_matched=calls_matched,
         calls=calls,
     )

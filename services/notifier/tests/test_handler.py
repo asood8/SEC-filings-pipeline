@@ -22,6 +22,7 @@ from filings_common.db import (
     NotificationStatus,
     Subscription,
     Summary,
+    TimelineScore,
     User,
     session_factory,
 )
@@ -680,6 +681,110 @@ def test_keyword_alerts_match_the_filings_search_document(
         reasons[hooks["any buyback"]] == "Your alert: \u201cbuybacks\u201d (any watchlist company)"
     )
     assert reasons[hooks["apple buyback"]] == "Your alert: AAPL \u201cbuyback OR dividend\u201d"
+
+
+# --- Unusual filings (ADR-0024) -----------------------------------------------------------------
+
+
+def add_score(session: Session, accession_no: str, percentile: float | None) -> None:
+    """The timeline score the parser saved for an Apple 8-K item 3.02."""
+    session.add(
+        TimelineScore(
+            accession_no=accession_no,
+            cik=320193,
+            model_sha256="0" * 64,
+            token="8-K 3.02",
+            surprise=8.0,
+            expected_per_year=0.1,
+            percentile=percentile,
+            compared_with=127,
+            reason="The parser's words.",
+        )
+    )
+
+
+UNUSUAL_HOOKS = {
+    "apple unusual": "https://discord.com/api/webhooks/21/apple-unusual",
+    "every unusual": "https://discord.com/api/webhooks/22/every-unusual",
+    "apple all": "https://discord.com/api/webhooks/23/apple-all",
+}
+
+
+def add_unusual_alerts(session: Session) -> None:
+    user_id = session.scalar(sa.select(User.id).where(User.email == "ops@example.com"))
+    for name, cik in [("apple unusual", 320193), ("every unusual", None), ("apple all", 320193)]:
+        session.add(
+            Subscription(
+                user_id=user_id,
+                cik=cik,
+                unusual_only=name != "apple all",
+                channel=Channel.DISCORD,
+                target=UNUSUAL_HOOKS[name],
+                created_at=datetime(2026, 1, 1, tzinfo=UTC),
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    ("percentile", "expected"),
+    [
+        (0.995, ["apple unusual", "every unusual", "apple all"]),
+        (0.97, ["apple all"]),  # unusual for a Form 4, not for an 8-K
+        (None, ["apple all"]),  # too few earlier filings to compare it with
+        ("no score", ["apple all"]),
+    ],
+)
+def test_unusual_only_alerts_follow_each_forms_threshold(
+    clean_db: Engine, world: dict[str, int], percentile: float | str | None, expected: list[str]
+) -> None:
+    accession_no = "0000320193-26-000094"
+    with session_factory(clean_db).begin() as session:
+        add_buyback_filing(
+            session, accession_no, discovered_at=datetime(2026, 10, 2, 0, 30, tzinfo=UTC)
+        )
+        if not isinstance(percentile, str):  # "no score": its scoring failed, say
+            add_score(session, accession_no, percentile)
+        add_unusual_alerts(session)
+    fakes = deliver(clean_db, accession_no, 320193, "8-K")
+    names = {hook: name for name, hook in UNUSUAL_HOOKS.items()}
+    sent = [names[target] for target, _ in fakes[Channel.DISCORD].sent]
+    assert sent == expected
+    alerts = dict(zip(sent, fakes[Channel.DISCORD].alerts, strict=True))
+    if len(expected) == 1:
+        assert alerts["apple all"].unusual is None
+        return
+    # Every alert about an unusual filing says why, in today's words, not the parser's.
+    why = (
+        "An 8-K, item 3.02 (Unregistered Sales of Equity Securities): at that moment the model "
+        "expected about one every 10 years, more unusual than 99% of the company's 127 filings "
+        "before."
+    )
+    assert {alert.unusual for alert in alerts.values()} == {why}
+    assert alerts["apple unusual"].reason == "Your alert: AAPL \u00b7 unusual filings only"
+    assert (
+        alerts["every unusual"].reason
+        == "Your alert: any watchlist company \u00b7 unusual filings only"
+    )
+    assert alerts["apple all"].reason is None
+
+
+def test_alerts_on_every_company_skip_filings_discovered_long_after_filing(
+    clean_db: Engine, world: dict[str, int]
+) -> None:
+    # A company joining the watchlist brings a month of filings, some unusual: an alert on every
+    # company's unusual filings doesn't send old news, as a keyword alert doesn't.
+    accession_no = "0000320193-26-000095"
+    with session_factory(clean_db).begin() as session:
+        add_buyback_filing(
+            session, accession_no, discovered_at=datetime(2026, 10, 31, 12, tzinfo=UTC)
+        )
+        add_score(session, accession_no, 1.0)
+        add_unusual_alerts(session)
+    fakes = deliver(clean_db, accession_no, 320193, "8-K")
+    assert [target for target, _ in fakes[Channel.DISCORD].sent] == [
+        UNUSUAL_HOOKS["apple unusual"],
+        UNUSUAL_HOOKS["apple all"],
+    ]
 
 
 # --- Amendments (ADR-0021) ---------------------------------------------------------------------

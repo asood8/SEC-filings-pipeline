@@ -8,7 +8,10 @@
   alerts nobody; it is still stored and shown.
 - Alerts are about new filings: a subscription only matches filings discovered after it was
   created. Otherwise replaying the topic would send a new subscription every past filing.
-- Keyword alerts follow every company, so they also skip a filing discovered more than
+- An unusual-only alert matches only a filing the timeline model found unusual for its company
+  (filings_common.unusual, ADR-0024); with no company and no query, every unusual watchlist
+  filing. Every alert about an unusual filing says why.
+- Keyword alerts and alerts on every company also skip a filing discovered more than
   KEYWORD_ALERT_MAX_DELAY_DAYS after it was filed: when a company joins the watchlist, its past
   month of filings arrives at once, and nobody wants a month of old news. A company's own
   subscribers can't predate its joining, and after an outage they still get what they missed.
@@ -67,18 +70,21 @@ from filings_common.db import (
     NotificationStatus,
     Subscription,
     Summary,
+    TimelineScore,
 )
 from filings_common.events import CallSummarized, FilingReady, Topic
 from filings_common.names import company_name
 from filings_common.parsed import InvestorCall
 from filings_common.summaries import FilingSummary
 from filings_common.targets import target_is_valid
+from filings_common.unusual import is_unusual, reason
 from filings_notifier.channels import Alert, DeliveryError, PermanentDeliveryError, Sender
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
 
-# Filings discovered longer than this after their filing date alert no keyword alert (above).
+# Filings discovered longer than this after their filing date alert no keyword alert, nor any
+# alert on every company (above).
 KEYWORD_ALERT_MAX_DELAY_DAYS = 3
 
 DeliveryOutcome = Literal["sent", "failed", "retry", "already_settled"]
@@ -160,6 +166,7 @@ class NotificationHandler:
         filing, company = row
         content = FilingSummary.model_validate(summary.summary)
         form8k = session.get(Form8KFiling, filing.accession_no)  # None unless an 8-K
+        score = session.get(TimelineScore, filing.accession_no)  # saved when it was parsed
         alert = Alert(
             accession_no=filing.accession_no,
             company_name=company_name(company.name),
@@ -176,6 +183,11 @@ class NotificationHandler:
                 else None
             ),
             page_url=self._page(f"filings/{filing.accession_no}"),
+            unusual=(
+                reason(score.token, score.expected_per_year, score.percentile, score.compared_with)
+                if score is not None and is_unusual(filing.form_type, score.percentile)
+                else None
+            ),
         )
         return alert, filing.created_at
 
@@ -212,7 +224,8 @@ class NotificationHandler:
                 Subscription.form8k_items,
             )
             .where(
-                # A company's subscriptions, and keyword alerts on every company (cik NULL).
+                # A company's subscriptions, and keyword or unusual-only alerts on every company
+                # (cik NULL).
                 Subscription.cik.in_(ciks) | Subscription.cik.is_(None),
                 # Keyword alerts: the filing's search document must match the query.
                 Subscription.query.is_(None)
@@ -232,8 +245,10 @@ class NotificationHandler:
             )
             .order_by(Subscription.id)
         )
+        if alert.unusual is None:
+            query = query.where(Subscription.unusual_only.is_(False))
         if discovered_at.date() - alert.filed_at > timedelta(days=KEYWORD_ALERT_MAX_DELAY_DAYS):
-            query = query.where(Subscription.query.is_(None))
+            query = query.where(Subscription.query.is_(None), Subscription.cik.is_not(None))
         rows = session.execute(query).all()
         if form4 is None:
             # 8-K item filters (filings_common.alert_filters); other forms have no items.
@@ -329,6 +344,7 @@ class NotificationHandler:
                     form4_trades=subscription.form4_trades,
                     form4_min_value=subscription.form4_min_value,
                     form8k_items=subscription.form8k_items,
+                    unusual_only=subscription.unusual_only,
                 )
                 url, page = self._unsubscribe_links(subscription)
                 self._senders[subscription.channel].send(
@@ -386,8 +402,9 @@ class CallNotificationHandler(NotificationHandler):
     """Handle one `calls.summarized` event: alert, once, every subscription that follows the
     company and wants earnings-call Q&A (alert_filters.CALL_QA among its form types, or no form
     types: every form), created before the summary was written (ADR-0022). Keyword alerts match
-    filings' search documents, which calls don't have, so they aren't alerted. Delivery is the
-    filings' (one `notifications` row per subscription and call)."""
+    filings' search documents, which calls don't have, so they aren't alerted, and nor are
+    unusual-only alerts: calls aren't scored. Delivery is the filings' (one `notifications` row
+    per subscription and call)."""
 
     def __call__(self, received: Received) -> None:
         try:
@@ -424,6 +441,7 @@ class CallNotificationHandler(NotificationHandler):
                     .where(
                         Subscription.cik == transcript.cik,
                         Subscription.query.is_(None),
+                        Subscription.unusual_only.is_(False),
                         Subscription.created_at <= summary.created_at,
                         (sa.func.cardinality(Subscription.form_types) == 0)
                         | Subscription.form_types.contains([CALL_QA]),

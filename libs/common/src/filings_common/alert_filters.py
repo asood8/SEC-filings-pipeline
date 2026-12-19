@@ -76,12 +76,14 @@ def alert_reason(
     form4_trades: str,
     form4_min_value: int | None,
     form8k_items: Sequence[str],
+    unusual_only: bool = False,
 ) -> str | None:
     """Why a subscription sent this filing, for the alert: "Your alert: AAPL · Form 4:
-    open-market trades only, $1,000,000 or more", or "Your alert: “buyback” (any watchlist
-    company)". Only the filters for this filing's form are named. None for a plain alert on the
-    company that filed, which the alert already names."""
-    filters = []
+    open-market trades only, $1,000,000 or more", "Your alert: “buyback” (any watchlist
+    company)", or "Your alert: any watchlist company · unusual filings only". Only the filters
+    for this filing's form are named. None for a plain alert on the company that filed, which the
+    alert already names."""
+    filters = ["unusual filings only"] if unusual_only else []
     form_type = base_form(form_type)  # an amendment's filters are its form's
     if form_type == "4":
         trades = {"open_market": "open-market trades only", "purchases": "purchases only"}
@@ -98,5 +100,5 @@ def alert_reason(
         part for part in (ticker, f"“{query}”" if query else None) if part is not None
     )
     if ticker is None:
-        subject += " (any watchlist company)"
+        subject = f"{subject} (any watchlist company)" if subject else "any watchlist company"
     return "Your alert: " + " · ".join([subject, *filters])

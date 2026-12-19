@@ -77,6 +77,12 @@ companies by 2025 revenue, ranked from their own SEC filings by `scripts/rank_co
   18:30:32 ET; discovery found it at 18:38:44 (it polls every 10 minutes), and the alert reached
   Discord at 18:39:05, 8½ minutes after acceptance. Replaying that filing from discovery and from
   summarization sent nothing more: one alert per subscription, exactly once.
+- **Unusual filings** are marked by a model of companies' filing timelines (ADR-0024): a small
+  transformer trained on Kaggle's free GPUs on twenty years of SEC filings by 16,800 companies,
+  which beat a Hawkes-process baseline on the held-out years (2024 on). Each new filing gets a
+  score with the reason in words ("at that moment the model expected about one every 10 years"),
+  and the website, the API and alerts can keep to the unusual ones, for one company or the whole
+  watchlist.
 
 **Load test** (k6, `make loadtest`, on the development laptop with the whole stack running):
 8,627 requests in 2¼ minutes, browsing rising to 100 requests/s plus 5 searches/s, with no errors.
@@ -133,7 +139,7 @@ Example headlines from that run (public filings):
 | 6. Observability | OpenTelemetry traces, metrics, Grafana dashboards and alerts | Done |
 | 7. Production | Terraform, k3s on Oracle Cloud's free tier, Argo CD, multi-arch images | In progress: CI builds and publishes arm64 and amd64 images; Kubernetes manifests (sealed secrets, Argo CD) are written and validated; Terraform has created everything except the VM, which is waiting on Oracle's capacity ([ADR-0020](docs/adr/0020-start-small-grow-later.md)). Nothing runs on a cluster yet |
 | 8. Hardening | Load tests, local-model benchmark, backups, runbook | In progress: k6 load test, model benchmark tool, search-quality evaluation, backup restore drill, outbox pruning and capacity planning, runbook, dependency audit, weekly dependency updates (Dependabot); the runs on the production VM (benchmark, load test, first backup) are still to do |
-| 9. Timeline model | A learned model of companies' filing timelines: unusual-filing scores, forecasts, similar companies ([ADR-0024](docs/adr/0024-filing-timeline-model.md)) | In progress: the dataset, the classical baselines and the neural model (`filings-timeline`), which passed its gate on the test years on 2026-12-17; each filing scored as it is parsed (`timeline_scores`); the API and website show the scores and mark unusual filings; the alert filter next |
+| 9. Timeline model | A learned model of companies' filing timelines: unusual-filing scores, forecasts, similar companies ([ADR-0024](docs/adr/0024-filing-timeline-model.md)) | In progress: the dataset, the classical baselines and the neural model (`filings-timeline`), which passed its gate on the test years on 2026-12-17; each filing scored as it is parsed (`timeline_scores`); the API, website and alerts show the scores, mark unusual filings and can follow only those (phase 4); nightly forecasts and company embeddings next |
 
 The full plan is in the [project brief](docs/PROJECT_BRIEF.md#8-build-plan).
 

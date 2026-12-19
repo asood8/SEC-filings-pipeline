@@ -60,6 +60,7 @@ export function SubscriptionForm({
   )
   const [filter, setFilter] = useState('')
   const [query, setQuery] = useState('')
+  const [unusualOnly, setUnusualOnly] = useState(false)
   const [channels, setChannels] = useState({
     discord: false,
     slack: false,
@@ -83,8 +84,10 @@ export function SubscriptionForm({
   )
   const destinations = Object.values(channels).filter(Boolean).length
   const words = query.trim()
-  // With words and no companies, one keyword alert on every company per destination.
-  const total = (tickers.length || (words ? 1 : 0)) * destinations
+  // With words or unusual filings only, and no companies: one alert on every company per
+  // destination.
+  const total =
+    (tickers.length || (words || unusualOnly ? 1 : 0)) * destinations
 
   function toggleTicker(ticker: string) {
     setTickers((current) =>
@@ -104,6 +107,7 @@ export function SubscriptionForm({
       form4_trades,
       form4_min_value: form4_min_value ?? undefined,
       form8k_items: readForm8KItems(data),
+      unusual_only: unusualOnly,
       days: PREVIEW_DAYS,
     })
   }
@@ -131,6 +135,7 @@ export function SubscriptionForm({
         form_types: data.getAll('form') as SubscriptionBatchForms,
         ...readForm4Filters(data),
         form8k_items: readForm8KItems(data),
+        unusual_only: unusualOnly,
         destinations: chosen,
       },
       {
@@ -144,6 +149,7 @@ export function SubscriptionForm({
           form.reset()
           setTickers([])
           setQuery('')
+          setUnusualOnly(false)
           setChannels({ discord: false, slack: false, email: false })
         },
       },
@@ -201,6 +207,20 @@ export function SubscriptionForm({
         company&apos;s.
       </span>
 
+      <label className={styles.inline}>
+        <input
+          type="checkbox"
+          checked={unusualOnly}
+          onChange={(event) => setUnusualOnly(event.target.checked)}
+        />
+        Only unusual filings
+      </label>
+      <span className="muted">
+        Only the filings the site marks unusual for their company (
+        <Link to="/about#unusual-filings">what counts</Link>), and no earnings
+        call Q&amp;A. With no company chosen, any watchlist company&apos;s.
+      </span>
+
       <fieldset>
         <legend>Forms (none checked means all)</legend>
         <label className={styles.inline}>
@@ -232,7 +252,7 @@ export function SubscriptionForm({
         <button
           type="button"
           onClick={showPreview}
-          disabled={!(tickers.length || words)}
+          disabled={!(tickers.length || words || unusualOnly)}
         >
           Preview the last {PREVIEW_DAYS} days
         </button>{' '}
@@ -323,7 +343,7 @@ export function SubscriptionForm({
           {create.isPending
             ? 'Saving…'
             : total === 0
-              ? 'Choose companies or words, and where to send'
+              ? 'Choose what to follow, and where to send'
               : `Add ${total} alert${total === 1 ? '' : 's'}`}
         </button>
       </p>

@@ -97,6 +97,7 @@ def call(clean_db: Engine) -> dict[str, int]:
             "calls_only": follow(789019, [CALL_QA], "calls-only"),
             "form4_only": follow(789019, ["4"], "form4-only"),
             "keyword": follow(789019, [], "keyword", query="Azure"),
+            "unusual_only": follow(789019, [], "unusual-only", unusual_only=True),
             "too_new": follow(789019, [], "too-new", created_at=SUMMARIZED_AT + timedelta(hours=1)),
             "apple": follow(320193, [], "apple"),
         }
@@ -129,7 +130,7 @@ def test_a_call_alerts_every_form_and_call_subscriptions_once(
     assert sorted(target.rsplit("/", 1)[1] for target, _ in sender.alerts) == [
         "calls-only",
         "every-form",
-    ]  # not the Form 4 alert, the keyword alert, the newer one, or Apple's
+    ]  # not the Form 4 alert, the keyword alert, the unusual-only one, the newer one, or Apple's
     alert = sender.alerts[0][1]
     assert alert.headline == "Earnings call Q&A: Microsoft on AI capacity"
     assert (alert.url, alert.call_id, alert.form_type) == (SOURCE, call["transcript"], CALL_QA)

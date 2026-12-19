@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { filingsFeedUrl } from '../api/client'
 import { filingsQuery } from '../api/queries'
 import { ExternalLink } from '../components/ExternalLink'
@@ -24,22 +24,35 @@ export function FeedPage() {
     ALERT_8K_ITEMS.some(({ item }) => item === params.get('item'))
       ? params.get('item')!
       : ''
+  const unusual = params.get('unusual') === '1'
   const filters = {
     formType: formType || undefined,
     item: item || undefined,
+    unusual: unusual || undefined,
   }
   const query = useInfiniteQuery(filingsQuery(filters))
   usePageTitle('Latest filings')
   const feed = filingsFeedUrl(filters)
 
+  /** The filters in the address, always in this order: form, 8-K item, unusual only. */
+  function show(next: { form: string; item: string; unusual: boolean }) {
+    const query: Record<string, string> = {}
+    if (next.form) query.form = next.form
+    if (next.item) query.item = next.item
+    if (next.unusual) query.unusual = '1'
+    setParams(query, { replace: true })
+  }
+
   function setForm(value: string) {
-    setParams(value ? { form: value } : {}, { replace: true })
+    show({ form: value, item: '', unusual })
   }
 
   function setItem(value: string) {
-    setParams(value ? { form: '8-K', item: value } : { form: '8-K' }, {
-      replace: true,
-    })
+    show({ form: '8-K', item: value, unusual })
+  }
+
+  function setUnusual(value: boolean) {
+    show({ form: formType, item, unusual: value })
   }
 
   return (
@@ -52,8 +65,8 @@ export function FeedPage() {
       <p>
         <ExternalLink href={feed}>Atom feed</ExternalLink>{' '}
         <span className="muted">
-          Follow new summaries{formType && ' matching this filter'} in a feed
-          reader or Slack's RSS app by pasting {feed}
+          Follow new summaries{(formType || unusual) && ' matching this filter'}{' '}
+          in a feed reader or Slack's RSS app by pasting {feed}
         </span>
       </p>
       <fieldset className={styles.filters}>
@@ -89,6 +102,17 @@ export function FeedPage() {
           </label>
         </p>
       )}
+      <p>
+        <label className={styles.unusual}>
+          <input
+            type="checkbox"
+            checked={unusual}
+            onChange={(event) => setUnusual(event.target.checked)}
+          />
+          Only unusual filings
+        </label>{' '}
+        <Link to="/about#unusual-filings">What counts as unusual?</Link>
+      </p>
 
       {query.data ? (
         <PagedFilingList
@@ -97,7 +121,7 @@ export function FeedPage() {
           isFetchingNextPage={query.isFetchingNextPage}
           fetchNextPage={query.fetchNextPage}
           error={query.error}
-          empty="No filings yet."
+          empty={unusual ? 'No unusual filings yet.' : 'No filings yet.'}
         />
       ) : query.isError ? (
         <ErrorMessage error={query.error} />

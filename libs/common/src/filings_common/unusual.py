@@ -26,7 +26,8 @@ from filings_common.amendments import base_form, matching_forms
 from filings_common.db import Filing, TimelineScore
 from filings_common.parsed import ITEM_TITLES
 
-# A filing is unusual at or above its form's percentile (amendments as their form).
+# A filing is unusual at or above its form's percentile (amendments as their form). The website's
+# About page states them too (a test checks it).
 UNUSUAL_FROM: dict[str, float] = {"8-K": 0.99, "4": 0.95}
 
 YEAR_DAYS = 365.25  # as filings_timeline.timeline.YEAR_DAYS

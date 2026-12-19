@@ -4,6 +4,7 @@ import type { components, paths } from './schema'
 type Schemas = components['schemas']
 export type Filing = Schemas['FilingOut']
 export type FilingDetail = Schemas['FilingDetail']
+export type TimelineScore = Schemas['TimelineScoreOut']
 export type UpcomingCall = Schemas['UpcomingCall']
 export type CallSummary = Schemas['CallSummaryOut']
 export type CallExchange = Schemas['CallExchangeOut']
@@ -33,12 +34,18 @@ export const API_BASE_URL: string =
 /** The Atom feed of summarized filings, all of them or one company's or form type's, to follow
  * in a feed reader. */
 export function filingsFeedUrl(
-  filter: { cik?: number; formType?: string; item?: string } = {},
+  filter: {
+    cik?: number
+    formType?: string
+    item?: string
+    unusual?: boolean
+  } = {},
 ) {
   const params = new URLSearchParams()
   if (filter.cik !== undefined) params.set('cik', String(filter.cik))
   if (filter.formType) params.set('form_type', filter.formType)
   if (filter.item) params.set('item', filter.item)
+  if (filter.unusual) params.set('unusual', 'true')
   const query = params.toString()
   return `${API_BASE_URL}/feeds/filings.atom${query ? `?${query}` : ''}`
 }

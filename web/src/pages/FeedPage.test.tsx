@@ -1,8 +1,8 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { API_BASE_URL } from '../api/client'
-import { filing } from '../test/data'
+import { filing, timelineScore } from '../test/data'
 import { mockApi, renderRoute } from '../test/render'
 
 describe('FeedPage', () => {
@@ -92,6 +92,60 @@ describe('FeedPage', () => {
     expect(
       screen.queryByLabelText('What the 8-K reports'),
     ).not.toBeInTheDocument()
+  })
+
+  it('marks unusual filings', async () => {
+    mockApi({
+      '/filings': () => ({
+        items: [
+          filing({ accession_no: 'a', timeline_score: timelineScore() }),
+          filing({
+            accession_no: 'b',
+            headline: 'An ordinary one',
+            timeline_score: timelineScore({ unusual: false, percentile: 0.4 }),
+          }),
+          filing({ accession_no: 'c', headline: 'Not scored' }),
+        ],
+        next_cursor: null,
+      }),
+    })
+    renderRoute('/')
+    const items = (await screen.findAllByRole('listitem')).map(
+      (item) => within(item).queryByText('Unusual') !== null,
+    )
+    expect(items).toEqual([true, false, false])
+  })
+
+  it('shows only unusual filings, keeping the other filters', async () => {
+    const requests = mockApi({
+      '/filings': () => ({ items: [], next_cursor: null }),
+    })
+    const router = renderRoute('/?form=8-K&item=5.02')
+    await screen.findByText('No filings yet.')
+
+    await userEvent.click(screen.getByLabelText('Only unusual filings'))
+    await screen.findByText('No unusual filings yet.')
+    expect(router.state.location.search).toBe('?form=8-K&item=5.02&unusual=1')
+    expect(requests.at(-1)?.searchParams.get('unusual')).toBe('true')
+    expect(requests.at(-1)?.searchParams.get('item')).toBe('5.02')
+    expect(
+      screen.getByRole('link', { name: 'Atom feed (opens in a new tab)' }),
+    ).toHaveAttribute(
+      'href',
+      `${API_BASE_URL}/feeds/filings.atom?form_type=8-K&item=5.02&unusual=true`,
+    )
+    expect(
+      screen.getByRole('link', { name: 'What counts as unusual?' }),
+    ).toHaveAttribute('href', '/about#unusual-filings')
+
+    // Another form keeps it; unticking it leaves the rest.
+    await userEvent.click(screen.getByLabelText('Insider trades (Form 4)'))
+    expect(router.state.location.search).toBe('?form=4&unusual=1')
+    await userEvent.click(screen.getByLabelText('Only unusual filings'))
+    expect(router.state.location.search).toBe('?form=4')
+    await waitFor(() =>
+      expect(requests.at(-1)?.searchParams.has('unusual')).toBe(false),
+    )
   })
 
   it('keeps the filings loaded so far when the next page fails', async () => {

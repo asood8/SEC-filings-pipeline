@@ -91,6 +91,23 @@ export function AboutPage() {
         with Llama.
       </p>
 
+      <h2 id="unusual-filings">Unusual filings</h2>
+      <p>
+        A model of companies&apos; filing histories, built from twenty years of
+        SEC filings by 16,800 companies, estimates how likely each kind of
+        filing was at the moment it arrived. A filing is marked{' '}
+        <strong>unusual</strong> when its kind and timing were rarer than almost
+        all of the company&apos;s recent filings: the top 1% for 8-Ks, the top
+        5% for Form 4s. Its page says why, for example &ldquo;at that moment the
+        model expected about one every 10 years&rdquo;.
+      </p>
+      <p>
+        It describes the filing&apos;s type and timing, not its content: an
+        unusual filing isn&apos;t necessarily bad news, and a routine one can
+        still matter. Companies with too little filing history to compare with
+        get no score. Like everything here, it isn&apos;t investment advice.
+      </p>
+
       <h2>Limits</h2>
       <ul>
         <li>

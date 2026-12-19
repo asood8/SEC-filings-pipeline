@@ -45,6 +45,9 @@ export function FilingList({ filings, showCompany = true }: Props) {
               </>
             )}
             <span className="badge">{formLabel(filing.form_type)}</span>
+            {filing.timeline_score?.unusual && (
+              <span className="badge unusual">Unusual</span>
+            )}
             <time dateTime={filing.filed_at}>
               {formatDate(filing.filed_at)}
             </time>

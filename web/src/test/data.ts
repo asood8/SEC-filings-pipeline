@@ -6,6 +6,7 @@ import type {
   InsiderActivity,
   InsiderTrade,
   ReportingOwner,
+  TimelineScore,
 } from '../api/client'
 
 // A Form 4 reporting owner's relationship fields when no box is ticked.
@@ -89,6 +90,24 @@ export function filing(overrides: Partial<Filing> = {}): Filing {
     amends_accession_no: null,
     amends_filed_at: null,
     timeline_score: null,
+    ...overrides,
+  }
+}
+
+/** An unusual 8-K's score, as the API words it; override fields for others. */
+export function timelineScore(
+  overrides: Partial<TimelineScore> = {},
+): TimelineScore {
+  return {
+    unusual: true,
+    percentile: 1,
+    compared_with: 127,
+    event: '8-K 5.02',
+    expected_per_year: 0.1,
+    reason:
+      'An 8-K, item 5.02 (Departure of Directors or Certain Officers): at that moment the ' +
+      "model expected about one every 10 years, more unusual than any of the company's 127 " +
+      'filings before.',
     ...overrides,
   }
 }

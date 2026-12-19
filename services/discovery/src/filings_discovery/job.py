@@ -32,7 +32,13 @@ from filings_discovery.exhibits import (
     has_exhibit_rows,
     record_exhibits,
 )
-from filings_discovery.submissions import FilingRef, industry, raw_document_name, recent_filings
+from filings_discovery.submissions import (
+    FilingRef,
+    industry,
+    raw_document_name,
+    recent_filings,
+    sic_code,
+)
 from filings_timeline import events
 from filings_timeline import store as timeline_store
 
@@ -116,7 +122,7 @@ def discover_company(
 ) -> int:
     """Store and announce one company's new filings. Returns how many were new."""
     submissions = edgar.submissions(cik)
-    _record_industry(sessions, cik, industry(submissions))
+    _record_industry(sessions, cik, industry(submissions), sic_code(submissions))
     # The company's timeline (ADR-0024, phase 3): every counted filing in its list, by the
     # dataset's rules. Forms 4 and 4/A are the parser's, with their details.
     timeline_store.record_listed(
@@ -197,13 +203,19 @@ def _record_view_urls(sessions: sessionmaker[Session], cik: int, refs: Sequence[
             )
 
 
-def _record_industry(sessions: sessionmaker[Session], cik: int, value: str | None) -> None:
-    """Keep the company's industry as SEC describes it; a no-op when unchanged."""
+def _record_industry(
+    sessions: sessionmaker[Session], cik: int, value: str | None, sic: str | None
+) -> None:
+    """Keep the company's industry as SEC describes it, and its SIC code; a no-op when
+    unchanged."""
     with sessions.begin() as session:
         session.execute(
             sa.update(Company)
-            .where(Company.cik == cik, Company.industry.is_distinct_from(value))
-            .values(industry=value)
+            .where(
+                Company.cik == cik,
+                Company.industry.is_distinct_from(value) | Company.sic.is_distinct_from(sic),
+            )
+            .values(industry=value, sic=sic)
         )
 
 

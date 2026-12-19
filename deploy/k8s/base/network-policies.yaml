@@ -36,6 +36,7 @@ spec:
                   - call-transcripts
                   - migrate
                   - postgres-backup
+                  - timeline-forecast
       ports:
         - port: 5432
 ---

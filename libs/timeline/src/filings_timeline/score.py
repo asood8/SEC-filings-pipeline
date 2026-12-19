@@ -81,7 +81,7 @@ class Scorer:
     def score(self, events: Sequence[Event], accession_no: str) -> FilingScore | None:
         """The filing's score from its company's events (any order; later ones are ignored), or
         None when none of its events has an earlier one to be read after."""
-        timeline, accession = _timeline(events, self.tokens, self.token_ids)
+        timeline, accession = events_timeline(events, self.tokens, self.token_ids)
         mine = np.flatnonzero(accession == accession_no)
         if not len(mine):
             return None
@@ -144,12 +144,7 @@ def save_score(
     if not found:
         return None
     cik, last = next(((c, at) for c, at in found if c == prefer_cik), found[0])
-    rows = session.execute(
-        sa.select(CompanyEvent).where(CompanyEvent.cik == cik, CompanyEvent.at <= last)
-    ).scalars()
-    events = [
-        Event(r.accession_no, r.token, r.at, {m: getattr(r, m) for m in MARK_COLUMNS}) for r in rows
-    ]
+    events = company_events(session, cik, CompanyEvent.at <= last)
     result = scorer.score(events, accession_no)
     if result is None:
         return None
@@ -173,6 +168,18 @@ def save_score(
     ).scalar_one()
 
 
+def company_events(session: Session, cik: int, *where: sa.ColumnElement[bool]) -> list[Event]:
+    """The company's events in `company_events` (those matching `where`), read as plain rows:
+    a busy company has thousands, and ORM objects would hold several times the memory."""
+    columns = [getattr(CompanyEvent, m) for m in MARK_COLUMNS]
+    rows = session.execute(
+        sa.select(CompanyEvent.accession_no, CompanyEvent.token, CompanyEvent.at, *columns).where(
+            CompanyEvent.cik == cik, *where
+        )
+    )
+    return [Event(r[0], r[1], r[2], dict(zip(MARK_COLUMNS, r[3:], strict=True))) for r in rows]
+
+
 def _form(token: str) -> str:
     return "4" if token.startswith("4 ") else token
 
@@ -183,7 +190,7 @@ def _log_softmax(values: np.ndarray) -> np.ndarray:
     return result
 
 
-def _timeline(
+def events_timeline(
     events: Sequence[Event], tokens: tuple[str, ...], token_ids: dict[str, int]
 ) -> tuple[Timeline, np.ndarray]:
     """One company's events as a Timeline, in the dataset's order (time, then token)."""

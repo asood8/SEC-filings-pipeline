@@ -9,12 +9,18 @@ variance, attention as softmax(q·k/√d + bias)·v, with the bias fading with l
 function, so `_erf` is Abramowitz and Stegun's 7.1.26 (off by under 1.5e-7, about float32's
 rounding). The arithmetic is float64 throughout; what differences remain come from PyTorch's
 float32.
+
+**One more event at a time.** To simulate a company's next months (`forecast`), the model reads
+the window once (`remember`), keeping each layer's keys and values, and then each simulated event
+as one new position (`extend`), for many samples at once: the window's positions are shared, the
+simulated ones are each sample's own. With no positional input (only the time between events),
+this is the same arithmetic as reading the window with the events appended, which a test checks.
 """
 
 import json
 import math
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -182,6 +188,64 @@ def weight_shapes(config: Config) -> dict[str, tuple[int, ...]]:
     return shapes
 
 
+@dataclass
+class Memory:
+    """What the model keeps of the events it has read, to read more after them (`remember`,
+    `extend`): each layer's keys and values, (heads, events, size), and the events' times. The
+    window's events are shared by every sample; the ones added after them are each sample's own,
+    (samples, heads, capacity, size), the first `length` of them filled."""
+
+    days: np.ndarray
+    keys: list[np.ndarray]
+    values: list[np.ndarray]
+    samples: int
+    length: int = 0
+    added_days: np.ndarray = field(default_factory=lambda: np.zeros((0, 0)))
+    added_keys: list[np.ndarray] = field(default_factory=list)
+    added_values: list[np.ndarray] = field(default_factory=list)
+
+    def take(self, rows: np.ndarray) -> "Memory":
+        """Only the samples `rows`, in that order."""
+        if not self.added_keys:
+            return Memory(self.days, self.keys, self.values, len(rows))
+        return Memory(
+            self.days,
+            self.keys,
+            self.values,
+            len(rows),
+            self.length,
+            self.added_days[rows],
+            [k[rows] for k in self.added_keys],
+            [v[rows] for v in self.added_values],
+        )
+
+    def _room(self) -> None:
+        """Room for one more added event (doubling the capacity when full)."""
+        capacity = self.added_days.shape[1] if self.added_days.size else 0
+        if self.added_keys and self.length < capacity:
+            return
+        grown = max(16, 2 * capacity)
+        heads, _, size = self.keys[0].shape
+
+        def grow(old: np.ndarray | None, shape: tuple[int, ...]) -> np.ndarray:
+            new = np.zeros(shape)
+            if old is not None and old.size:
+                new[:, ..., : self.length, :] = old[:, ..., : self.length, :]
+            return new
+
+        days = np.zeros((self.samples, grown))
+        days[:, : self.length] = self.added_days[:, : self.length] if capacity else 0.0
+        self.added_days = days
+        shape = (self.samples, heads, grown, size)
+        layers = len(self.keys)
+        self.added_keys = [
+            grow(self.added_keys[i] if self.added_keys else None, shape) for i in range(layers)
+        ]
+        self.added_values = [
+            grow(self.added_values[i] if self.added_values else None, shape) for i in range(layers)
+        ]
+
+
 class NumpyModel:
     """The trained model, one window of a company's consecutive events at a time."""
 
@@ -212,18 +276,78 @@ class NumpyModel:
     def hidden(self, inputs: Mapping[str, np.ndarray], days: np.ndarray) -> np.ndarray:
         """Each position's summary of the events up to it, (length, width): `inputs` are the
         window's events' inputs (as `features.compute` gives them), `days` their times."""
-        w = self.weights
-        x = np.zeros((len(days), self.config.width))
-        for name in self.config.sizes:
-            x += w[f"embed.{name}.weight"][inputs[name]]
+        return self.remember(inputs, days, samples=0)[0]
+
+    def remember(
+        self, inputs: Mapping[str, np.ndarray], days: np.ndarray, *, samples: int
+    ) -> tuple[np.ndarray, Memory]:
+        """`hidden`, and what `extend` needs to read events after these, for `samples` samples."""
+        x = self._embed(inputs, len(days))
         elapsed = np.log1p(np.clip(days[:, None] - days[None, :], 0, None))
         allowed = np.tri(len(days), dtype=bool)  # itself and the events before it
+        keys, values = [], []
         for i in range(self.config.layers):
             p = f"blocks.{i}."
-            x = x + self._attention(p + "attention.", self._norm(p + "norm1", x), elapsed, allowed)
-            h = _gelu(self._linear(p + "mlp.0", self._norm(p + "norm2", x)))
-            x = x + self._linear(p + "mlp.2", h)
+            y, k, v = self._attention(
+                p + "attention.", self._norm(p + "norm1", x), elapsed, allowed
+            )
+            keys.append(k)
+            values.append(v)
+            x = x + y
+            x = x + self._mlp(p, x)
+        return self._norm("norm", x), Memory(
+            np.asarray(days, dtype=np.float64), keys, values, samples
+        )
+
+    def extend(
+        self, memory: Memory, inputs: Mapping[str, np.ndarray], days: np.ndarray
+    ) -> np.ndarray:
+        """Each sample's next event read after the events in `memory` (which keeps it):
+        `inputs` one value per sample for each input, `days` its time. The summary after it,
+        (samples, width)."""
+        memory._room()
+        at = memory.length
+        memory.added_days[:, at] = days
+        x = self._embed(inputs, memory.samples)
+        before = np.log1p(np.clip(days[:, None] - memory.days[None, :], 0, None))
+        added = np.log1p(np.clip(days[:, None] - memory.added_days[:, : at + 1], 0, None))
+        heads, width = self.config.heads, self.config.width
+        size = width // heads
+        for i in range(self.config.layers):
+            p = f"blocks.{i}."
+            a = p + "attention."
+            qkv = self._linear(a + "qkv", self._norm(p + "norm1", x))
+            q, k, v = qkv.reshape(memory.samples, 3, heads, size).transpose(1, 0, 2, 3)
+            memory.added_keys[i][:, :, at] = k
+            memory.added_values[i][:, :, at] = v
+            fade = np.logaddexp(0.0, self.weights[a + "fade"])[None, :, None]
+            # (samples, heads, events): q·k against the window's events, then the added ones.
+            old = (q.transpose(1, 0, 2) @ memory.keys[i].transpose(0, 2, 1)).transpose(1, 0, 2)
+            old = old / math.sqrt(size) - fade * before[:, None, :]
+            keys = memory.added_keys[i][:, :, : at + 1]
+            new = (q[:, :, None, :] @ keys.transpose(0, 1, 3, 2))[:, :, 0, :]
+            new = new / math.sqrt(size) - fade * added[:, None, :]
+            scores = np.concatenate([old, new], axis=-1)
+            weights = np.exp(scores - scores.max(axis=-1, keepdims=True))
+            weights /= weights.sum(axis=-1, keepdims=True)
+            split = len(memory.days)
+            y = (weights[..., :split].transpose(1, 0, 2) @ memory.values[i]).transpose(1, 0, 2)
+            values = memory.added_values[i][:, :, : at + 1]
+            y = y + (weights[..., split:][:, :, None, :] @ values)[:, :, 0, :]
+            x = x + self._linear(a + "out", y.reshape(memory.samples, width))
+            x = x + self._mlp(p, x)
+        memory.length = at + 1
         return self._norm("norm", x)
+
+    def _embed(self, inputs: Mapping[str, np.ndarray], length: int) -> np.ndarray:
+        x = np.zeros((length, self.config.width))
+        for name in self.config.sizes:
+            x += self.weights[f"embed.{name}.weight"][inputs[name]]
+        return x
+
+    def _mlp(self, prefix: str, x: np.ndarray) -> np.ndarray:
+        h = _gelu(self._linear(prefix + "mlp.0", self._norm(prefix + "norm2", x)))
+        return self._linear(prefix + "mlp.2", h)
 
     def log_hazard(self, hidden: np.ndarray) -> np.ndarray:
         """Log intensity of each type in each range after each position: (length, types, BINS)."""
@@ -250,7 +374,8 @@ class NumpyModel:
 
     def _attention(
         self, prefix: str, x: np.ndarray, elapsed: np.ndarray, allowed: np.ndarray
-    ) -> np.ndarray:
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The layer's attention output, and its keys and values (heads, length, size)."""
         heads, (length, width) = self.config.heads, x.shape
         size = width // heads
         qkv = self._linear(prefix + "qkv", x).reshape(length, 3, heads, size)
@@ -261,7 +386,7 @@ class NumpyModel:
         weights = np.exp(scores - scores.max(axis=-1, keepdims=True))
         weights /= weights.sum(axis=-1, keepdims=True)
         y = (weights @ v).transpose(1, 0, 2).reshape(length, width)
-        return self._linear(prefix + "out", y)
+        return self._linear(prefix + "out", y), k, v
 
 
 def hazards(

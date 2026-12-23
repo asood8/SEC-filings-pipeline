@@ -70,6 +70,7 @@ _COUNT_BUCKETS = 11
 RECENT_DAYS = 365.0
 
 ANNUAL, QUARTERLY, PROXY = "10-K", "10-Q", "DEF 14A"
+DEREGISTRATION = ("15-12B", "15-12G", "15-15D")
 
 
 def feature_sizes(timeline: Timeline) -> dict[str, int]:
@@ -123,7 +124,7 @@ def compute(timeline: Timeline) -> dict[str, np.ndarray]:
     anchors = kind({"8-K 2.02", ANNUAL, QUARTERLY})
     out["earnings"] = clocks.earnings_bucket(_since_last(anchors, days, first)).astype(np.int8)
     out["quarter"] = _quarter_state(
-        kind({ANNUAL}), kind({QUARTERLY}), kind({"15-12B", "15-12G", "15-15D"}), first
+        kind({ANNUAL}), kind({QUARTERLY}), kind(set(DEREGISTRATION)), first
     )
     for name, form in (("annual", ANNUAL), ("proxy", PROXY)):
         since = _since_last(kind({form}), days, first)

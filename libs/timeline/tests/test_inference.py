@@ -162,3 +162,49 @@ def test_the_error_function_is_close_enough() -> None:
     x = np.linspace(-6, 6, 4001)
     exact = np.array([math.erf(v) for v in x])
     assert np.abs(inference._erf(x) - exact).max() < 1.5e-7
+
+
+def random_model(timeline: Timeline, seed: int = 0, **settings: Any) -> inference.NumpyModel:
+    """A small numpy model with every weight random (no PyTorch needed)."""
+    config = inference.Config(
+        sizes=features.feature_sizes(timeline),
+        tokens=timeline.tokens,
+        marks=tuple(timeline.marks),
+        **({"context": 16, "width": 16, "layers": 2, "heads": 2} | settings),
+    )
+    rng = np.random.default_rng(seed)
+    shapes = inference.weight_shapes(config)
+    return inference.NumpyModel(
+        config, {name: rng.normal(0, 0.4, shape) for name, shape in shapes.items()}
+    )
+
+
+def test_events_read_one_at_a_time_are_read_as_if_together(timeline: Timeline) -> None:
+    model = random_model(timeline)
+    every = features.compute(timeline)
+    first = int(timeline.starts[0])
+
+    def window(rows: list[int]) -> tuple[dict[str, np.ndarray], np.ndarray]:
+        at = np.array(rows) + first
+        return {name: values[at] for name, values in every.items()}, timeline.days[at]
+
+    # Every sample reads the same 6 events, then its own: more than the 16 the memory first
+    # has room for, so it grows; the third sample adds another sample's events in another order.
+    added = [list(range(6, 30)), list(range(6, 30)), [6, 8, 9, *range(11, 32)]]
+    hidden, memory = model.remember(*window(list(range(6))), samples=len(added))
+    np.testing.assert_allclose(hidden, model.hidden(*window(list(range(6)))), atol=1e-12)
+    for step in range(len(added[0])):
+        inputs = {
+            name: values[[first + rows[step] for rows in added]] for name, values in every.items()
+        }
+        days = timeline.days[[first + rows[step] for rows in added]]
+        got = model.extend(memory, inputs, days)
+        for sample, rows in enumerate(added):
+            together = model.hidden(*window([*range(6), *rows[: step + 1]]))
+            np.testing.assert_allclose(got[sample], together[-1], atol=1e-10)
+    # Keeping some samples keeps their own events.
+    kept = memory.take(np.array([2]))
+    inputs = {name: values[[first + 40]] for name, values in every.items()}
+    got = model.extend(kept, inputs, timeline.days[[first + 40]])
+    together = model.hidden(*window([*range(6), *added[2], 40]))
+    np.testing.assert_allclose(got[0], together[-1], atol=1e-10)

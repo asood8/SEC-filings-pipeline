@@ -55,6 +55,14 @@ def industry(submissions: dict[str, Any]) -> str | None:
     return description.strip() or None
 
 
+def sic_code(submissions: dict[str, Any]) -> str | None:
+    """The company's SIC code ("3571"); None when it has none."""
+    code = submissions.get("sic")
+    if not isinstance(code, str):
+        return None
+    return code.strip() or None
+
+
 def raw_document_name(primary_document: str) -> str:
     """The stored document's file name inside the filing folder.
 

@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from filings_discovery.submissions import industry, raw_document_name, recent_filings
+from filings_discovery.submissions import industry, raw_document_name, recent_filings, sic_code
 
 # Type of the make_submissions fixture (conftest.py).
 SubmissionsFactory = Callable[..., dict[str, Any]]
@@ -40,6 +40,13 @@ def test_industry(
     doc = make_submissions()
     doc["sicDescription"] = description  # SEC leaves it empty for some funds and trusts
     assert industry(doc) == expected
+
+
+@pytest.mark.parametrize(("code", "expected"), [("3571", "3571"), (" 6022 ", "6022"), ("", None)])
+def test_sic_code(make_submissions: SubmissionsFactory, code: str, expected: str | None) -> None:
+    doc = make_submissions()
+    doc["sic"] = code
+    assert sic_code(doc) == expected
 
 
 def test_skips_filings_without_a_primary_document(make_submissions: SubmissionsFactory) -> None:

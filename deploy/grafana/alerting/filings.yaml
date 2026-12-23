@@ -682,6 +682,89 @@ groups:
             Filings were parsed and announced without a timeline score. The parser's log line
             "couldn't score ..." has the error. See the runbook, "Alert: Timeline scores failing".
 
+      # The nightly forecasts (ADR-0024, phase 5) couldn't be made for some watchlist companies:
+      # they keep yesterday's (the company page says when a forecast was made). The job's log
+      # names them. The last 26 hours hold the newest nightly run only; each run's counter is
+      # cumulative, so its maximum needs one export (increase() needs two).
+      - uid: filings-timeline-forecasts-failing
+        title: Timeline forecasts failing
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                max(max_over_time(filings_timeline_forecasts_total{filings_outcome="failed"}[26h]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        dashboardUid: filings-pipeline
+        panelId: 40
+        labels:
+          severity: warning
+        annotations:
+          summary: The nightly job couldn't forecast some companies
+          description: >-
+            Some watchlist companies got no forecast last night and keep their last one. The
+            timeline-forecast job's log line "couldn't forecast the company ..." has the error.
+            See the runbook, "Alert: Timeline forecasts failing".
+
+      # The check above can only fire for a job that gets as far as forecasting: this one fires
+      # when filings-timeline-forecast reported in the last week but forecast no company in the
+      # last 50 hours (it runs nightly), whether it didn't run or stopped before its first company
+      # (a calibration for another model, say). Never having run doesn't fire it. The counter is
+      # cumulative within a run, so its maximum needs one export only.
+      - uid: filings-timeline-forecasts-not-made
+        title: Timeline forecasts not made
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: |
+                count by (job) (last_over_time(target_info{job=~"(.+/)?filings-timeline-forecast"}[7d]))
+                unless
+                count by (job) (
+                  max_over_time(filings_timeline_forecasts_total{filings_outcome="forecast"}[50h]) > 0
+                )
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        dashboardUid: filings-pipeline
+        panelId: 40
+        labels:
+          severity: warning
+        annotations:
+          summary: No timeline forecasts made in two days
+          description: >-
+            The timeline-forecast job hasn't forecast any company for 50 hours, so the company
+            pages' forecasts are getting old. Check the timeline-forecast CronJob's runs and logs.
+            See the runbook, "Alert: Timeline forecasts not made".
+
       # The daily company load (filings-discovery load-companies) found a watchlist ticker that
       # SEC's ticker map doesn't have: a typo, or a company that stopped trading (taken private,
       # merged away) or changed ticker. The rest of the list loaded, and a company already on the

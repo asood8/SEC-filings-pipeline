@@ -226,6 +226,7 @@ def test_the_command_checks_validation_then_the_test_years_once(
     calibration = json.loads((forecasts / "calibration.json").read_text())
     assert [r["type"] for r in calibration["test"]] == ["NT 10-K", "8-K 4.02"]
     assert isinstance(calibration["passed"], list)
+    assert calibration["tested_on"]["since"] >= calibration["fitted_on"]["until"]  # the later years
     [entry] = [
         json.loads(line)
         for line in (data_dir / "models" / "forecast-log.jsonl").read_text().splitlines()

@@ -1,0 +1,80 @@
+# The watchlist's nightly forecasts from the timeline model (ADR-0024, phase 5;
+# libs/timeline/src/filings_timeline/nightly.py): for each company, from its events in Postgres,
+# the chance of each rare filing type in the next 90 days, calibrated, into timeline_forecasts.
+# Only the types that passed the check on the test years are shown (the calibration's `passed`);
+# the rest are kept to watch. The parser's image has the model; numpy on one thread, about
+# a second a company: under 10 minutes for the watchlist on the laptop, longer here. Up to 148 MiB
+# measured (docs/runbook.md, "Timeline forecasts"). No SEC calls, no events out.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: timeline-forecast
+spec:
+  # 08:10 UTC: after EDGAR's day closes (22:00 ET) and its last filings are parsed, and clear of
+  # the other daily jobs (backup 03:30, call-transcripts 03:40 for up to 4 hours, load-companies
+  # 05:17, r2-usage 06:47, atlas-usage 06:53, oci-inventory 07:23), so at most one overlaps
+  # discovery (the VM's memory budget counts two jobs at once).
+  schedule: "10 8 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A rerun redoes the day's forecasts (one row a company a day, replaced): safe, but a
+      # failed company fails again the same way; the alert and the log say which.
+      backoffLimit: 0
+      activeDeadlineSeconds: 10800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: timeline-forecast
+            app.kubernetes.io/component: pipeline
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          # Time for the final telemetry export, as for discovery.
+          terminationGracePeriodSeconds: 45
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: forecast
+              image: filings-parser
+              command: ["filings-timeline-forecast"]
+              envFrom:
+                - configMapRef:
+                    name: filings-config
+                - secretRef:
+                    name: postgres
+              env:
+                - name: DATABASE_URL
+                  value: postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+                - name: TIMELINE_MODEL_DIR
+                  value: /opt/timeline-model
+                # As for the parser: numpy's small matrices are faster on one thread.
+                - name: OPENBLAS_NUM_THREADS
+                  value: "1"
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: 1000m
+                  memory: 160Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir: {}

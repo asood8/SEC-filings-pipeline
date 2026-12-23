@@ -201,6 +201,11 @@ the production ranking.
   that say they were under a 10b5-1 plan; the company page says what share of the shares sold or
   bought that is. Over 90 days of dev data, Apple's, Microsoft's, and AMD's insider selling was
   all planned, NVIDIA's ($550 million) only 3%.
+- **Forecasts (added 2026-12-19):** `GET /companies/{ticker}/forecast` is the timeline model's
+  newest nightly forecast of the company's rare filings, only for the types whose forecasts passed their check on the
+  held-out years, each worded as filings beside the shares for all companies and the company's
+  SIC major group (ADR-0024, "Phase 5: forecasts"). By company only: no ranking across
+  companies.
 - **Insider trades across companies (added 2026-10-08):** `GET /insider-trades?side=buy&days=30`
   (`side` buy or sell; `days` 1 to 365; `limit` 1 to 50, default 25) lists the largest recent
   purchases or sales of any company's stock, one row per Form 4, by value. Each row has the

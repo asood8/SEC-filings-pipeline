@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { API_BASE_URL } from '../api/client'
 import {
@@ -250,5 +251,178 @@ describe('CompanyPage', () => {
     const asked = requests.find((url) => url.pathname === '/call-summaries')
     expect(asked?.searchParams.get('ticker')).toBe('AAPL')
     expect(asked?.searchParams.get('limit')).toBe('1')
+  })
+
+  const forecast = (forecasts: unknown[]) => ({
+    ticker: 'AAPL',
+    made_at: forecasts.length ? '2026-12-19T08:12:00Z' : null,
+    horizon_days: 90,
+    industry_group:
+      'Industrial and commercial machinery and computer equipment',
+    forecasts,
+  })
+
+  const checked = (expected: number, observed: number) => ({
+    since: '2024-01-01',
+    until: '2026-07-01',
+    forecasts: 50000,
+    observed,
+    expected,
+  })
+
+  const nt10k = {
+    type: 'NT 10-K',
+    filings: 'notices that an annual report will be late (NT 10-K)',
+    chance: 0.0371,
+    chance_text: '4%',
+    sentence:
+      'Notices that an annual report will be late (NT 10-K) followed filing timelines like this one within 90 days in 4% of cases.',
+    all_companies: 0.031,
+    all_companies_text: '3%',
+    industry: 0.012,
+    industry_text: '1%',
+    checked: checked(398.5, 410),
+  }
+  const px14a6g = {
+    ...nt10k,
+    type: 'PX14A6G',
+    filings:
+      'notices of exempt solicitation, usually from shareholders (PX14A6G)',
+    chance: 0.26,
+    chance_text: '26%',
+    all_companies: 0.004,
+    all_companies_text: 'under 1%',
+    industry: null,
+    industry_text: null,
+    checked: checked(539.2, 419),
+  }
+  const item402 = {
+    ...nt10k,
+    type: '8-K 4.02',
+    filings:
+      '8-Ks reporting item 4.02 (Non-Reliance on Previously Issued Financial Statements)',
+    chance: 0.004,
+    chance_text: 'under 1%',
+    checked: checked(414.8, 414),
+  }
+
+  it('shows the forecasts of rare filings that passed the check, likeliest first', async () => {
+    mockApi({
+      '/companies/AAPL': apple,
+      '/companies/AAPL/insider-activity': () => insiderActivity(),
+      '/filings': () => ({ items: [], next_cursor: null }),
+      '/companies/AAPL/forecast': () => forecast([nt10k, item402, px14a6g]),
+    })
+    renderRoute('/companies/AAPL')
+
+    const section = (
+      await screen.findByRole('heading', {
+        name: 'Rare filings in the next 90 days',
+      })
+    ).closest('section')!
+    const shown = within(section)
+    expect(section).toHaveTextContent(
+      "How often filing timelines like AAPL's were followed within 90 days by at least one filing of each kind, beside how often all companies' 90-day stretches had one, and those of companies in its industry group (Industrial and commercial machinery and computer equipment).",
+    )
+    expect(
+      shown.getAllByRole('columnheader').map((header) => header.textContent),
+    ).toEqual([
+      'Filings',
+      "Like AAPL's",
+      'All companies',
+      'Industry group',
+      'Expected in the check',
+      'Came',
+    ])
+    const body = () => shown.getAllByRole('rowgroup')[1]
+    expect(within(body()).getAllByRole('row').map(rowText)).toEqual([
+      [
+        'Notices of exempt solicitation, usually from shareholders (PX14A6G)',
+        '26%',
+        'under 1%',
+        '—',
+        '539',
+        '419',
+      ],
+      [
+        'Notices that an annual report will be late (NT 10-K)',
+        '4%',
+        '3%',
+        '1%',
+        '399',
+        '410',
+      ],
+    ])
+    expect(section).toHaveTextContent('The other kind of filing: under 1%.')
+    expect(section).toHaveTextContent(
+      'The check: 50,000 forecasts for all companies from Jan 1, 2024 to Jul 1, 2026, years the model never saw.',
+    )
+    expect(section).toHaveTextContent("aren't investment advice")
+    expect(
+      shown.getByRole('link', { name: 'How these are made' }),
+    ).toHaveAttribute('href', '/about#forecasts')
+
+    const show = shown.getByRole('button', { name: 'Show them' })
+    expect(show).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(show)
+    const hide = shown.getByRole('button', { name: 'Hide those under 1%' })
+    expect(hide).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      within(body())
+        .getAllByRole('row')
+        .map((row) => rowText(row)[1]),
+    ).toEqual(['26%', '4%', 'under 1%'])
+    expect(section).not.toHaveTextContent('The other kind of filing')
+  })
+
+  it('folds every forecast under 1% behind the button, without an industry group', async () => {
+    mockApi({
+      '/companies/AAPL': apple,
+      '/companies/AAPL/insider-activity': () => insiderActivity(),
+      '/filings': () => ({ items: [], next_cursor: null }),
+      '/companies/AAPL/forecast': () => ({
+        ...forecast([item402, { ...item402, type: '25' }]),
+        industry_group: null,
+      }),
+    })
+    renderRoute('/companies/AAPL')
+
+    const section = (
+      await screen.findByRole('heading', {
+        name: 'Rare filings in the next 90 days',
+      })
+    ).closest('section')!
+    const shown = within(section)
+    expect(section).toHaveTextContent('All 2 kinds of filing: under 1% each.')
+    expect(shown.queryByRole('table')).not.toBeInTheDocument()
+    expect(section).not.toHaveTextContent('The check:')
+    await userEvent.click(shown.getByRole('button', { name: 'Show them' }))
+    expect(
+      shown.getAllByRole('columnheader').map((header) => header.textContent),
+    ).not.toContain('Industry group')
+    expect(
+      within(shown.getAllByRole('rowgroup')[1]).getAllByRole('row'),
+    ).toHaveLength(2)
+    expect(section).not.toHaveTextContent('industry group')
+  })
+
+  it('shows no forecasts while none passed the check', async () => {
+    const requests = mockApi({
+      '/companies/AAPL': apple,
+      '/companies/AAPL/insider-activity': () => insiderActivity(),
+      '/filings': () => ({ items: [], next_cursor: null }),
+      '/companies/AAPL/forecast': () => forecast([]),
+    })
+    renderRoute('/companies/AAPL')
+
+    await screen.findByRole('heading', { name: 'Apple Inc.' })
+    await waitFor(() =>
+      expect(
+        requests.some((url) => url.pathname === '/companies/AAPL/forecast'),
+      ).toBe(true),
+    )
+    expect(
+      screen.queryByRole('heading', { name: /Rare filings/ }),
+    ).not.toBeInTheDocument()
   })
 })

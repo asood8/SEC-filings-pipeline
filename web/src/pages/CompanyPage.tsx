@@ -9,6 +9,7 @@ import {
 } from '../api/queries'
 import { PagedFilingList } from '../components/PagedFilingList'
 import { ExternalLink } from '../components/ExternalLink'
+import { FilingForecasts } from '../components/FilingForecasts'
 import { InsiderActivity } from '../components/InsiderActivity'
 import { ErrorMessage, Loading } from '../components/QueryStatus'
 import { edgarCompanyUrl, formatDate, formatEasternTime } from '../lib/format'
@@ -58,6 +59,7 @@ export function CompanyPage() {
       <NextCall ticker={company.data.ticker} />
       <LatestCallQA ticker={company.data.ticker} />
       <InsiderActivity ticker={company.data.ticker} />
+      <FilingForecasts ticker={company.data.ticker} />
       <h2>Recent filings</h2>
       {filings.data ? (
         <PagedFilingList

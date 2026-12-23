@@ -21,6 +21,7 @@ describe('AboutPage', () => {
       'How fresh it is',
       'How summaries are written',
       'Unusual filings',
+      'Forecasts of rare filings',
       'Limits',
     ])
       expect(
@@ -37,6 +38,16 @@ describe('AboutPage', () => {
       screen.getByText(/the top 1% for 8-Ks, the top\s+5% for Form 4s/),
     ).toBeInTheDocument()
     expect(screen.getByText(/isn.t necessarily bad news/)).toBeInTheDocument()
+    // The company pages link the forecasts' explanation by its id.
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Forecasts of rare filings',
+      }),
+    ).toHaveAttribute('id', 'forecasts')
+    expect(
+      screen.getByText(/Forecasts are never sent as alerts/),
+    ).toBeInTheDocument()
     expect(
       screen.getByText(/Nothing on this site is investment advice\./),
     ).toBeInTheDocument()

@@ -265,7 +265,9 @@ carries its `timeline_score`, with the reason in words, ADR-0024),
 `GET /filings/{accession_no}` (with a Form 4's transaction lines, the filing an amendment amends,
 and the amendments of a filing), `GET /companies`,
 `GET /companies/{ticker}`, `GET /companies/{ticker}/insider-activity?days=90` (insiders'
-purchases and sales per owner, grouped by owner CIK), `GET /insider-trades?side=buy&days=30`
+purchases and sales per owner, grouped by owner CIK), `GET /companies/{ticker}/forecast` (the
+timeline model's nightly chances of rare filings in the next 90 days, beside their base rates,
+only for the types that passed their check on held-out years, ADR-0024), `GET /insider-trades?side=buy&days=30`
 (the largest purchases or sales across companies, one row per Form 4; `include_planned=false`
 leaves out 10b5-1 plan trades), and `GET /calls?days=60`
 (the earnings calls and other investor events 8-Ks announce, also as an iCalendar feed to

@@ -47,23 +47,23 @@ Cloudflare Tunnel, and OpenTelemetry with Grafana Cloud.
 
 ```mermaid
 flowchart LR
-  SEC[(SEC EDGAR)] -->|rate-limited fetch| D[discovery]
-  D -->|raw documents| R2[(Cloudflare R2)]
-  D -->|filing + outbox event| PG[(Postgres)]
-  PG --> OR[outbox relay]
-  OR --> T1{{filings.discovered}}
-  T1 --> P[parser]
-  TM[timeline model<br/>NumPy] --> P
-  P --> M[(MongoDB)]
-  P --> T2{{filings.parsed}}
-  T2 --> S[summarizer]
-  S <--> LLM[llama.cpp /<br/>Gemini fallback]
-  S --> T3{{filings.ready}}
-  T3 --> N[notifier]
-  N --> CH[Discord / Slack / email]
-  TM --> F[nightly forecasts]
+  SEC[("SEC EDGAR")] -->|"rate-limited fetch"| D["discovery"]
+  D -->|"raw documents"| R2[("Cloudflare R2")]
+  D -->|"filing + outbox event"| PG[("Postgres")]
+  PG --> RELAY["outbox relay"]
+  RELAY --> T1{{"filings.discovered"}}
+  T1 --> P["parser"]
+  TM["timeline model<br>(NumPy)"] --> P
+  P --> M[("MongoDB")]
+  P --> T2{{"filings.parsed"}}
+  T2 --> S["summarizer"]
+  S <--> LLM["llama.cpp or<br>Gemini fallback"]
+  S --> T3{{"filings.ready"}}
+  T3 --> N["notifier"]
+  N --> CH["Discord, Slack, email"]
+  TM --> F["nightly forecasts"]
   F --> PG
-  WEB[React site] --> API[FastAPI]
+  WEB["React site"] --> API["FastAPI"]
   API --> PG
 ```
 

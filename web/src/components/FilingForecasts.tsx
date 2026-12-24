@@ -6,11 +6,16 @@ import { companyForecastQuery } from '../api/queries'
 import { formatDate, formatDayOf } from '../lib/format'
 import { DataTable } from './DataTable'
 import styles from './DataTable.module.css'
+import { DirectionArrow } from './DirectionArrow'
 
 const count = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 
-/** Shown from 1% up; smaller chances read "under 1%" and wait behind a button. */
+/** Shown from 1% up, or when it just fell below; the rest read "under 1%" and wait behind a
+ * button. */
 const SHOWN_FROM = 0.01
+
+const inView = (forecast: FilingForecast) =>
+  forecast.chance >= SHOWN_FROM || (moved(forecast) && !forecast.trend_shared)
 
 /** The timeline model's forecast of a company's rare filings (ADR-0024, phase 5): only the
  * types whose forecasts passed the check on held-out years, likeliest first, each beside its
@@ -25,7 +30,7 @@ export function FilingForecasts({ ticker }: { ticker: string }) {
   const industry = data.industry_group
   // A stable sort: equal chances keep the API's order.
   const sorted = [...data.forecasts].sort((a, b) => b.chance - a.chance)
-  const likelier = sorted.filter((forecast) => forecast.chance >= SHOWN_FROM)
+  const likelier = sorted.filter(inView)
   const under = sorted.length - likelier.length
   const rows = showAll ? sorted : likelier
   const checked = sorted.find((forecast) => forecast.checked)?.checked
@@ -47,6 +52,28 @@ export function FilingForecasts({ ticker }: { ticker: string }) {
         )}
         .
       </p>
+      {data.compared_with && (
+        <p>
+          {sorted.some(moved) ? (
+            <>
+              ▲ and ▼ mark chances that rose or fell clearly since{' '}
+              <time dateTime={data.compared_with}>
+                {formatDate(data.compared_with)}
+              </time>
+              , about a month before, and by more than other companies&apos;
+              did.
+            </>
+          ) : (
+            <>
+              None of these chances rose or fell clearly since{' '}
+              <time dateTime={data.compared_with}>
+                {formatDate(data.compared_with)}
+              </time>
+              , about a month before.
+            </>
+          )}
+        </p>
+      )}
       {rows.length > 0 && (
         <DataTable
           caption={`Rare filings in the next ${days} days: timelines like ${ticker}'s, the shares for all companies${industry ? ' and its industry group' : ''}, and the check`}
@@ -95,7 +122,7 @@ export function FilingForecasts({ ticker }: { ticker: string }) {
             aria-expanded={showAll}
             onClick={() => setShowAll(!showAll)}
           >
-            {showAll ? 'Hide those under 1%' : 'Show them'}
+            {showAll ? 'Hide them' : 'Show them'}
           </button>
         </p>
       )}
@@ -114,6 +141,33 @@ export function FilingForecasts({ ticker }: { ticker: string }) {
         </p>
       )}
     </section>
+  )
+}
+
+/** Whether the API says the chance rose or fell. Also false for a response cached before it did. */
+const moved = (forecast: FilingForecast) =>
+  forecast.trend === 'rising' || forecast.trend === 'falling'
+
+/** The chance, and where it came from when it moved: "▲ 8%, from 2%". No arrow when other
+ * companies' chances moved as much, as they do with the season: "2%, up from under 1%, as
+ * at most companies". */
+function Chance({ forecast }: { forecast: FilingForecast }) {
+  if (!moved(forecast)) return <>{forecast.chance_text}</>
+  const up = forecast.trend === 'rising'
+  return (
+    <span>
+      {!forecast.trend_shared && (
+        <>
+          <DirectionArrow up={up} label={up ? 'Up to' : 'Down to'} />{' '}
+        </>
+      )}
+      {forecast.chance_text}
+      <span className={styles.detail}>
+        {forecast.trend_shared
+          ? `${up ? 'up' : 'down'} from ${forecast.earlier_text}, as at most companies`
+          : `from ${forecast.earlier_text}`}
+      </span>
+    </span>
   )
 }
 
@@ -145,7 +199,7 @@ function Row({
         {forecast.filings.charAt(0).toUpperCase() + forecast.filings.slice(1)}
       </th>
       <td role="cell" className={styles.number} data-label={`Like ${ticker}'s`}>
-        {forecast.chance_text}
+        <Chance forecast={forecast} />
       </td>
       <td role="cell" className={styles.number} data-label="All companies">
         {forecast.all_companies_text ?? none}

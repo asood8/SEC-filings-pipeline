@@ -182,3 +182,31 @@ def test_every_forecast_type_has_its_own_wording() -> None:
         words = forecasts.filings(token)
         assert not words.startswith("Forms "), token  # the fallback
         assert "(" in words, token  # names the form or item
+
+
+def test_the_error_is_how_far_a_forecast_moves_with_other_futures(timeline: Timeline) -> None:
+    model = random_model(timeline, seed=3, max_log_rate=-3.0)
+    forecaster = Forecaster(model, targets=["8-K 1.01"], samples=32)
+    company = 4
+    cutoff = timeline.days[int(timeline.starts[company]) + 40] + 0.5
+    runs = []
+    for seed in range(60):
+        got = forecaster.forecast(timeline, company, cutoff, 90.0, np.random.default_rng(seed))
+        assert got is not None
+        runs.append((got.probability, got.error))
+    chances, errors = (np.array(values) for values in zip(*runs, strict=True))
+    spread = chances.std(axis=0, ddof=1)
+    moves = spread > 1e-6
+    assert moves.any()
+    # 60 runs know the spread to about 10%.
+    ratio = np.sqrt((errors**2).mean(axis=0))[moves] / spread[moves]
+    assert ((ratio > 0.6) & (ratio < 1.5)).all(), ratio
+
+
+def test_one_future_says_nothing_about_its_error(timeline: Timeline) -> None:
+    model = random_model(timeline, seed=3, max_log_rate=-4.0)
+    forecaster = Forecaster(model, targets=["8-K 1.01"], samples=1)
+    cutoff = timeline.days[int(timeline.starts[4]) + 40] + 0.5
+    got = forecaster.forecast(timeline, 4, cutoff, 90.0, np.random.default_rng(0))
+    assert got is not None
+    assert np.isinf(got.error).all()

@@ -100,6 +100,13 @@ def test_the_shift_corrects_chances_too_low() -> None:
     assert check.calibrated(p[:1], np.array([shift]))[0] == pytest.approx(had.mean(), rel=0.01)
 
 
+def test_the_shift_moves_a_chances_error_with_it() -> None:
+    p, error, shift = np.array([0.02, 0.4, 0.4]), np.full(3, 1e-5), np.array([1.0, -0.5, 0.0])
+    moved = check.calibrated(p + error, shift) - check.calibrated(p, shift)
+    assert check.calibrated_error(p, error, shift) == pytest.approx(moved, rel=1e-3)
+    assert np.isfinite(check.calibrated_error(np.array([0.0, 1.0]), np.zeros(2), np.ones(2))).all()
+
+
 def test_auc_counts_ties_as_half() -> None:
     had = np.array([False, False, True, True])
     assert check.auc(np.array([0.1, 0.2, 0.3, 0.4]), had) == 1.0

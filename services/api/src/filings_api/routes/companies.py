@@ -1,10 +1,12 @@
-from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
 
 import sqlalchemy as sa
 from fastapi import APIRouter, HTTPException, Query
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.engine import RowMapping
+from sqlalchemy.orm import Session
 
 from filings_api.pagination import decode_cursor, encode_cursor
 from filings_api.queries import (
@@ -238,6 +240,34 @@ def _owner_activity(filings: Sequence[RowMapping]) -> OwnerActivity:
     )
 
 
+def _month_before(day: date) -> tuple[date, date]:
+    nearest, farthest = forecasts.EARLIER_DAYS
+    return day - timedelta(days=farthest), day - timedelta(days=nearest)
+
+
+def _typical_moves(session: Session, data: Mapping[str, Any], day: date) -> dict[str, float]:
+    """How the chances of all companies forecast on `day` typically moved since a month before."""
+
+    def chances(first: date, last: date) -> dict[int, dict[str, float]]:
+        """Each company's newest forecast of those days."""
+        rows = session.execute(
+            sa.select(TimelineForecast.cik, TimelineForecast.probabilities)
+            .where(
+                TimelineForecast.made_on.between(first, last),
+                TimelineForecast.model_sha256 == data["model_sha256"],
+                TimelineForecast.method_version == data["method_version"],
+                TimelineForecast.errors.is_not(None),
+            )
+            .ext(distinct_on(TimelineForecast.cik))
+            .order_by(TimelineForecast.cik, TimelineForecast.made_on.desc())
+        )
+        return {row.cik: row.probabilities for row in rows}
+
+    before = chances(*_month_before(day))
+    now = chances(day, day)
+    return forecasts.typical_moves((now[cik], before[cik]) for cik in now.keys() & before.keys())
+
+
 @router.get(
     "/companies/{ticker}/forecast",
     summary="The timeline model's forecast of a company's rare filings",
@@ -246,7 +276,8 @@ def get_forecast(session: SessionDep, ticker: str) -> CompanyForecast:
     """The newest nightly forecast (ADR-0024, phase 5): for each rare filing type whose
     forecasts passed the check on the held-out years, the chance of at least one in the next 90
     days given the company's filing timeline, beside the share of all companies' 90-day
-    stretches with one and the share in its industry group. It describes filings, not what the
+    stretches with one and the share in its industry group, and whether it rose or fell since
+    about a month before. It describes filings, not what the
     company does; it isn't investment advice. Forecasts are by company only: there is no list
     of companies ranked by one."""
     company = company_by_ticker(session, ticker)
@@ -256,9 +287,9 @@ def get_forecast(session: SessionDep, ticker: str) -> CompanyForecast:
     shown = forecasts.shown_types(data)
     group = forecasts.industry_group(company.sic)
     horizon = int(data.get("horizon_days", 90))
-    row = None
+    row = earlier = None
     if shown:
-        row = session.scalars(
+        made = (
             sa.select(TimelineForecast)
             .where(
                 TimelineForecast.cik == company.cik,
@@ -268,12 +299,31 @@ def get_forecast(session: SessionDep, ticker: str) -> CompanyForecast:
             )
             .order_by(TimelineForecast.made_on.desc())
             .limit(1)
-        ).one_or_none()
+        )
+        row = session.scalars(made).one_or_none()
+        if row is not None and row.errors is not None:
+            earlier = session.scalars(
+                made.where(
+                    TimelineForecast.made_on.between(*_month_before(row.made_on)),
+                    TimelineForecast.errors.is_not(None),
+                )
+            ).one_or_none()
+    # What a chance is compared with: both forecasts' standard errors are kept, or neither is used.
+    errors = (row.errors if row else None) or {}
+    chances_before = earlier.probabilities if earlier else {}
+    errors_before = (earlier.errors if earlier else None) or {}
+    typical = _typical_moves(session, data, row.made_on) if row and earlier else {}
     items = []
     for token in shown if row else ():
         probability = row.probabilities.get(token) if row else None
         if probability is None:
             continue
+        before = chances_before.get(token)
+        trend = shared = None
+        if before is not None:
+            trend = forecasts.trend(probability, before, errors[token], errors_before[token])
+            if trend != "steady" and token in typical:
+                shared = forecasts.shared(probability, before, typical[token])
         overall, industry = forecasts.base_rates(token, group, data)
         check = forecasts.type_check(token, data)
         items.append(
@@ -287,6 +337,10 @@ def get_forecast(session: SessionDep, ticker: str) -> CompanyForecast:
                 all_companies_text=forecasts.chance(overall) if overall is not None else None,
                 industry=industry,
                 industry_text=forecasts.chance(industry) if industry is not None else None,
+                earlier=before,
+                earlier_text=forecasts.chance(before) if before is not None else None,
+                trend=trend,
+                trend_shared=shared,
                 checked=ForecastCheck(**vars(check)) if check else None,
             )
         )
@@ -294,6 +348,7 @@ def get_forecast(session: SessionDep, ticker: str) -> CompanyForecast:
         ticker=company.ticker,
         made_at=row.made_at if row and items else None,
         horizon_days=horizon,
+        compared_with=earlier.made_on if earlier and items else None,
         industry_group=forecasts.SIC_MAJOR_GROUPS.get(group) if group else None,
         forecasts=items,
     )

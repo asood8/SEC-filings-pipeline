@@ -157,6 +157,16 @@ export function AboutPage() {
         for.
       </p>
       <p>
+        ▲ and ▼ mark a chance that rose or fell clearly since about a month
+        before: by at least one percentage point and half its odds (from 3% to
+        5%, say), and by more than the simulation&apos;s own noise. Some chances
+        rise and fall with the season for every company: notices of late annual
+        reports come when the reports are due, and shareholders write before
+        annual meetings. When a chance moved about as much as other
+        companies&apos; did, the page says so instead of showing an arrow. Up or
+        down isn&apos;t good or bad news by itself.
+      </p>
+      <p>
         A forecast describes filings, not what a company does or will do. A
         chance of 5% means that 95 of every 100 timelines like it were followed
         by no such filing. Forecasts are never sent as alerts, and companies

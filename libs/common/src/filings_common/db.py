@@ -521,9 +521,11 @@ class TimelineScore(Base):
 class TimelineForecast(Base):
     """A company's forecast by the timeline model (ADR-0024, phase 5; filings_timeline.nightly):
     for each rare type, the chance of at least one in the 90 days from `made_at`, after the
-    calibration fitted on the validation years, and the model's own (`raw`). One row a company
-    a day; the nightly job keeps the last 30 days and each quarter's first, to compare with what
-    followed."""
+    calibration fitted on the validation years, its standard error (`errors`: how far it would
+    move with other simulated futures), and the model's own chance (`raw`). One row a company
+    a day; the nightly job keeps the last 35 days, to say what rose or fell in a month, and each
+    quarter's first, to compare with what followed. `made_at` is days after `made_on` for one
+    made later as of that day, from the events before it."""
 
     __tablename__ = "timeline_forecasts"
 
@@ -535,6 +537,8 @@ class TimelineForecast(Base):
     model_sha256: Mapped[str]
     method_version: Mapped[int]
     probabilities: Mapped[dict[str, float]] = mapped_column(JSONB)
+    # NULL for forecasts made before 2026-12-25: they say nothing about rising or falling.
+    errors: Mapped[dict[str, float] | None] = mapped_column(JSONB(none_as_null=True))
     raw: Mapped[dict[str, float]] = mapped_column(JSONB)
     stopped: Mapped[int] = mapped_column(server_default="0")  # samples cut short at the cap
 

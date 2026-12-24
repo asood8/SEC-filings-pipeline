@@ -342,6 +342,15 @@ def calibrated(p: np.ndarray, shift: np.ndarray) -> np.ndarray:
     return result
 
 
+def calibrated_error(p: np.ndarray, error: np.ndarray, shift: np.ndarray) -> np.ndarray:
+    """The standard error of `calibrated(p, shift)` when `p` has the standard error `error`: the
+    shift moves the log-odds, so their error stays the same."""
+    after = calibrated(p, shift)
+    before = calibrated(p, np.zeros_like(shift))  # `p`, kept off 0 and 1 the same way
+    result: np.ndarray = error * after * (1 - after) / (before * (1 - before))
+    return result
+
+
 def fit_shift(p: np.ndarray, had: np.ndarray) -> float:
     """The log-odds shift that makes `p` best fit `had` (logistic regression with the model's
     log-odds as a fixed offset, pulled toward 0), by Newton's method."""

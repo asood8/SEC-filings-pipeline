@@ -1021,7 +1021,10 @@ Each night at 08:10 UTC the timeline-forecast CronJob (parser image) forecasts e
 company's next 90 days from its `company_events`: the chance of at least one filing of each rare
 type, after the calibration in `libs/common/src/filings_common/timeline_forecast.json` (ADR-0024,
 "Phase 5: forecasts"). One row a company a day in `timeline_forecasts`, with the model's own
-numbers beside the calibrated ones; the job keeps 30 days and every quarter's first day's.
+numbers beside the calibrated ones; the job keeps 35 days and every quarter's first day's. A
+company without a forecast from 28 to 35 days before also gets one as of 30 days before
+(`made_on` then, `made_at` now), which the company page's ▲ and ▼ compare with: such a night
+takes twice as long, and it's normal after new companies, a new model, or nights without the job.
 Only the types in the calibration's `passed` list (those that passed the one check on the test
 years) are ever shown.
 

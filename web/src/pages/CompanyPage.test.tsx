@@ -257,6 +257,7 @@ describe('CompanyPage', () => {
     ticker: 'AAPL',
     made_at: forecasts.length ? '2026-12-19T08:12:00Z' : null,
     horizon_days: 90,
+    compared_with: null as string | null,
     industry_group:
       'Industrial and commercial machinery and computer equipment',
     forecasts,
@@ -281,6 +282,10 @@ describe('CompanyPage', () => {
     all_companies_text: '3%',
     industry: 0.012,
     industry_text: '1%',
+    earlier: null as number | null,
+    earlier_text: null as string | null,
+    trend: null as string | null,
+    trend_shared: null as boolean | null,
     checked: checked(398.5, 410),
   }
   const px14a6g = {
@@ -365,7 +370,7 @@ describe('CompanyPage', () => {
     const show = shown.getByRole('button', { name: 'Show them' })
     expect(show).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(show)
-    const hide = shown.getByRole('button', { name: 'Hide those under 1%' })
+    const hide = shown.getByRole('button', { name: 'Hide them' })
     expect(hide).toHaveAttribute('aria-expanded', 'true')
     expect(
       within(body())
@@ -373,6 +378,87 @@ describe('CompanyPage', () => {
         .map((row) => rowText(row)[1]),
     ).toEqual(['26%', '4%', 'under 1%'])
     expect(section).not.toHaveTextContent('The other kind of filing')
+    // No forecast from a month before: nothing is said about rising or falling.
+    expect(section).not.toHaveTextContent('about a month before')
+    expect(section).not.toHaveTextContent(/[▲▼]/)
+  })
+
+  it('marks the chances that rose or fell clearly since a month before', async () => {
+    mockApi({
+      '/companies/AAPL': apple,
+      '/companies/AAPL/insider-activity': () => insiderActivity(),
+      '/filings': () => ({ items: [], next_cursor: null }),
+      '/companies/AAPL/forecast': () => ({
+        ...forecast([
+          { ...nt10k, earlier: 0.034, earlier_text: '3%', trend: 'steady' },
+          {
+            ...item402,
+            earlier: 0.021,
+            earlier_text: '2%',
+            trend: 'falling',
+          },
+          {
+            ...px14a6g,
+            earlier: 0.09,
+            earlier_text: '9%',
+            trend: 'rising',
+            trend_shared: false,
+          },
+          {
+            ...nt10k,
+            type: '10-K/A',
+            chance: 0.02,
+            chance_text: '2%',
+            earlier: 0.006,
+            earlier_text: 'under 1%',
+            trend: 'rising',
+            trend_shared: true, // the season: no arrow
+          },
+          { ...item402, type: '25', trend: 'steady' },
+        ]),
+        compared_with: '2026-11-19',
+      }),
+    })
+    renderRoute('/companies/AAPL')
+
+    const section = (
+      await screen.findByRole('heading', {
+        name: 'Rare filings in the next 90 days',
+      })
+    ).closest('section')!
+    expect(section).toHaveTextContent(
+      "▲ and ▼ mark chances that rose or fell clearly since Nov 19, 2026, about a month before, and by more than other companies' did.",
+    )
+    // One that just fell below 1% stays in view: that it fell is the news.
+    expect(
+      within(within(section).getAllByRole('rowgroup')[1])
+        .getAllByRole('row')
+        .map((row) => rowText(row)[1]),
+    ).toEqual([
+      '▲Up to 26%from 9%',
+      '4%',
+      '2%up from under 1%, as at most companies',
+      '▼Down to under 1%from 2%',
+    ])
+    expect(section).toHaveTextContent('The other kind of filing: under 1%.')
+  })
+
+  it('says so when no chance moved clearly', async () => {
+    mockApi({
+      '/companies/AAPL': apple,
+      '/companies/AAPL/insider-activity': () => insiderActivity(),
+      '/filings': () => ({ items: [], next_cursor: null }),
+      '/companies/AAPL/forecast': () => ({
+        ...forecast([
+          { ...nt10k, earlier: 0.034, earlier_text: '3%', trend: 'steady' },
+        ]),
+        compared_with: '2026-11-19',
+      }),
+    })
+    renderRoute('/companies/AAPL')
+    expect(
+      await screen.findByText(/None of these chances rose or fell clearly/),
+    ).toHaveTextContent('since Nov 19, 2026, about a month before.')
   })
 
   it('folds every forecast under 1% behind the button, without an industry group', async () => {

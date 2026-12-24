@@ -9,9 +9,17 @@ import sqlalchemy as sa
 from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session, sessionmaker
 
-from filings_api.schemas import FilingOut, ReportingOwnerOut, TimelineScoreOut
+from filings_api.schemas import (
+    FilingOut,
+    FollowingKind,
+    FollowsOut,
+    ReportingOwnerOut,
+    TimelineScoreOut,
+)
+from filings_common import follows
 from filings_common.db import Company, Filing, FilingSearch, Form8KFiling, TimelineScore
 from filings_common.embeddings import Embedder
+from filings_common.forecasts import chance
 from filings_common.names import company_name, display_name, relationship_label
 from filings_common.parsed import OwnerRelationship
 from filings_common.unusual import is_unusual, reason
@@ -52,8 +60,13 @@ Until = Annotated[date | None, Query(description="Only filings filed on or befor
 
 def reports_item(item: str) -> sa.ColumnElement[bool]:
     """The filing is an 8-K that reports `item`."""
-    return sa.exists().where(
-        Form8KFiling.accession_no == Filing.accession_no, Form8KFiling.items.contains([item])
+    return (
+        sa.select(Form8KFiling.accession_no)
+        .where(
+            Form8KFiling.accession_no == Filing.accession_no, Form8KFiling.items.contains([item])
+        )
+        .correlate(Filing)  # not filing_select's own join of the 8-K's items
+        .exists()
     )
 
 
@@ -62,17 +75,34 @@ def check_dates(since: date | None, until: date | None) -> None:
         raise HTTPException(status_code=422, detail="since is after until")
 
 
-def filing_select() -> sa.Select[Filing, str, str, str | None, TimelineScore | None]:
+def filing_select() -> sa.Select[
+    Filing, str, str, str | None, TimelineScore | None, list[str] | None
+]:
+    """What `to_filing_out` takes: the filing, its company, headline and score, and an 8-K's
+    items."""
     return (
-        sa.select(Filing, Company.ticker, Company.name, FilingSearch.title, TimelineScore)
+        sa.select(
+            Filing,
+            Company.ticker,
+            Company.name,
+            FilingSearch.title,
+            TimelineScore,
+            Form8KFiling.items.label("form8k_items"),
+        )
         .join(Company, Company.cik == Filing.cik)
         .outerjoin(FilingSearch, FilingSearch.accession_no == Filing.accession_no)
         .outerjoin(TimelineScore, TimelineScore.accession_no == Filing.accession_no)
+        .outerjoin(Form8KFiling, Form8KFiling.accession_no == Filing.accession_no)
     )
 
 
 def to_filing_out(
-    filing: Filing, ticker: str, name: str, headline: str | None, score: TimelineScore | None
+    filing: Filing,
+    ticker: str,
+    name: str,
+    headline: str | None,
+    score: TimelineScore | None,
+    items: Sequence[str] | None,
 ) -> FilingOut:
     return FilingOut(
         accession_no=filing.accession_no,
@@ -87,22 +117,52 @@ def to_filing_out(
         sec_url=filing.readable_url,
         amends_accession_no=filing.amends_accession_no,
         amends_filed_at=filing.amends_filed_at,
-        timeline_score=timeline_score_out(filing.form_type, score),
+        timeline_score=timeline_score_out(filing.form_type, score, items),
     )
 
 
-def timeline_score_out(form_type: str, score: TimelineScore | None) -> TimelineScoreOut | None:
+def timeline_score_out(
+    form_type: str, score: TimelineScore | None, items: Sequence[str] | None
+) -> TimelineScoreOut | None:
     """The score as the API shows it, worded now (filings_common.unusual). None without a
     percentile: a surprise measured against a nearly empty history means nothing."""
     if score is None or score.percentile is None:
         return None
+    unusual = is_unusual(form_type, score.percentile)
     return TimelineScoreOut(
-        unusual=is_unusual(form_type, score.percentile),
+        unusual=unusual,
         percentile=score.percentile,
         compared_with=score.compared_with,
         event=score.token,
         expected_per_year=score.expected_per_year,
         reason=reason(score.token, score.expected_per_year, score.percentile, score.compared_with),
+        follows=follows_out(score.token, items or ()) if unusual else None,
+    )
+
+
+def follows_out(event: str, items: Sequence[str]) -> FollowsOut | None:
+    """What tended to come after filings of this kind (filings_common.follows)."""
+    found = follows.after(event, items)
+    if found is None:
+        return None
+    return FollowsOut(
+        filings=found.filings,
+        cases=found.cases,
+        companies=found.companies,
+        since=found.since,
+        until=found.until,
+        horizon_days=found.horizon_days,
+        kinds=[
+            FollowingKind(
+                filing=kind.words,
+                direction=kind.direction,
+                share=kind.share,
+                share_text=chance(kind.share),
+                usual=kind.usual,
+                usual_text=chance(kind.usual),
+            )
+            for kind in found.kinds
+        ],
     )
 
 

@@ -2,6 +2,7 @@ import type {
   CallSummary,
   Filing,
   FilingDetail,
+  Follows,
   Form4Transaction,
   InsiderActivity,
   InsiderTrade,
@@ -108,6 +109,39 @@ export function timelineScore(
       'An 8-K, item 5.02 (Departure of Directors or Certain Officers): at that moment the ' +
       "model expected about one every 10 years, more unusual than any of the company's 127 " +
       'filings before.',
+    follows: null,
+    ...overrides,
+  }
+}
+
+/** What came after filings of an unusual one's kind; override fields for others. */
+export function follows(overrides: Partial<Follows> = {}): Follows {
+  return {
+    filings: '8-Ks reporting item 5.01 (Changes in Control of Registrant)',
+    cases: 1681,
+    companies: 650,
+    since: '2006-01-01',
+    until: '2024-01-01',
+    horizon_days: 90,
+    kinds: [
+      {
+        filing:
+          "a notice ending a security's listing or registration (Form 25 or 15)",
+        direction: 'more',
+        share: 0.7357,
+        share_text: '74%',
+        usual: 0.0313,
+        usual_text: '3%',
+      },
+      {
+        filing: "an insider's sale (Form 4)",
+        direction: 'less',
+        share: 0.1262,
+        share_text: '13%',
+        usual: 0.5638,
+        usual_text: '56%',
+      },
+    ],
     ...overrides,
   }
 }

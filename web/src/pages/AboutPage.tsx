@@ -108,6 +108,33 @@ export function AboutPage() {
         get no score. Like everything here, it isn&apos;t investment advice.
       </p>
 
+      <h2 id="what-follows">What comes after unusual filings</h2>
+      <p>
+        An unusual filing&apos;s page also says where filings like it tended to
+        lead. For each kind of filing, it counts what large US companies filed
+        in the 90 days after one, from 2006 to 2023, and compares that with how
+        often such filings usually come. After an 8-K saying past financial
+        statements can&apos;t be relied on, for example, a notice of a late
+        report came in 24% of cases, against under 1% usually.
+      </p>
+      <p>
+        Only clear differences are listed: at least twice the usual odds (or
+        half), more than the same companies&apos; own habits explain, and found
+        in two separate periods. Often nothing stands out. That is the case for
+        insider gifts and awards, and the page says so. An 8-K that reports a
+        bankruptcy, a change in control, or a delisting notice is counted as
+        that, whatever else it reports. A company counts as large for three
+        years after a kind of registration open only to companies with about
+        $700 million or more of stock in public hands.
+      </p>
+      <p>
+        These are counts of past filings by many companies, not a forecast for
+        the one that filed, and not a cause: an 8-K about an employee
+        plan&apos;s trading pause doesn&apos;t bring a merger about, but mergers
+        often bring such a pause. They never say whether a stock will rise or
+        fall.
+      </p>
+
       <h2 id="forecasts">Forecasts of rare filings</h2>
       <p>
         The same model also looks ahead. Each night it plays out many possible

@@ -77,7 +77,9 @@ companies by 2025 revenue, ranked from their own SEC filings by `scripts/rank_co
   (2006 to 2021), which beat a Hawkes-process baseline on the held-out years (2024 on). Each new filing gets a
   score with the reason in words ("at that moment the model expected about one every 10 years"),
   and the website, the API and alerts can keep to the unusual ones, for one company or the whole
-  watchlist.
+  watchlist. An unusual filing also says what tended to come within 90 days after others like it
+  at large companies, beside how often that usually comes ("a completed acquisition or sale: 24%
+  of cases, 5% usually"), or that nothing in particular did.
 - **Forecasts** of 20 rare filing types (late reports, auditor changes, delistings, ...) for the
   next 90 days come from the same model every night. A company's page lists them beside how often
   all companies, and those of its industry group, had one, and how the forecasts did on years the

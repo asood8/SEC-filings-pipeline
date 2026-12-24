@@ -7,6 +7,7 @@ import {
   filingDetail,
   form4Transaction,
   TANEJA,
+  follows,
   timelineScore,
   withoutRelationship,
 } from '../test/data'
@@ -68,6 +69,63 @@ describe('FilingPage', () => {
       within(section).getByRole('link', { name: 'How it works' }),
     ).toHaveAttribute('href', '/about#unusual-filings')
     expect(screen.getAllByText('Unusual')).toHaveLength(1) // the badge
+  })
+
+  describe('what comes after filings like an unusual one', () => {
+    const heading = 'What comes after filings like this'
+    const show = (score: Parameters<typeof timelineScore>[0]) => {
+      mockApi({
+        '/filings/0000320193-26-000001': () =>
+          filingDetail({ timeline_score: timelineScore(score) }),
+      })
+      renderRoute('/filings/0000320193-26-000001')
+    }
+
+    it('lists what came more and less often than usual', async () => {
+      show({ follows: follows() })
+      await screen.findByRole('heading', { name: heading })
+      const table = screen.getByRole('table', { name: /^Filings that came/ })
+      const rows = within(table).getAllByRole('row').slice(1)
+      expect(rows.map((row) => row.textContent)).toEqual([
+        "A notice ending a security's listing or registration (Form 25 or 15)" +
+          '▲more often than usual 74%3%',
+        "An insider's sale (Form 4)▼less often than usual 13%56%",
+      ])
+      expect(
+        screen.getByText(/^From 1,681 such filings, 2006 to 2023/),
+      ).toHaveTextContent(/aren't a forecast for AAPL/)
+      expect(
+        screen.getByRole('link', { name: 'How this is counted' }),
+      ).toHaveAttribute('href', '/about#what-follows')
+    })
+
+    it('says so when nothing stood out', async () => {
+      show({
+        follows: follows({ filings: 'Form 4s reporting a gift', kinds: [] }),
+      })
+      await screen.findByRole('heading', { name: heading })
+      expect(screen.getByText(/^Nothing in particular/)).toBeInTheDocument()
+      expect(
+        screen.getByText(/^From 1,681 Form 4s reporting a gift by large US/),
+      ).toBeInTheDocument()
+    })
+
+    it('says so when there were too few to count', async () => {
+      show({ follows: null })
+      await screen.findByRole('heading', { name: heading })
+      expect(screen.getByText(/too few, or too different/)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['an ordinary filing', { unusual: false, follows: null }],
+      ['a response cached before the API had it', { follows: undefined }],
+    ])('shows nothing for %s', async (_name, score) => {
+      show(score)
+      await screen.findByRole('heading', { name: 'How unusual' })
+      expect(
+        screen.queryByRole('heading', { name: heading }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('gives an ordinary score without calling it unusual', async () => {

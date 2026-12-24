@@ -113,9 +113,11 @@ def filings_feed(
         query = query.where(unusual_clause())
 
     entries = []
-    for filing, ticker, name, _, score, summary_json, summarized_at in session.execute(query).all():
+    for filing, ticker, name, _, score, items, summary_json, summarized_at in session.execute(
+        query
+    ).all():
         summary = FilingSummary.model_validate(summary_json)
-        scored = timeline_score_out(filing.form_type, score)
+        scored = timeline_score_out(filing.form_type, score, items)
         published = filing.accepted_at or datetime.combine(filing.filed_at, time(), EASTERN)
         entries.append(
             atom.Entry(

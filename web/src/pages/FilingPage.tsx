@@ -7,6 +7,7 @@ import { FilingList } from '../components/FilingList'
 import { Form4Transactions } from '../components/Form4Transactions'
 import { OwnerNames } from '../components/OwnerNames'
 import { ErrorMessage, Loading } from '../components/QueryStatus'
+import { WhatFollows } from '../components/WhatFollows'
 import {
   formatDate,
   formatDateTime,
@@ -62,6 +63,14 @@ export function FilingPage() {
       <Amendments filing={filing} />
       <Summary filing={filing} />
       <HowUnusual filing={filing} />
+      {filing.timeline_score?.unusual &&
+        // Absent, not null, in a response cached before the API had it.
+        filing.timeline_score.follows !== undefined && (
+          <WhatFollows
+            follows={filing.timeline_score.follows}
+            ticker={filing.ticker}
+          />
+        )}
       {filing.investor_call && <InvestorCall call={filing.investor_call} />}
       {filing.form4 && <Form4Section filing={filing} form4={filing.form4} />}
       {filing.items && filing.items.length > 0 && (

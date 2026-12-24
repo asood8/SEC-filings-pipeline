@@ -13,6 +13,7 @@ from filings_common.db import (
     Form4Filing,
     Form4Transaction,
     Form8KFiling,
+    TimelineScore,
     session_factory,
 )
 
@@ -436,6 +437,47 @@ def test_what_follows_goes_by_a_decisive_item(
     found = client.get(f"/filings/{ids.apple_8k}").json()["timeline_score"]
     assert found["event"] == "8-K 2.01"
     assert found["follows"]["filings"].startswith("8-Ks reporting item 5.01 (")
+
+
+def test_filings_often_followed_by_another(
+    client: TestClient, ids: Any, add_score: Callable[..., None]
+) -> None:
+    add_score(ids.apple_8k, 1.0, token="8-K 5.04")
+    add_score(ids.msft_8k, 0.5, token="8-K 5.04")  # not unusual
+    add_score(ids.form4, 1.0, token="4 gift")  # unusual, and nothing in particular follows
+    listed = client.get("/filings", params={"followed": True}).json()
+    assert accessions(listed) == [ids.apple_8k]
+    assert listed["items"][0]["timeline_score"]["follows"]["marked"] is True
+    form4 = client.get(f"/filings/{ids.form4}").json()["timeline_score"]
+    assert form4["follows"]["marked"] is False
+    # Together with the other filters.
+    assert (
+        accessions(client.get("/filings", params={"followed": True, "form_type": "4"}).json()) == []
+    )
+
+
+@pytest.mark.parametrize("items", [[], ["9.01"], ["5.01"], ["3.01", "1.03"], ["2.01", "3.01"]])
+def test_the_followed_filter_keeps_what_the_scores_mark(
+    client: TestClient,
+    ids: Any,
+    add_score: Callable[..., None],
+    seeded: Engine,
+    items: list[str],
+) -> None:
+    """The filter is SQL and the mark Python: the same for every event, whatever else is
+    reported."""
+    add_score(ids.apple_8k, 1.0)
+    for event in ["8-K", "8-K/A", "8-K 1.03", "8-K 2.01", "8-K 7.01", "8-K 5.04", "4 buy", "4 tax"]:
+        with seeded.begin() as connection:
+            connection.execute(
+                sa.update(Form8KFiling)
+                .where(Form8KFiling.accession_no == ids.apple_8k)
+                .values(items=items)
+            )
+            connection.execute(sa.update(TimelineScore).values(token=event))
+        found = client.get(f"/filings/{ids.apple_8k}").json()["timeline_score"]["follows"]
+        listed = accessions(client.get("/filings", params={"followed": True}).json())
+        assert listed == ([ids.apple_8k] if found and found["marked"] else []), event
 
 
 def test_a_score_without_a_percentile_isnt_shown(

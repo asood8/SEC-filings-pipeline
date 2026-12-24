@@ -10,7 +10,8 @@ past filings by many companies, not a forecast for the company, and they're word
 - Filings, never conduct: "an 8-K on a change in control (item 5.01) followed in 14% of cases",
   never "the company may be taken over".
 - Each share beside the usual one, whole percentages, small ones as "under 1%".
-- Never in alerts, and no list of companies by what may follow.
+- Never in alerts, and no list of companies by what may follow. Filings can be filtered to the
+  marked ones (`marked_events`), newest first, never ordered by a share.
 """
 
 import json
@@ -84,6 +85,10 @@ KINDS: dict[str, Kind] = {
 # acquisition" too (item 2.01), and then leaves the exchange, while its buyer, reporting the same
 # item, doesn't.
 DECISIVE = ("8-K 1.03", "8-K 5.01", "8-K 3.01")
+
+# From this share of cases up, what came more often than usual is a direction worth a mark in
+# lists (the website's ▲ line) and worth filtering by: `points_to`.
+MARKED_FROM = 0.10
 
 Direction = Literal["more", "less"]
 
@@ -163,3 +168,18 @@ def after(event: str, items: Iterable[str] = ()) -> Follows | None:
         companies=row["companies"],
         kinds=tuple(sorted(kinds, key=lambda k: (k.direction == "less", -k.share))),
     )
+
+
+def points_to(found: Follows | None) -> Following | None:
+    """The likeliest filing that came more often than usual, when it came in enough of the cases
+    to give a direction (MARKED_FROM): what lists mark with an arrow."""
+    if found is None or not found.kinds:
+        return None
+    top = found.kinds[0]  # those more often than usual come first, each likeliest first
+    return top if top.direction == "more" and top.share >= MARKED_FROM else None
+
+
+@cache
+def marked_events() -> frozenset[str]:
+    """The events (as `counted_as` gives them) that lists mark."""
+    return frozenset(event for event in _data()["after"] if points_to(after(event)) is not None)

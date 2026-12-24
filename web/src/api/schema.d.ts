@@ -251,7 +251,8 @@ export interface paths {
          *     points, and a link to the filing on sec.gov. Paste the URL into a feed reader; `cik`,
          *     `form_type`, and `item` narrow it to one company, one form (with its amendments: 4/As are
          *     Form 4s), or 8-Ks reporting one item; `unusual` keeps only the filings the timeline model found
-         *     unusual for their company.
+         *     unusual for their company, and `followed` only those of them that were often followed by some
+         *     other filing.
          */
         get: operations["filings_feed_feeds_filings_atom_get"];
         put?: never;
@@ -1125,6 +1126,11 @@ export interface components {
             until: string;
             /** Horizon Days */
             horizon_days: number;
+            /**
+             * Marked
+             * @description Whether the first of `kinds` came more often than usual and in at least 10% of cases: what lists mark, and `/filings?followed=true` keeps.
+             */
+            marked: boolean;
             /**
              * Kinds
              * @description Those more often than usual first, each likeliest first. Empty when no kind of later filing stood out.
@@ -2008,6 +2014,8 @@ export interface operations {
                 item?: string | null;
                 /** @description Only filings the timeline model found unusual for their company (`timeline_score.unusual`). */
                 unusual?: boolean;
+                /** @description Only unusual filings of a kind that was followed, in at least 10% of cases, by some other filing more often than usual (`timeline_score.follows.marked`). */
+                followed?: boolean;
                 /** @description Only filings filed on or after this date. */
                 since?: string | null;
                 /** @description Only filings filed on or before this date. */
@@ -2392,6 +2400,8 @@ export interface operations {
                 item?: string | null;
                 /** @description Only filings the timeline model found unusual for their company (`timeline_score.unusual`). */
                 unusual?: boolean;
+                /** @description Only unusual filings of a kind that was followed, in at least 10% of cases, by some other filing more often than usual (`timeline_score.follows.marked`). */
+                followed?: boolean;
             };
             header?: never;
             path?: never;

@@ -92,3 +92,21 @@ def test_the_about_pages_example_is_the_counts() -> None:
         quiet = follows.after(event)
         assert quiet is not None
         assert quiet.kinds == ()
+
+
+def test_marked_events_point_to_another_filing() -> None:
+    marked = follows.marked_events()
+    assert {"8-K 5.04", "8-K 5.01", "8-K 4.02"} <= marked
+    assert not marked & {"4 gift", "4 award", *follows_nothing()}
+    for event in DATA["after"]:
+        found = follows.after(event)
+        assert found is not None
+        more = [k.share for k in found.kinds if k.direction == "more"]
+        assert (event in marked) == (max(more, default=0) >= 0.10), event
+        top = follows.points_to(found)
+        assert (top.share if top else None) == (max(more) if event in marked else None)
+    assert follows.points_to(None) is None
+
+
+def follows_nothing() -> set[str]:
+    return {event for event, row in DATA["after"].items() if not row["kinds"]}

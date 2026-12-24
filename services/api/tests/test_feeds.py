@@ -260,3 +260,21 @@ def test_unusual_filings_only(client: TestClient, ids: Any, add_score: Callable[
     entries = everything.iterfind("a:entry", NS)
     contents = [e.findtext("a:content", namespaces=NS) or "" for e in entries]
     assert ["Unusual for the company" in c for c in contents] == [True, False, False]
+
+
+def test_only_filings_often_followed_by_another(
+    client: TestClient, ids: Any, add_score: Callable[..., None]
+) -> None:
+    add_score(ids.form4, 0.97, token="4 gift")  # unusual, and nothing in particular follows
+    add_score(ids.apple_8k, 1.0, token="8-K 5.04")
+    params = {"unusual": True, "followed": True}
+    feed = parse(client.get("/feeds/filings.atom", params=params))
+    assert (
+        feed.findtext("a:title", namespaces=NS)
+        == "Filingwire: unusual and often followed by another filing"
+    )
+    assert len(titles(feed)) == 1
+    view = "sec-filings:filings?cik=&form_type=&unusual=true&followed=true"
+    assert (
+        feed.findtext("a:id", namespaces=NS) == f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, view)}"
+    )

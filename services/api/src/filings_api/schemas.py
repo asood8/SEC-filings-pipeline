@@ -14,6 +14,7 @@ from pydantic import (
 
 from filings_common.alert_filters import Form4Trades
 from filings_common.db import Channel, FilingStatus
+from filings_common.follows import MARKED_FROM
 from filings_common.parsed import ITEM_TITLES, CallKind
 from filings_common.unusual import thresholds_in_words
 
@@ -62,6 +63,10 @@ class FollowsOut(BaseModel):
     since: date
     until: date = Field(description="Exclusive.")
     horizon_days: int
+    marked: bool = Field(
+        description="Whether the first of `kinds` came more often than usual and in at least "
+        f"{MARKED_FROM:.0%} of cases: what lists mark, and `/filings?followed=true` keeps."
+    )
     kinds: list[FollowingKind] = Field(
         description="Those more often than usual first, each likeliest first. Empty when no kind "
         "of later filing stood out."

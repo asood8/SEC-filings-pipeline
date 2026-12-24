@@ -22,7 +22,7 @@ from filings_common.embeddings import Embedder
 from filings_common.forecasts import chance
 from filings_common.names import company_name, display_name, relationship_label
 from filings_common.parsed import OwnerRelationship
-from filings_common.unusual import is_unusual, reason
+from filings_common.unusual import is_unusual, reason, unusual_clause
 
 
 def get_session(request: Request) -> Iterator[Session]:
@@ -54,6 +54,14 @@ UnusualFilter = Annotated[
         "(`timeline_score.unusual`)."
     ),
 ]
+FollowedFilter = Annotated[
+    bool,
+    Query(
+        description="Only unusual filings of a kind that was followed, in at least "
+        f"{follows.MARKED_FROM:.0%} of cases, by some other filing more often than usual "
+        "(`timeline_score.follows.marked`)."
+    ),
+]
 Since = Annotated[date | None, Query(description="Only filings filed on or after this date.")]
 Until = Annotated[date | None, Query(description="Only filings filed on or before this date.")]
 
@@ -68,6 +76,26 @@ def reports_item(item: str) -> sa.ColumnElement[bool]:
         .correlate(Filing)  # not filing_select's own join of the 8-K's items
         .exists()
     )
+
+
+def marked_clause() -> sa.ColumnElement[bool]:
+    """`timeline_score.follows.marked` in SQL, for a query that joins `timeline_scores`: an
+    unusual filing that, counted as `follows.counted_as` counts it, points to another."""
+    event = TimelineScore.token
+    counted = sa.case(
+        *(
+            (
+                sa.or_(
+                    event == d,
+                    sa.and_(event.startswith("8-K "), reports_item(d.removeprefix("8-K "))),
+                ),
+                d,
+            )
+            for d in follows.DECISIVE
+        ),
+        else_=event,
+    )
+    return sa.and_(unusual_clause(), counted.in_(sorted(follows.marked_events())))
 
 
 def check_dates(since: date | None, until: date | None) -> None:
@@ -152,6 +180,7 @@ def follows_out(event: str, items: Sequence[str]) -> FollowsOut | None:
         since=found.since,
         until=found.until,
         horizon_days=found.horizon_days,
+        marked=follows.points_to(found) is not None,
         kinds=[
             FollowingKind(
                 filing=kind.words,

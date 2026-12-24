@@ -1,0 +1,8 @@
+/* Google's button fills whatever holds it. */
+.button {
+  max-width: 17rem;
+}
+
+.why {
+  margin-top: 0;
+}

@@ -1,0 +1,30 @@
+.parts {
+  margin-top: 2rem;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+  max-width: var(--prose);
+}
+
+.choices dt {
+  font-weight: 600;
+}
+
+.choices dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 40rem) {
+  .choices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.15rem;
+  }
+
+  .choices dd {
+    margin-bottom: 0.6rem;
+  }
+}

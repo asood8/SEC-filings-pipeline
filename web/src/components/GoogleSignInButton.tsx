@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { GOOGLE_CLIENT_ID, loadGoogleSignIn } from '../lib/googleSignIn'
+import styles from './GoogleSignInButton.module.css'
 
 type Props = { onCredential: (credential: string) => void }
 
@@ -48,7 +49,7 @@ export function GoogleSignInButton({ onCredential }: Props) {
   }
   return (
     <>
-      <div ref={container} />
+      <div ref={container} className={styles.button} />
       {error && (
         <p className="notice" role="alert">
           {error}

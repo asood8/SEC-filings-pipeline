@@ -1,18 +1,29 @@
 :root {
   --bg: #ffffff;
-  --surface: #f6f7f9;
-  --text: #1f2933;
-  --muted: #5f6b7a;
-  --border: #e1e5ea; /* dividers and decoration only: too faint to outline a control */
+  --surface: #f4f6f8;
+  --text: #141a22;
+  --muted: #586473;
+  --border: #e3e7ec; /* dividers and decoration only: too faint to outline a control */
   --control-border: #7b8794; /* outlines form controls: 3:1 or more against --bg and --surface */
   --accent: #1d4ed8;
   --accent-soft: #e8eefc;
-  --warn-bg: #fff7e6;
-  --warn-border: #f0c36d;
-  --highlight: #ffe88a; /* search matches: 12.1:1 with --text */
-  --radius: 8px;
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --on-accent: #ffffff;
+  --warn-bg: #fff4d9;
+  --warn-border: #e5b454;
+  --warn-text: #7a4a00; /* 7.0:1 on --warn-bg */
+  --highlight: #ffe88a; /* search matches: 14:1 with --text */
+  --radius: 6px;
+  /* Public Sans, served from this site: the US government's own typeface (SIL Open Font
+   * License), as fits a reader of public records. */
+  --sans: 'Public Sans Variable', system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+
+  /* Every page: a narrow column of labels (a day, a section's name, a letter) beside its
+   * content (components/Section). */
+  --page: 68rem;
+  --gutter: 10rem;
+  --gap: 2rem;
+  --prose: 42rem; /* about 70 characters a line */
 
   color-scheme: light dark;
   font: 16px/1.5 var(--sans);
@@ -23,17 +34,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111418;
-    --surface: #1a1f25;
-    --text: #e6e9ed;
+    --bg: #0f1317;
+    --surface: #181d23;
+    --text: #e8ebef;
     --muted: #9aa5b1;
-    --border: #2b323b;
+    --border: #262d35;
     --control-border: #677281;
-    --accent: #7aa2ff;
-    --accent-soft: #1d2a4a;
-    --warn-bg: #2e2510;
-    --warn-border: #8a6d2c;
-    --highlight: #5a4a12; /* 7.1:1 with --text */
+    --accent: #83a8ff;
+    --accent-soft: #1b2847;
+    --on-accent: #0f1317;
+    --warn-bg: #33280d;
+    --warn-border: #7d6122;
+    --warn-text: #f0c566; /* 9:1 on --warn-bg */
+    --highlight: #5a4a12; /* 7.2:1 with --text */
   }
 }
 
@@ -68,6 +81,31 @@ h1,
 h2,
 h3 {
   line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  max-width: 50rem;
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.75rem, 1.3rem + 1.8vw, 2.375rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+main p,
+main li {
+  text-wrap: pretty;
+}
+
+main p {
+  max-width: var(--prose);
 }
 
 input,
@@ -91,8 +129,31 @@ button {
   padding: 0.45rem 0.9rem;
   border: 1px solid var(--control-border);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--bg);
+  font-weight: 550;
   cursor: pointer;
+}
+
+button:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--surface);
+}
+
+/* The one thing to do on a page: a form's button, or a link that leads to a form. */
+button[type='submit'],
+.primary {
+  display: inline-block;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+button[type='submit']:hover:not(:disabled, [aria-disabled='true']),
+.primary:hover {
+  background: color-mix(in srgb, var(--accent), var(--text) 18%);
 }
 
 button:disabled,
@@ -134,27 +195,37 @@ button[aria-disabled='true'] {
   color: var(--muted);
 }
 
+/* A filing's form: a quiet label, so the one that marks something can stand out. */
 .badge {
   display: inline-block;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.8rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1.4;
   white-space: nowrap;
 }
 
 /* A filing the timeline model found unusual for its company (ADR-0024). Not a warning: the
- * notice colours only set it apart from the form's badge. */
+ * notice colours only set it apart, the one coloured mark in a list. */
 .badge.unusual {
   background: var(--warn-bg);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--warn-border);
+  color: var(--warn-text);
+}
+
+/* The line under a page's title. */
+main .lede {
+  margin: 0;
+  max-width: 48rem;
+  color: var(--muted);
+  font-size: 1.0625rem;
 }
 
 .notice {
-  padding: 0.75rem 1rem;
+  width: fit-content;
+  padding: 0.6rem 0.9rem;
   border: 1px solid var(--warn-border);
   border-radius: var(--radius);
   background: var(--warn-bg);
@@ -177,4 +248,9 @@ button[aria-disabled='true'] {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+summary {
+  width: fit-content;
+  cursor: pointer;
 }

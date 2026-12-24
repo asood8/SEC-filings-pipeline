@@ -143,7 +143,7 @@ describe('FilingPage', () => {
 
     const heading = await screen.findByRole('heading', { name: 'How unusual' })
     expect(heading.closest('section')).toHaveTextContent(
-      /^How unusualAn 8-K, item 5\.02: more unusual than 40% of them\./,
+      /^How unusualHow it worksAn 8-K, item 5\.02: more unusual than 40% of them\./,
     )
     expect(screen.queryByText('Unusual')).not.toBeInTheDocument()
   })
@@ -283,7 +283,7 @@ describe('FilingPage', () => {
 
     const trade = (
       await screen.findByRole('heading', { name: 'Insider trade' })
-    ).parentElement!
+    ).closest('section')!
     expect(
       within(trade).getByRole('link', { name: 'LENNAR CORP' }),
     ).toHaveAttribute('href', '/companies/LEN')

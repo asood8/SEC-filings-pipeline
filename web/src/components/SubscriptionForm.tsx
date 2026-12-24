@@ -12,6 +12,7 @@ import { readForm4Filters, readForm8KItems } from '../lib/alertFilters'
 import { formatDate, formLabel } from '../lib/format'
 import { Form4FilterFields, Form8KItemFields } from './AlertFilters'
 import { ErrorMessage } from './QueryStatus'
+import { Section } from './Section'
 import styles from './Subscriptions.module.css'
 
 type Webhook = 'discord' | 'slack'
@@ -157,197 +158,199 @@ export function SubscriptionForm({
   }
 
   return (
-    <form
-      ref={formRef}
-      className={styles.form}
-      onSubmit={submit}
-      onChange={() => setPreviewed(undefined)}
-    >
-      <h2>Add alerts</h2>
-      <fieldset>
-        <legend>
-          Companies <span className="muted">({tickers.length} selected)</span>
-        </legend>
-        <input
-          type="search"
-          placeholder="Filter by name or ticker"
-          aria-label="Filter companies"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-        />
-        <div className={styles.companies}>
-          {shown.map((company) => (
-            <label key={company.cik} className={styles.chip}>
-              <input
-                type="checkbox"
-                checked={tickers.includes(company.ticker)}
-                onChange={() => toggleTicker(company.ticker)}
-              />
-              <span className={styles.ticker}>{company.ticker}</span>
-              <span className="muted">{company.name}</span>
-            </label>
-          ))}
+    <Section title="Add alerts" id="add-alerts">
+      <form
+        ref={formRef}
+        aria-labelledby="add-alerts"
+        className={styles.form}
+        onSubmit={submit}
+        onChange={() => setPreviewed(undefined)}
+      >
+        <fieldset>
+          <legend>
+            Companies <span className="muted">({tickers.length} selected)</span>
+          </legend>
+          <input
+            type="search"
+            placeholder="Filter by name or ticker"
+            aria-label="Filter companies"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          <div className={styles.companies}>
+            {shown.map((company) => (
+              <label key={company.cik} className={styles.chip}>
+                <input
+                  type="checkbox"
+                  checked={tickers.includes(company.ticker)}
+                  onChange={() => toggleTicker(company.ticker)}
+                />
+                <span className={styles.ticker}>{company.ticker}</span>
+                <span className="muted">{company.name}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <label>
+          Only filings mentioning (optional)
+          <input
+            type="search"
+            name="query"
+            maxLength={100}
+            placeholder='buyback, "credit facility", resign OR retire'
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <span className={styles.help}>
+          A keyword alert: only filings whose summary matches, with the
+          search&apos;s syntax. With no company chosen, any watchlist
+          company&apos;s.
+        </span>
+
+        <label className={styles.inline}>
+          <input
+            type="checkbox"
+            checked={unusualOnly}
+            onChange={(event) => setUnusualOnly(event.target.checked)}
+          />
+          Only unusual filings
+        </label>
+        <span className={styles.help}>
+          Only the filings the site marks unusual for their company (
+          <Link to="/about#unusual-filings">what counts</Link>), and no earnings
+          call Q&amp;A. With no company chosen, any watchlist company&apos;s.
+        </span>
+
+        <fieldset>
+          <legend>Forms (none checked means all)</legend>
+          <label className={styles.inline}>
+            <input type="checkbox" name="form" value="4" /> Insider trades (Form
+            4)
+          </label>
+          <label className={styles.inline}>
+            <input type="checkbox" name="form" value="8-K" /> Current reports
+            (8-K)
+          </label>
+          <label className={styles.inline}>
+            <input type="checkbox" name="form" value="earnings-call" /> Earnings
+            call Q&amp;A
+          </label>
+          <span className={styles.help}>
+            Earnings call Q&amp;A: a summary of what analysts asked, after the
+            call, for the 10 companies that publish their transcripts.
+          </span>
+        </fieldset>
+
+        <fieldset>
+          <legend>Which insider trades</legend>
+          <Form4FilterFields />
+        </fieldset>
+
+        <Form8KItemFields />
+
+        <div>
+          <button
+            type="button"
+            onClick={showPreview}
+            disabled={!(tickers.length || words || unusualOnly)}
+          >
+            Preview the last {PREVIEW_DAYS} days
+          </button>{' '}
+          <span className={styles.help}>
+            Which recent filings and earnings calls these settings would have
+            sent.
+          </span>
         </div>
-      </fieldset>
-
-      <label>
-        Only filings mentioning (optional)
-        <input
-          type="search"
-          name="query"
-          maxLength={100}
-          placeholder='buyback, "credit facility", resign OR retire'
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-      <span className="muted">
-        A keyword alert: only filings whose summary matches, with the
-        search&apos;s syntax. With no company chosen, any watchlist
-        company&apos;s.
-      </span>
-
-      <label className={styles.inline}>
-        <input
-          type="checkbox"
-          checked={unusualOnly}
-          onChange={(event) => setUnusualOnly(event.target.checked)}
-        />
-        Only unusual filings
-      </label>
-      <span className="muted">
-        Only the filings the site marks unusual for their company (
-        <Link to="/about#unusual-filings">what counts</Link>), and no earnings
-        call Q&amp;A. With no company chosen, any watchlist company&apos;s.
-      </span>
-
-      <fieldset>
-        <legend>Forms (none checked means all)</legend>
-        <label className={styles.inline}>
-          <input type="checkbox" name="form" value="4" /> Insider trades (Form
-          4)
-        </label>
-        <label className={styles.inline}>
-          <input type="checkbox" name="form" value="8-K" /> Current reports
-          (8-K)
-        </label>
-        <label className={styles.inline}>
-          <input type="checkbox" name="form" value="earnings-call" /> Earnings
-          call Q&amp;A
-        </label>
-        <span className="muted">
-          Earnings call Q&amp;A: a summary of what analysts asked, after the
-          call, for the 10 companies that publish their transcripts.
-        </span>
-      </fieldset>
-
-      <fieldset>
-        <legend>Which insider trades</legend>
-        <Form4FilterFields />
-      </fieldset>
-
-      <Form8KItemFields />
-
-      <div>
-        <button
-          type="button"
-          onClick={showPreview}
-          disabled={!(tickers.length || words || unusualOnly)}
-        >
-          Preview the last {PREVIEW_DAYS} days
-        </button>{' '}
-        <span className="muted">
-          Which recent filings and earnings calls these settings would have
-          sent.
-        </span>
-      </div>
-      {previewed && preview.isError && <ErrorMessage error={preview.error} />}
-      {/* Always in the page, so screen readers announce the preview when it appears. */}
-      <div role="status">
-        {previewed && preview.data && (
-          <p>
-            {preview.data.matched === 0
-              ? `No filings in the last ${PREVIEW_DAYS} days would have sent this alert.`
-              : `${preview.data.matched}${preview.data.capped ? '+' : ''} filing${preview.data.matched === 1 ? '' : 's'} in the last ${PREVIEW_DAYS} days would have sent this alert${preview.data.matched > preview.data.items.length ? `; the newest ${preview.data.items.length}:` : ':'}`}
-          </p>
-        )}
-      </div>
-      {previewed && preview.data && preview.data.items.length > 0 && (
-        <ul className={styles.preview}>
-          {preview.data.items.map((f) => (
-            <li key={f.accession_no}>
-              <Link to={`/filings/${f.accession_no}`}>
-                {f.ticker} {formLabel(f.form_type)}:{' '}
-                {f.headline ?? 'summary pending'}
-              </Link>{' '}
-              <span className="muted">{formatDate(f.filed_at)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {previewed && preview.data && preview.data.calls.length > 0 && (
-        <>
-          <p>
-            {callsSentence(
-              preview.data.calls_matched,
-              preview.data.calls.length,
-              preview.data.matched > 0,
-            )}
-          </p>
+        {previewed && preview.isError && <ErrorMessage error={preview.error} />}
+        {/* Always in the page, so screen readers announce the preview when it appears. */}
+        <div role="status">
+          {previewed && preview.data && (
+            <p>
+              {preview.data.matched === 0
+                ? `No filings in the last ${PREVIEW_DAYS} days would have sent this alert.`
+                : `${preview.data.matched}${preview.data.capped ? '+' : ''} filing${preview.data.matched === 1 ? '' : 's'} in the last ${PREVIEW_DAYS} days would have sent this alert${preview.data.matched > preview.data.items.length ? `; the newest ${preview.data.items.length}:` : ':'}`}
+            </p>
+          )}
+        </div>
+        {previewed && preview.data && preview.data.items.length > 0 && (
           <ul className={styles.preview}>
-            {preview.data.calls.map((call) => (
-              <li key={call.id}>
-                <Link to={`/calls/qa/${call.id}`}>
-                  {call.ticker} earnings call Q&amp;A: {call.headline}
+            {preview.data.items.map((f) => (
+              <li key={f.accession_no}>
+                <Link to={`/filings/${f.accession_no}`}>
+                  {f.ticker} {formLabel(f.form_type)}:{' '}
+                  {f.headline ?? 'summary pending'}
                 </Link>{' '}
-                <span className="muted">{formatDate(call.call_date)}</span>
+                <span className="muted">{formatDate(f.filed_at)}</span>
               </li>
             ))}
           </ul>
-        </>
-      )}
-
-      <fieldset>
-        <legend>Send to (one or more)</legend>
-        {WEBHOOKS.map(({ channel, label, placeholder }) => (
-          <WebhookDestination
-            key={channel}
-            channel={channel}
-            label={label}
-            placeholder={placeholder}
-            checked={channels[channel]}
-            onToggle={(on) => setChannels((c) => ({ ...c, [channel]: on }))}
-            saved={savedWebhooks(subscriptions, channel)}
-          />
-        ))}
-        {/* Off until the site has a mail sender (API_EMAIL_ALERTS). */}
-        {user.email_alerts && (
-          <label className={styles.inline}>
-            <input
-              type="checkbox"
-              checked={channels.email}
-              onChange={(event) =>
-                setChannels((c) => ({ ...c, email: event.target.checked }))
-              }
-            />
-            Email to {user.email}
-          </label>
         )}
-      </fieldset>
+        {previewed && preview.data && preview.data.calls.length > 0 && (
+          <>
+            <p>
+              {callsSentence(
+                preview.data.calls_matched,
+                preview.data.calls.length,
+                preview.data.matched > 0,
+              )}
+            </p>
+            <ul className={styles.preview}>
+              {preview.data.calls.map((call) => (
+                <li key={call.id}>
+                  <Link to={`/calls/qa/${call.id}`}>
+                    {call.ticker} earnings call Q&amp;A: {call.headline}
+                  </Link>{' '}
+                  <span className="muted">{formatDate(call.call_date)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
 
-      {create.isError && <ErrorMessage error={create.error} />}
-      {/* Always in the page, so screen readers announce the result when it appears. */}
-      <div role="status">{result && <p className="muted">{result}</p>}</div>
-      <p>
-        <button type="submit" disabled={total === 0 || create.isPending}>
-          {create.isPending
-            ? 'Saving…'
-            : total === 0
-              ? 'Choose what to follow, and where to send'
-              : `Add ${total} alert${total === 1 ? '' : 's'}`}
-        </button>
-      </p>
-    </form>
+        <fieldset>
+          <legend>Send to (one or more)</legend>
+          {WEBHOOKS.map(({ channel, label, placeholder }) => (
+            <WebhookDestination
+              key={channel}
+              channel={channel}
+              label={label}
+              placeholder={placeholder}
+              checked={channels[channel]}
+              onToggle={(on) => setChannels((c) => ({ ...c, [channel]: on }))}
+              saved={savedWebhooks(subscriptions, channel)}
+            />
+          ))}
+          {/* Off until the site has a mail sender (API_EMAIL_ALERTS). */}
+          {user.email_alerts && (
+            <label className={styles.inline}>
+              <input
+                type="checkbox"
+                checked={channels.email}
+                onChange={(event) =>
+                  setChannels((c) => ({ ...c, email: event.target.checked }))
+                }
+              />
+              Email to {user.email}
+            </label>
+          )}
+        </fieldset>
+
+        {create.isError && <ErrorMessage error={create.error} />}
+        {/* Always in the page, so screen readers announce the result when it appears. */}
+        <div role="status">{result && <p className="muted">{result}</p>}</div>
+        <p>
+          <button type="submit" disabled={total === 0 || create.isPending}>
+            {create.isPending
+              ? 'Saving…'
+              : total === 0
+                ? 'Choose what to follow, and where to send'
+                : `Add ${total} alert${total === 1 ? '' : 's'}`}
+          </button>
+        </p>
+      </form>
+    </Section>
   )
 }
 

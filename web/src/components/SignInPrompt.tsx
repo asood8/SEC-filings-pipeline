@@ -2,13 +2,14 @@ import type { ReactNode } from 'react'
 import { useSignIn } from '../api/account'
 import { GoogleSignInButton } from './GoogleSignInButton'
 import { ErrorMessage, Loading } from './QueryStatus'
+import styles from './GoogleSignInButton.module.css'
 
 /** Google's sign-in button, after a line saying what signing in is for. */
 export function SignInPrompt({ children }: { children: ReactNode }) {
   const signIn = useSignIn()
   return (
     <section>
-      <p>{children}</p>
+      <p className={styles.why}>{children}</p>
       <GoogleSignInButton
         onCredential={(credential) => signIn.mutate(credential)}
       />

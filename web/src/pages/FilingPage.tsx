@@ -7,6 +7,7 @@ import { FilingList } from '../components/FilingList'
 import { Form4Transactions } from '../components/Form4Transactions'
 import { OwnerNames } from '../components/OwnerNames'
 import { ErrorMessage, Loading } from '../components/QueryStatus'
+import { Section } from '../components/Section'
 import { WhatFollows } from '../components/WhatFollows'
 import {
   formatDate,
@@ -54,7 +55,7 @@ export function FilingPage() {
         </span>
       </p>
       <h1>{title}</h1>
-      <p>
+      <p className={styles.original}>
         <ExternalLink href={filing.sec_url}>
           Read the original on sec.gov
         </ExternalLink>
@@ -74,20 +75,18 @@ export function FilingPage() {
       {filing.investor_call && <InvestorCall call={filing.investor_call} />}
       {filing.form4 && <Form4Section filing={filing} form4={filing.form4} />}
       {filing.items && filing.items.length > 0 && (
-        <section>
-          <h2>Items reported</h2>
-          <ul>
+        <Section title="Items reported">
+          <ul className={styles.items}>
             {filing.items.map((item) => (
               <li key={item}>
                 <strong>{item}</strong> {ITEMS_8K[item] ?? ''}
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
       {filing.exhibits.length > 0 && (
-        <section>
-          <h2>Exhibits</h2>
+        <Section title="Exhibits">
           <ul>
             {filing.exhibits.map((exhibit) => (
               <li key={exhibit.filename}>
@@ -98,20 +97,22 @@ export function FilingPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       )}
       {filing.nearby.length > 0 && (
-        <section>
-          <h2>Around the same time</h2>
-          <p className="muted">
-            {filing.ticker}&apos;s other filings within two weeks either side.
-          </p>
+        <Section
+          title="Around the same time"
+          aside={
+            <span className="muted">
+              {filing.ticker}&apos;s other filings within two weeks
+            </span>
+          }
+        >
           <FilingList filings={filing.nearby} showCompany={false} />
-        </section>
+        </Section>
       )}
 
-      <section>
-        <h2>Filing details</h2>
+      <Section title="Filing details">
         <dl className={styles.details}>
           <dt>Accession number</dt>
           <dd>{filing.accession_no}</dd>
@@ -124,7 +125,7 @@ export function FilingPage() {
             </>
           )}
         </dl>
-      </section>
+      </Section>
     </article>
   )
 }
@@ -142,18 +143,19 @@ function HowUnusual({ filing }: { filing: FilingDetail }) {
   const score = filing.timeline_score
   if (!score) return null
   return (
-    <section>
-      <h2>How unusual</h2>
+    <Section
+      title="How unusual"
+      aside={<Link to="/about#unusual-filings">How it works</Link>}
+    >
       <p>
         {score.unusual && <strong>Unusual for {filing.ticker}. </strong>}
         {score.reason}
       </p>
       <p className="muted">
         From a model of each company&apos;s filing history. It describes the
-        filing&apos;s type and timing, not whether its news is good or bad.{' '}
-        <Link to="/about#unusual-filings">How it works</Link>
+        filing&apos;s type and timing, not whether its news is good or bad.
       </p>
-    </section>
+    </Section>
   )
 }
 
@@ -212,8 +214,7 @@ function InvestorCall({
 }) {
   const url = call.webcast_url
   return (
-    <section>
-      <h2>{call.kind}</h2>
+    <Section title={call.kind}>
       <p>
         {call.starts_at ? (
           <time dateTime={call.starts_at}>
@@ -235,7 +236,7 @@ function InvestorCall({
         As announced in the filing. The call itself, questions and answers
         included, is on the company's website, not in the filing.
       </p>
-    </section>
+    </Section>
   )
 }
 
@@ -251,11 +252,10 @@ function Summary({ filing }: { filing: FilingDetail }) {
   const unverified = summary.ungrounded_numbers ?? []
   const unknownNames = summary.ungrounded_names ?? []
   return (
-    <section>
-      <h2>Summary</h2>
-      <p>{summary.summary}</p>
+    <Section title="Summary">
+      <p className={styles.summary}>{summary.summary}</p>
       {summary.key_points.length > 0 && (
-        <ul>
+        <ul className={styles.points}>
           {summary.key_points.map((point) => (
             <li key={point}>{point}</li>
           ))}
@@ -278,7 +278,7 @@ function Summary({ filing }: { filing: FilingDetail }) {
           ? "Written from the filing's structured data."
           : `Summarized by an AI model (${summary.model}), so it may contain errors.`}
       </p>
-    </section>
+    </Section>
   )
 }
 
@@ -297,8 +297,7 @@ function Form4Section({
     form4.issuer_name
   )
   return (
-    <section>
-      <h2>Insider trade</h2>
+    <Section title="Insider trade">
       <dl className={styles.details}>
         <dt>Stock traded</dt>
         <dd>
@@ -345,6 +344,6 @@ function Form4Section({
           <Form4Transactions transactions={form4.transactions} />
         </>
       )}
-    </section>
+    </Section>
   )
 }

@@ -7,6 +7,9 @@ import { formatDate, formatDayOf } from '../lib/format'
 import { DataTable } from './DataTable'
 import styles from './DataTable.module.css'
 import { DirectionArrow } from './DirectionArrow'
+import { Section } from './Section'
+import { barScale } from '../lib/barScale'
+import { ShareBar } from './ShareBar'
 
 const count = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 
@@ -34,49 +37,40 @@ export function FilingForecasts({ ticker }: { ticker: string }) {
   const under = sorted.length - likelier.length
   const rows = showAll ? sorted : likelier
   const checked = sorted.find((forecast) => forecast.checked)?.checked
+  const scale = barScale(
+    rows.flatMap((forecast) => [forecast.chance, forecast.all_companies]),
+  )
+  const since = data.compared_with && (
+    <time dateTime={data.compared_with}>{formatDate(data.compared_with)}</time>
+  )
   return (
-    <section aria-labelledby="filing-forecasts">
-      <h2 id="filing-forecasts">Rare filings in the next {days} days</h2>
-      <p className="muted">
-        What the timeline model makes of {ticker}'s filings so far, as of{' '}
-        <time dateTime={data.made_at}>{formatDayOf(data.made_at)}</time>. These
-        describe filings, not what {ticker} does or will do, and aren't
-        investment advice. <Link to="/about#forecasts">How these are made</Link>
-      </p>
+    <Section
+      id="filing-forecasts"
+      title={`Rare filings in the next ${days} days`}
+      aside={<Link to="/about#forecasts">How these are made</Link>}
+    >
       <p>
         How often filing timelines like {ticker}'s were followed within {days}{' '}
-        days by at least one filing of each kind, beside how often all
-        companies' {days}-day stretches had one
-        {industry && (
-          <>, and those of companies in its industry group ({industry})</>
-        )}
-        .
-      </p>
-      {data.compared_with && (
-        <p>
-          {sorted.some(moved) ? (
+        days by at least one filing of each kind. The line on each bar is how
+        often all companies' {days}-day stretches had one.
+        {since &&
+          (sorted.some(moved) ? (
             <>
-              ▲ and ▼ mark chances that rose or fell clearly since{' '}
-              <time dateTime={data.compared_with}>
-                {formatDate(data.compared_with)}
-              </time>
-              , about a month before, and by more than other companies&apos;
-              did.
+              {' '}
+              ▲ and ▼ mark chances that rose or fell clearly since {since},
+              about a month before, and by more than other companies&apos; did.
             </>
           ) : (
             <>
-              None of these chances rose or fell clearly since{' '}
-              <time dateTime={data.compared_with}>
-                {formatDate(data.compared_with)}
-              </time>
-              , about a month before.
+              {' '}
+              None of these chances rose or fell clearly since {since}, about a
+              month before.
             </>
-          )}
-        </p>
-      )}
+          ))}
+      </p>
       {rows.length > 0 && (
         <DataTable
-          caption={`Rare filings in the next ${days} days: timelines like ${ticker}'s, the shares for all companies${industry ? ' and its industry group' : ''}, and the check`}
+          caption={`Rare filings in the next ${days} days: timelines like ${ticker}'s, and the shares for all companies${industry ? ' and its industry group' : ''}`}
         >
           <thead role="rowgroup">
             <tr role="row">
@@ -94,12 +88,6 @@ export function FilingForecasts({ ticker }: { ticker: string }) {
                   Industry group
                 </th>
               )}
-              <th scope="col" role="columnheader" className={styles.number}>
-                Expected in the check
-              </th>
-              <th scope="col" role="columnheader" className={styles.number}>
-                Came
-              </th>
             </tr>
           </thead>
           <tbody role="rowgroup">
@@ -109,6 +97,7 @@ export function FilingForecasts({ ticker }: { ticker: string }) {
                 forecast={forecast}
                 ticker={ticker}
                 industry={industry !== null}
+                scale={scale}
               />
             ))}
           </tbody>
@@ -127,20 +116,81 @@ export function FilingForecasts({ ticker }: { ticker: string }) {
         </p>
       )}
       {checked && rows.length > 0 && (
-        <p className={styles.note}>
-          The check: {count.format(checked.forecasts)} forecasts for all
-          companies
-          {checked.since && checked.until && (
-            <>
-              {' '}
-              from {formatDate(checked.since)} to {formatDate(checked.until)}
-            </>
-          )}
-          , years the model never saw. &ldquo;Expected&rdquo; is how many such
-          filings they added up to, and &ldquo;came&rdquo; how many did.
-        </p>
+        <details>
+          <summary>How such forecasts did on years the model never saw</summary>
+          <p className={styles.note}>
+            The check: {count.format(checked.forecasts)} forecasts for all
+            companies
+            {checked.since && checked.until && (
+              <>
+                {' '}
+                from {formatDate(checked.since)} to {formatDate(checked.until)}
+              </>
+            )}
+            . &ldquo;Expected&rdquo; is how many such filings they added up to,
+            and &ldquo;came&rdquo; how many did.
+          </p>
+          <DataTable caption="Filings the forecasts expected in the check, and how many came">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  Filings
+                </th>
+                <th scope="col" role="columnheader" className={styles.number}>
+                  Expected
+                </th>
+                <th scope="col" role="columnheader" className={styles.number}>
+                  Came
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              {rows.map((forecast) => (
+                <tr role="row" key={forecast.type}>
+                  <th scope="row" role="rowheader">
+                    <FilingKind filings={forecast.filings} />
+                  </th>
+                  <td
+                    role="cell"
+                    className={styles.number}
+                    data-label="Expected"
+                  >
+                    {forecast.checked
+                      ? count.format(forecast.checked.expected)
+                      : NONE}
+                  </td>
+                  <td role="cell" className={styles.number} data-label="Came">
+                    {forecast.checked
+                      ? count.format(forecast.checked.observed)
+                      : NONE}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </details>
       )}
-    </section>
+      <p className={styles.note}>
+        What the timeline model makes of {ticker}'s filings so far, as of{' '}
+        <time dateTime={data.made_at}>{formatDayOf(data.made_at)}</time>
+        {industry && <>; its industry group is {industry}</>}. These describe
+        filings, not what {ticker} does or will do, and aren't investment
+        advice.
+      </p>
+    </Section>
+  )
+}
+
+const NONE = '—'
+
+/** "8-Ks reporting item 1.02 (Termination of ...)": what's in brackets on a quieter line. */
+function FilingKind({ filings }: { filings: string }) {
+  const [, name, detail] = /^(.*?)(?: \((.*)\))?$/.exec(filings) ?? []
+  return (
+    <span>
+      {(name ?? filings).charAt(0).toUpperCase() + (name ?? filings).slice(1)}
+      {detail && <span className={styles.detail}> {detail}</span>}
+    </span>
   )
 }
 
@@ -186,39 +236,36 @@ function Row({
   forecast,
   ticker,
   industry,
+  scale,
 }: {
   forecast: FilingForecast
   ticker: string
   industry: boolean
+  scale: number
 }) {
-  const { checked } = forecast
-  const none = '—'
   return (
     <tr role="row">
       <th scope="row" role="rowheader">
-        {forecast.filings.charAt(0).toUpperCase() + forecast.filings.slice(1)}
+        <FilingKind filings={forecast.filings} />
       </th>
       <td role="cell" className={styles.number} data-label={`Like ${ticker}'s`}>
-        <Chance forecast={forecast} />
+        <ShareBar
+          share={forecast.chance}
+          usual={forecast.all_companies}
+          scale={scale}
+          title={`Like ${ticker}'s: ${forecast.chance_text}. All companies: ${forecast.all_companies_text ?? NONE}.`}
+        >
+          <Chance forecast={forecast} />
+        </ShareBar>
       </td>
       <td role="cell" className={styles.number} data-label="All companies">
-        {forecast.all_companies_text ?? none}
+        {forecast.all_companies_text ?? NONE}
       </td>
       {industry && (
         <td role="cell" className={styles.number} data-label="Industry group">
-          {forecast.industry_text ?? none}
+          {forecast.industry_text ?? NONE}
         </td>
       )}
-      <td
-        role="cell"
-        className={styles.number}
-        data-label="Expected in the check"
-      >
-        {checked ? count.format(checked.expected) : none}
-      </td>
-      <td role="cell" className={styles.number} data-label="Came">
-        {checked ? count.format(checked.observed) : none}
-      </td>
     </tr>
   )
 }

@@ -121,11 +121,14 @@ export function AboutPage() {
         Only clear differences are listed: at least twice the usual odds (or
         half), more than the same companies&apos; own habits explain, and found
         in two separate periods. Often nothing stands out. That is the case for
-        insider gifts and awards, and the page says so. An 8-K that reports a
-        bankruptcy, a change in control, or a delisting notice is counted as
-        that, whatever else it reports. A company counts as large for three
-        years after a kind of registration open only to companies with about
-        $700 million or more of stock in public hands.
+        insider gifts and awards, and the page says so. In lists, ▲ marks the
+        filings of a kind that some other filing followed in at least 10% of
+        cases, and the <Link to="/?unusual=1&followed=1">latest filings</Link>{' '}
+        can be kept to those. An 8-K that reports a bankruptcy, a change in
+        control, or a delisting notice is counted as that, whatever else it
+        reports. A company counts as large for three years after a kind of
+        registration open only to companies with about $700 million or more of
+        stock in public hands.
       </p>
       <p>
         These are counts of past filings by many companies, not a forecast for

@@ -13,11 +13,19 @@ export type FilingFilters = {
   item?: string
   /** Only the filings the timeline model found unusual for their company. */
   unusual?: boolean
+  /** Only unusual ones of a kind often followed by some other filing: those marked with ▲. */
+  followed?: boolean
 }
 
-export const filingsQuery = ({ formType, cik, item, unusual }: FilingFilters) =>
+export const filingsQuery = ({
+  formType,
+  cik,
+  item,
+  unusual,
+  followed,
+}: FilingFilters) =>
   infiniteQueryOptions({
-    queryKey: ['filings', { formType, cik, item, unusual }],
+    queryKey: ['filings', { formType, cik, item, unusual, followed }],
     queryFn: ({ pageParam }) =>
       unwrap(
         api.GET('/filings', {
@@ -27,6 +35,7 @@ export const filingsQuery = ({ formType, cik, item, unusual }: FilingFilters) =>
               cik,
               item,
               unusual: unusual || undefined,
+              followed: followed || undefined,
               cursor: pageParam,
               limit: PAGE_SIZE,
             },

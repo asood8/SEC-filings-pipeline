@@ -54,7 +54,7 @@ describe('CompanyPage', () => {
         'No insider purchases or sales of AAPL stock reported in the last 90 days.',
       ),
     ).toBeInTheDocument()
-    expect(screen.queryByText('Next call:')).not.toBeInTheDocument() // none announced
+    expect(screen.queryByText('Next call')).not.toBeInTheDocument() // none announced
   })
 
   it('shows the next announced call with its calendar feed', async () => {
@@ -80,9 +80,11 @@ describe('CompanyPage', () => {
     })
     renderRoute('/companies/AAPL')
 
-    const line = (await screen.findByText('Next call:')).closest('p')!
+    const line = (
+      await screen.findByRole('heading', { name: 'Next call' })
+    ).closest('section')!
     expect(line).toHaveTextContent(
-      'Next call: Earnings call, Oct 29, 2026, 5:00 PM ET · Webcast',
+      'Next callEarnings call, Oct 29, 2026, 5:00 PM ET · Webcast',
     )
     expect(
       within(line).getByRole('link', { name: 'Announcement' }),
@@ -327,40 +329,45 @@ describe('CompanyPage', () => {
     ).closest('section')!
     const shown = within(section)
     expect(section).toHaveTextContent(
-      "How often filing timelines like AAPL's were followed within 90 days by at least one filing of each kind, beside how often all companies' 90-day stretches had one, and those of companies in its industry group (Industrial and commercial machinery and computer equipment).",
+      "How often filing timelines like AAPL's were followed within 90 days by at least one filing of each kind. The line on each bar is how often all companies' 90-day stretches had one.",
     )
+    expect(section).toHaveTextContent(
+      'its industry group is Industrial and commercial machinery and computer equipment.',
+    )
+    const table = shown.getByRole('table', { name: /^Rare filings/ })
     expect(
-      shown.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual([
-      'Filings',
-      "Like AAPL's",
-      'All companies',
-      'Industry group',
-      'Expected in the check',
-      'Came',
-    ])
-    const body = () => shown.getAllByRole('rowgroup')[1]
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Filings', "Like AAPL's", 'All companies', 'Industry group'])
+    const body = () => within(table).getAllByRole('rowgroup')[1]
     expect(within(body()).getAllByRole('row').map(rowText)).toEqual([
       [
-        'Notices of exempt solicitation, usually from shareholders (PX14A6G)',
+        'Notices of exempt solicitation, usually from shareholders PX14A6G',
         '26%',
         'under 1%',
         '—',
+      ],
+      ['Notices that an annual report will be late NT 10-K', '4%', '3%', '1%'],
+    ])
+    // How such forecasts did, folded away.
+    const check = shown.getByRole('table', {
+      name: /in the check/,
+      hidden: true,
+    })
+    expect(
+      within(check).getAllByRole('row', { hidden: true }).slice(1).map(rowText),
+    ).toEqual([
+      [
+        'Notices of exempt solicitation, usually from shareholders PX14A6G',
         '539',
         '419',
       ],
-      [
-        'Notices that an annual report will be late (NT 10-K)',
-        '4%',
-        '3%',
-        '1%',
-        '399',
-        '410',
-      ],
+      ['Notices that an annual report will be late NT 10-K', '399', '410'],
     ])
     expect(section).toHaveTextContent('The other kind of filing: under 1%.')
     expect(section).toHaveTextContent(
-      'The check: 50,000 forecasts for all companies from Jan 1, 2024 to Jul 1, 2026, years the model never saw.',
+      'The check: 50,000 forecasts for all companies from Jan 1, 2024 to Jul 1, 2026.',
     )
     expect(section).toHaveTextContent("aren't investment advice")
     expect(

@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import type { Company } from '../api/client'
 import { watchlistQuery } from '../api/queries'
 import { ErrorMessage, Loading } from '../components/QueryStatus'
+import { Section } from '../components/Section'
 import styles from './CompaniesPage.module.css'
 import { usePageTitle } from '../lib/usePageTitle'
 
@@ -25,7 +27,7 @@ export function CompaniesPage() {
   return (
     <>
       <h1>Companies</h1>
-      <p className="muted">
+      <p className="lede">
         The watchlist: every new filing from these companies is collected and
         summarized. Missing one? <Link to="/suggest">Suggest a company</Link>.
       </p>
@@ -35,6 +37,7 @@ export function CompaniesPage() {
         </label>
         <input
           id="company-filter"
+          className={styles.filter}
           type="search"
           placeholder="Filter by name, ticker, or industry"
           value={filter}
@@ -47,6 +50,15 @@ export function CompaniesPage() {
           ? `${companies.length} of ${query.data.items.length} companies match.`
           : ''}
       </p>
+      {!needle && companies.length > 0 && (
+        <nav aria-label="Letters" className={styles.letters}>
+          {letters(companies).map(([letter]) => (
+            <Link key={letter} to={`#letter-${letter}`}>
+              {letter}
+            </Link>
+          ))}
+        </nav>
+      )}
       {query.isPending ? (
         <Loading />
       ) : query.isError ? (
@@ -66,23 +78,42 @@ export function CompaniesPage() {
           .
         </p>
       ) : (
-        <ul className={styles.grid}>
-          {companies.map((company) => (
-            <li key={company.cik}>
-              <Link to={`/companies/${company.ticker}`} className={styles.card}>
-                <span className={styles.ticker}>{company.ticker}</span>
-                <span>{company.name}</span>
-                {company.exchange && (
-                  <span className="muted">{company.exchange}</span>
-                )}
-                {company.industry && (
-                  <span className="muted">{company.industry}</span>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        letters(companies).map(([letter, group]) => (
+          <Section key={letter} title={letter} id={`letter-${letter}`}>
+            <ul className={styles.list}>
+              {group.map((company) => (
+                <li key={company.cik}>
+                  <Link
+                    to={`/companies/${company.ticker}`}
+                    className={styles.company}
+                  >
+                    <span className={styles.ticker}>{company.ticker}</span>
+                    <span className={styles.name}>
+                      {company.name}
+                      {company.industry && (
+                        <span className={styles.industry}>
+                          {' '}
+                          {company.industry}
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ))
       )}
     </>
   )
+}
+
+/** The companies under their tickers' first letters, in the order given. */
+function letters(companies: Company[]): [string, Company[]][] {
+  const groups = new Map<string, Company[]>()
+  for (const company of companies) {
+    const letter = company.ticker.charAt(0)
+    groups.set(letter, [...(groups.get(letter) ?? []), company])
+  }
+  return [...groups]
 }

@@ -1,47 +1,107 @@
+/* The choices above a list, on one line when they fit. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  margin: 2rem 0 1.5rem;
+}
+
+/* One choice of several: joined segments. */
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0 0 0.5rem;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 
 .filter {
-  display: flex;
-  gap: 0.35rem;
-  align-items: center;
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  position: relative;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--control-border);
+  font-size: 0.9375rem;
+  font-weight: 550;
   cursor: pointer;
 }
 
+.filter:first-of-type {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.filter:last-of-type {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.filter + .filter {
+  margin-left: -1px;
+}
+
+.filter:hover {
+  background: var(--surface);
+}
+
 .filter:has(input:checked) {
+  z-index: 1;
   border-color: var(--accent);
   background: var(--accent-soft);
+  color: var(--accent);
 }
 
+/* The whole segment is the control: its radio button is there for keyboards and screen
+ * readers, not to be seen. */
 .filter input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
-/* The ring goes around the whole pill, not just the small radio button inside it. */
 .filter:has(input:focus-visible) {
+  z-index: 2;
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-.filter input:focus-visible {
-  outline: none;
-}
-
 .item select {
   max-width: 100%;
+  font-size: 0.9375rem;
 }
 
 .unusual {
   display: inline-flex;
-  gap: 0.35rem;
+  gap: 0.5rem;
   align-items: center;
+  font-size: 0.9375rem;
+}
+
+.unusual input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.what {
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.feed {
+  max-width: none;
+  margin: 2.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 40rem) {
+  .filter {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.875rem;
+  }
 }

@@ -129,6 +129,7 @@ export function SearchPage() {
           maxLength={200}
           aria-describedby="search-help"
         />
+        <button type="submit">Search</button>
         <label className={styles.field}>
           Match
           <select
@@ -175,9 +176,8 @@ export function SearchPage() {
             ))}
           </select>
         </label>
-        <button type="submit">Search</button>
       </form>
-      <p id="search-help" className="muted">
+      <p id="search-help" className={styles.help}>
         “Exact words” understands <code>"quoted phrases"</code>, <code>OR</code>
         , and <code>-excluded</code> words. “Similar meaning” finds related
         wording, so “leadership change” finds CEO appointments.
@@ -191,7 +191,7 @@ export function SearchPage() {
       {q && query.isError ? (
         <ErrorMessage error={query.error} />
       ) : q && query.data ? (
-        <section aria-label="Results">
+        <section aria-label="Results" className={styles.results}>
           {company && (
             <p>
               Company:{' '}

@@ -170,9 +170,7 @@ describe('SearchPage', () => {
         items: [],
       }),
     })
-    renderRoute('/search?q=buyback')
-    expect(await screen.findByLabelText('Search for')).toHaveValue('buyback')
-
+    renderRoute('/about')
     const header = screen.getByRole('search')
     await userEvent.type(
       within(header).getByLabelText('Search filings'),
@@ -182,5 +180,7 @@ describe('SearchPage', () => {
       await screen.findByText('No filings match “dividend”.'),
     ).toBeVisible()
     expect(screen.getByLabelText('Search for')).toHaveValue('dividend')
+    // The page has its own box now, so the header's is gone.
+    expect(screen.queryByRole('search')).not.toBeInTheDocument()
   })
 })

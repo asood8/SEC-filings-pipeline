@@ -124,9 +124,7 @@ describe('AlertsPage', () => {
     })
     renderRoute('/alerts?ticker=msft')
 
-    const form = (
-      await screen.findByRole('heading', { name: 'Add alerts' })
-    ).closest('form')!
+    const form = await screen.findByRole('form', { name: 'Add alerts' })
     const msft = await within(form).findByRole('checkbox', { name: /MSFT/ })
     expect(msft).toBeChecked() // preselected from the company page
     await userEvent.click(within(form).getByRole('checkbox', { name: /AAPL/ }))
@@ -202,9 +200,7 @@ describe('AlertsPage', () => {
     })
     renderRoute('/alerts')
 
-    const form = (
-      await screen.findByRole('heading', { name: 'Add alerts' })
-    ).closest('form')!
+    const form = await screen.findByRole('form', { name: 'Add alerts' })
     await userEvent.type(
       within(form).getByLabelText('Only filings mentioning (optional)'),
       'buyback',
@@ -267,9 +263,7 @@ describe('AlertsPage', () => {
     })
     renderRoute('/alerts')
 
-    const form = (
-      await screen.findByRole('heading', { name: 'Add alerts' })
-    ).closest('form')!
+    const form = await screen.findByRole('form', { name: 'Add alerts' })
     const preview = within(form).getByRole('button', {
       name: 'Preview the last 90 days',
     })
@@ -337,9 +331,7 @@ describe('AlertsPage', () => {
     })
     renderRoute('/alerts')
 
-    const form = (
-      await screen.findByRole('heading', { name: 'Add alerts' })
-    ).closest('form')!
+    const form = await screen.findByRole('form', { name: 'Add alerts' })
     const button = within(form).getByRole('button', {
       name: 'Preview the last 90 days',
     })
@@ -399,9 +391,7 @@ describe('AlertsPage', () => {
       }),
     })
     renderRoute('/alerts')
-    const form = (
-      await screen.findByRole('heading', { name: 'Add alerts' })
-    ).closest('form')!
+    const form = await screen.findByRole('form', { name: 'Add alerts' })
     await userEvent.click(
       await within(form).findByRole('checkbox', { name: /AAPL/ }),
     )
@@ -429,9 +419,7 @@ describe('AlertsPage', () => {
     })
     renderRoute('/alerts')
 
-    const form = (
-      await screen.findByRole('heading', { name: 'Add alerts' })
-    ).closest('form')!
+    const form = await screen.findByRole('form', { name: 'Add alerts' })
     expect(
       await within(form).findByRole('checkbox', { name: /AAPL/ }),
     ).toBeVisible()
@@ -455,9 +443,7 @@ describe('AlertsPage', () => {
     })
     renderRoute('/alerts')
 
-    const form = (
-      await screen.findByRole('heading', { name: 'Add alerts' })
-    ).closest('form')!
+    const form = await screen.findByRole('form', { name: 'Add alerts' })
     const submit = within(form).getByRole('button', {
       name: /Choose what to follow/,
     })

@@ -6,6 +6,7 @@ import { DataTable } from '../components/DataTable'
 import table from '../components/DataTable.module.css'
 import { OwnerNames } from '../components/OwnerNames'
 import { ErrorMessage, Loading } from '../components/QueryStatus'
+import { Section } from '../components/Section'
 import {
   formatDate,
   formatHoldingChange,
@@ -58,12 +59,12 @@ export function InsiderTradesPage() {
   return (
     <>
       <h1>Insider trades</h1>
-      <p className="muted">
+      <p className="lede">
         The largest recent purchases and sales of company stock by insiders
         (officers, directors, and major shareholders), from the Form 4s
         collected for the watchlist.
       </p>
-      <div className={styles.controls}>
+      <div className={filters.controls}>
         <fieldset className={filters.filters}>
           <legend className="visually-hidden">Trades</legend>
           {SIDES.map((option) => (
@@ -94,7 +95,7 @@ export function InsiderTradesPage() {
             </label>
           ))}
         </fieldset>
-        <label className={filters.filter}>
+        <label className={filters.unusual}>
           <input
             type="checkbox"
             checked={hidePlans}
@@ -103,16 +104,6 @@ export function InsiderTradesPage() {
           Leave out 10b5-1 plan trades
         </label>
       </div>
-      <p className={table.note}>
-        Only open-market (or private) purchases and sales of a company's stock
-        count. Awards, option exercises, shares withheld for taxes, and gifts
-        are left out: they aren't decisions to buy or sell. A 10b5-1 plan is a
-        trading plan the insider set up in advance, which then trades on its own
-        schedule, so its trades say less about what the insider thinks now.
-        Holdings counts shares held in the insider's own name; trades through
-        trusts or family members show {NONE}.
-      </p>
-
       {query.isPending ? (
         <Loading label="Loading insider trades…" />
       ) : query.isError ? (
@@ -145,16 +136,13 @@ export function InsiderTradesPage() {
                   Holdings
                 </th>
                 <th scope="col" role="columnheader" className={table.number}>
-                  Average price
-                </th>
-                <th scope="col" role="columnheader" className={table.number}>
                   Traded
                 </th>
                 <th scope="col" role="columnheader">
                   10b5-1 plan
                 </th>
                 <th scope="col" role="columnheader">
-                  Filing
+                  Filed
                 </th>
               </tr>
             </thead>
@@ -172,6 +160,17 @@ export function InsiderTradesPage() {
           )}
         </>
       )}
+      <Section title="What counts here">
+        <p className="muted">
+          Only open-market (or private) purchases and sales of a company's stock
+          count. Awards, option exercises, shares withheld for taxes, and gifts
+          are left out: they aren't decisions to buy or sell. A 10b5-1 plan is a
+          trading plan the insider set up in advance, which then trades on its
+          own schedule, so its trades say less about what the insider thinks
+          now. Holdings counts shares held in the insider's own name; trades
+          through trusts or family members show {NONE}.
+        </p>
+      </Section>
     </>
   )
 }
@@ -184,7 +183,12 @@ function Row({ trade }: { trade: InsiderTrade }) {
         <span>
           {issuer.ticker ? (
             <>
-              <Link to={`/companies/${issuer.ticker}`}>{issuer.ticker}</Link>{' '}
+              <Link
+                to={`/companies/${issuer.ticker}`}
+                className={styles.ticker}
+              >
+                {issuer.ticker}
+              </Link>{' '}
               <span className={table.detail}>{issuer.name}</span>
             </>
           ) : (
@@ -194,7 +198,7 @@ function Row({ trade }: { trade: InsiderTrade }) {
       </th>
       <td role="cell" data-label="Insider">
         <span>
-          <OwnerNames owners={trade.reporting_owners} />
+          <OwnerNames owners={trade.reporting_owners} most={2} />
         </span>
       </td>
       <td role="cell" data-label="Value" className={table.number}>
@@ -203,14 +207,13 @@ function Row({ trade }: { trade: InsiderTrade }) {
           {trade.unpriced_shares > 0 && '*'}{' '}
           <span className={table.detail}>
             {formatShares(trade.shares)} shares
+            {trade.average_price !== null &&
+              ` at ${formatMoney(trade.average_price)}`}
           </span>
         </span>
       </td>
       <td role="cell" data-label="Holdings" className={table.number}>
         <Holdings trade={trade} />
-      </td>
-      <td role="cell" data-label="Average price" className={table.number}>
-        {trade.average_price !== null ? formatMoney(trade.average_price) : NONE}
       </td>
       <td role="cell" data-label="Traded" className={table.number}>
         <time dateTime={trade.transaction_date}>
@@ -224,9 +227,9 @@ function Row({ trade }: { trade: InsiderTrade }) {
             ? 'Yes'
             : 'No'}
       </td>
-      <td role="cell" data-label="Filing">
+      <td role="cell" data-label="Filed" className={styles.filed}>
         <Link to={`/filings/${trade.accession_no}`}>
-          Filed {formatDate(trade.filed_at)}{' '}
+          {formatDate(trade.filed_at)}{' '}
           {/* Which filing the link opens, for a list of links out of context. */}
           <span className="visually-hidden">
             ({issuer.ticker ?? issuer.name} Form 4)

@@ -10,12 +10,12 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .table th,
 .table td {
-  padding: 0.45rem 0.5rem;
+  padding: 0.6rem 0.75rem;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
@@ -26,21 +26,34 @@
   padding-left: 0;
 }
 
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table tfoot tr:first-child > * {
+  border-top: 1px solid var(--border);
+}
+
 /* Row headers read as ordinary cells on wide screens. */
 .table tbody th {
   font-weight: normal;
 }
 
 .table thead th {
+  padding-top: 0;
   color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.8125rem;
+  font-weight: 550;
   white-space: nowrap;
 }
 
 .table .number {
   text-align: right;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 

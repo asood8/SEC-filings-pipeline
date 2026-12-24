@@ -4,7 +4,13 @@ import { API_BASE_URL, type UpcomingCall } from '../api/client'
 import { callSummariesQuery, callsQuery } from '../api/queries'
 import { ExternalLink } from '../components/ExternalLink'
 import { ErrorMessage, Loading } from '../components/QueryStatus'
-import { formatDate, formatEasternClock, formatWeekday } from '../lib/format'
+import { Section } from '../components/Section'
+import {
+  formatDate,
+  formatDayAndMonth,
+  formatEasternClock,
+  formatWeekdayName,
+} from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import styles from './CallsPage.module.css'
 
@@ -28,36 +34,37 @@ export function CallsPage() {
   return (
     <>
       <h1>Upcoming calls</h1>
-      <p>
+      <p className="lede">
         Earnings calls, Q&amp;A sessions, and investor days that watchlist
         companies announced in their 8-Ks, for the next {DAYS} days. Times are
         US Eastern. The calls themselves are on the companies' websites.
       </p>
-      <p>
-        <ExternalLink href={feed}>Calendar feed</ExternalLink>{' '}
-        <span className="muted">
-          Subscribe once and every announced call appears in your calendar: in
-          Google Calendar, Other calendars, From URL, and paste {feed}
-        </span>
+      <p className={styles.feed}>
+        <ExternalLink href={feed}>Calendar feed</ExternalLink> Subscribe once
+        and every announced call appears in your calendar: in Google Calendar,
+        Other calendars, From URL, and paste {feed}
       </p>
       {query.isPending ? (
         <Loading />
       ) : query.isError ? (
         <ErrorMessage error={query.error} />
       ) : query.data.items.length === 0 ? (
-        <p className="notice">No calls announced for the next {DAYS} days.</p>
+        <p className={styles.none}>
+          No calls announced for the next {DAYS} days.
+        </p>
       ) : (
         byDay(query.data.items).map(([day, calls]) => (
-          <section key={day} className={styles.day}>
-            <h2>
-              <time dateTime={day}>{formatWeekday(day)}</time>
-            </h2>
+          <Section
+            key={day}
+            title={<time dateTime={day}>{formatDayAndMonth(day)}</time>}
+            aside={<span className="muted">{formatWeekdayName(day)}</span>}
+          >
             <ul className={styles.calls}>
               {calls.map((call) => (
                 <Call key={`${call.ticker}-${call.day}`} call={call} />
               ))}
             </ul>
-          </section>
+          </Section>
         ))
       )}
       <RecentQA />
@@ -74,28 +81,30 @@ function RecentQA() {
   if (query.isError) return <ErrorMessage error={query.error} />
   if (!query.data?.items.length) return null
   return (
-    <section className={styles.day}>
-      <h2>Recent earnings call Q&amp;A</h2>
+    <Section
+      title="Recent earnings call Q&A"
+      aside={<span className="muted">Automated summaries</span>}
+    >
       <p className="muted">
-        Automated summaries of what analysts asked and management answered, from
-        the transcripts some companies publish on their own sites.
+        What analysts asked and management answered, from the transcripts some
+        companies publish on their own sites.
       </p>
       <ul className={styles.calls}>
         {query.data.items.map((call) => (
-          <li key={call.id} className={styles.call}>
-            <span className={styles.time}>
-              <time dateTime={call.call_date}>
-                {formatDate(call.call_date)}
-              </time>
-            </span>
-            <Link to={`/companies/${call.ticker}`}>
-              <strong>{call.ticker}</strong>
+          <li key={call.id} className={styles.recent}>
+            <Link to={`/companies/${call.ticker}`} className={styles.ticker}>
+              {call.ticker}
             </Link>
-            <Link to={`/calls/qa/${call.id}`}>{call.headline}</Link>
+            <Link to={`/calls/qa/${call.id}`} className={styles.headline}>
+              {call.headline}
+            </Link>
+            <time dateTime={call.call_date} className={styles.date}>
+              {formatDate(call.call_date)}
+            </time>
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   )
 }
 
@@ -111,16 +120,18 @@ function Call({ call }: { call: UpcomingCall }) {
           <span className="muted">Time not given</span>
         )}
       </span>
-      <Link to={`/companies/${call.ticker}`}>
-        <strong>{call.ticker}</strong>
+      <Link to={`/companies/${call.ticker}`} className={styles.ticker}>
+        {call.ticker}
       </Link>
-      <span>
+      <span className={styles.what}>
         {call.company_name}: {call.kind}
       </span>
-      {call.webcast_url && /^https?:\/\//.test(call.webcast_url) && (
-        <ExternalLink href={call.webcast_url}>Webcast</ExternalLink>
-      )}
-      <Link to={`/filings/${call.accession_no}`}>Filing</Link>
+      <span className={styles.links}>
+        {call.webcast_url && /^https?:\/\//.test(call.webcast_url) && (
+          <ExternalLink href={call.webcast_url}>Webcast</ExternalLink>
+        )}
+        <Link to={`/filings/${call.accession_no}`}>Filing</Link>
+      </span>
     </li>
   )
 }

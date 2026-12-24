@@ -8,7 +8,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
 from filings_api.routes import filings
-from filings_common.db import Filing, Form4Filing, Form4Transaction, session_factory
+from filings_common.db import (
+    Filing,
+    Form4Filing,
+    Form4Transaction,
+    Form8KFiling,
+    session_factory,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -384,11 +390,52 @@ def test_scores_are_worded_when_read(
         "Directors; Appointment of Certain Officers; Compensatory Arrangements of Certain "
         "Officers): at that moment the model expected less than one a century, more unusual "
         "than any of the company's 127 filings before.",
+        "follows": score["follows"],  # test_an_unusual_filing_says_what_tends_to_follow
     }
     items = client.get("/filings").json()["items"]
     listed = {f["accession_no"]: f["timeline_score"] for f in items}
     assert listed[ids.apple_8k] == score
     assert listed[ids.msft_8k] is None  # not scored
+
+
+def test_an_unusual_filing_says_what_tends_to_follow(
+    client: TestClient, ids: Any, add_score: Callable[..., None]
+) -> None:
+    add_score(ids.apple_8k, 1.0, token="8-K 5.04")
+    add_score(ids.msft_8k, 0.5, token="8-K 5.04")  # not unusual: nothing to explain
+    add_score(ids.form4, 1.0, token="4 gift")
+    scores = {
+        f["accession_no"]: f["timeline_score"] for f in client.get("/filings").json()["items"]
+    }
+    found = scores[ids.apple_8k]["follows"]
+    assert found["filings"].startswith("8-Ks reporting item 5.04 (")
+    assert (found["since"], found["until"], found["horizon_days"]) == (
+        "2006-01-01",
+        "2024-01-01",
+        90,
+    )
+    deal = found["kinds"][0]
+    assert deal["filing"] == "an 8-K on a completed acquisition or sale (item 2.01)"
+    assert (deal["direction"], deal["share_text"], deal["usual_text"]) == ("more", "24%", "5%")
+    assert deal["share"] > deal["usual"]
+    assert scores[ids.msft_8k]["follows"] is None
+    assert scores[ids.form4]["follows"]["kinds"] == []  # counted, and nothing stood out
+
+
+def test_what_follows_goes_by_a_decisive_item(
+    client: TestClient, ids: Any, add_score: Callable[..., None], seeded: Engine
+) -> None:
+    """An 8-K on a completed acquisition by the company that was bought, not its buyer."""
+    with seeded.begin() as connection:
+        connection.execute(
+            sa.update(Form8KFiling)
+            .where(Form8KFiling.accession_no == ids.apple_8k)
+            .values(items=["2.01", "5.01", "9.01"])
+        )
+    add_score(ids.apple_8k, 1.0, token="8-K 2.01")
+    found = client.get(f"/filings/{ids.apple_8k}").json()["timeline_score"]
+    assert found["event"] == "8-K 2.01"
+    assert found["follows"]["filings"].startswith("8-Ks reporting item 5.01 (")
 
 
 def test_a_score_without_a_percentile_isnt_shown(

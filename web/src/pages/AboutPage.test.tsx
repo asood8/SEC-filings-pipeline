@@ -21,6 +21,7 @@ describe('AboutPage', () => {
       'How fresh it is',
       'How summaries are written',
       'Unusual filings',
+      'What comes after unusual filings',
       'Forecasts of rare filings',
       'Limits',
     ])
@@ -38,6 +39,13 @@ describe('AboutPage', () => {
       screen.getByText(/the top 1% for 8-Ks, the top\s+5% for Form 4s/),
     ).toBeInTheDocument()
     expect(screen.getByText(/isn.t necessarily bad news/)).toBeInTheDocument()
+    // The filing pages link this explanation by its id.
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'What comes after unusual filings',
+      }),
+    ).toHaveAttribute('id', 'what-follows')
     // The company pages link the forecasts' explanation by its id.
     expect(
       screen.getByRole('heading', {

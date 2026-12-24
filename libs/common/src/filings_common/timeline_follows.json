@@ -1,0 +1,676 @@
+{
+ "method_version": 1,
+ "horizon_days": 90.0,
+ "since": "2006-01-01",
+ "until": "2024-01-01",
+ "checked_since": "2022-01-01",
+ "stretches": 232931,
+ "after": {
+  "8-K/A": {
+   "cases": 3530,
+   "companies": 1804,
+   "kinds": []
+  },
+  "4/A": {
+   "cases": 4188,
+   "companies": 1958,
+   "kinds": []
+  },
+  "8-K": {
+   "cases": 543,
+   "companies": 427,
+   "kinds": []
+  },
+  "8-K 1.02": {
+   "cases": 2476,
+   "companies": 1389,
+   "kinds": []
+  },
+  "8-K 2.01": {
+   "cases": 2276,
+   "companies": 1383,
+   "kinds": []
+  },
+  "8-K 2.03": {
+   "cases": 4953,
+   "companies": 2008,
+   "kinds": []
+  },
+  "8-K 2.04": {
+   "cases": 255,
+   "companies": 203,
+   "kinds": [
+    {
+     "kind": "late report",
+     "direction": "more",
+     "share": 0.0588,
+     "usual": 0.0081,
+     "trained": {
+      "cases": 231,
+      "followed": 13,
+      "usual": 0.008
+     },
+     "checked": {
+      "cases": 18,
+      "followed": 2,
+      "usual": 0.009
+     }
+    },
+    {
+     "kind": "listing notice",
+     "direction": "more",
+     "share": 0.098,
+     "usual": 0.0159,
+     "trained": {
+      "cases": 231,
+      "followed": 23,
+      "usual": 0.0155
+     },
+     "checked": {
+      "cases": 18,
+      "followed": 2,
+      "usual": 0.0185
+     }
+    },
+    {
+     "kind": "listing ends",
+     "direction": "more",
+     "share": 0.1216,
+     "usual": 0.0314,
+     "trained": {
+      "cases": 231,
+      "followed": 28,
+      "usual": 0.0326
+     },
+     "checked": {
+      "cases": 18,
+      "followed": 2,
+      "usual": 0.0242
+     }
+    },
+    {
+     "kind": "debt due early",
+     "direction": "more",
+     "share": 0.149,
+     "usual": 0.0055,
+     "trained": {
+      "cases": 231,
+      "followed": 36,
+      "usual": 0.0059
+     },
+     "checked": {
+      "cases": 18,
+      "followed": 2,
+      "usual": 0.0033
+     }
+    },
+    {
+     "kind": "agreement ends",
+     "direction": "more",
+     "share": 0.1216,
+     "usual": 0.0445,
+     "trained": {
+      "cases": 231,
+      "followed": 27,
+      "usual": 0.0453
+     },
+     "checked": {
+      "cases": 18,
+      "followed": 2,
+      "usual": 0.0397
+     }
+    },
+    {
+     "kind": "deal completed",
+     "direction": "more",
+     "share": 0.1137,
+     "usual": 0.0489,
+     "trained": {
+      "cases": 231,
+      "followed": 27,
+      "usual": 0.0515
+     },
+     "checked": {
+      "cases": 18,
+      "followed": 2,
+      "usual": 0.0321
+     }
+    }
+   ]
+  },
+  "8-K 2.05": {
+   "cases": 951,
+   "companies": 632,
+   "kinds": []
+  },
+  "8-K 2.06": {
+   "cases": 533,
+   "companies": 400,
+   "kinds": []
+  },
+  "8-K 3.01": {
+   "cases": 492,
+   "companies": 456,
+   "kinds": [
+    {
+     "kind": "late report",
+     "direction": "more",
+     "share": 0.1098,
+     "usual": 0.0081,
+     "trained": {
+      "cases": 399,
+      "followed": 48,
+      "usual": 0.008
+     },
+     "checked": {
+      "cases": 86,
+      "followed": 6,
+      "usual": 0.009
+     }
+    },
+    {
+     "kind": "listing notice",
+     "direction": "more",
+     "share": 0.1504,
+     "usual": 0.0159,
+     "trained": {
+      "cases": 399,
+      "followed": 63,
+      "usual": 0.0155
+     },
+     "checked": {
+      "cases": 86,
+      "followed": 11,
+      "usual": 0.0185
+     }
+    },
+    {
+     "kind": "listing ends",
+     "direction": "more",
+     "share": 0.439,
+     "usual": 0.0314,
+     "trained": {
+      "cases": 399,
+      "followed": 174,
+      "usual": 0.0326
+     },
+     "checked": {
+      "cases": 86,
+      "followed": 36,
+      "usual": 0.0242
+     }
+    },
+    {
+     "kind": "bankruptcy",
+     "direction": "more",
+     "share": 0.0508,
+     "usual": 0.0017,
+     "trained": {
+      "cases": 399,
+      "followed": 20,
+      "usual": 0.0018
+     },
+     "checked": {
+      "cases": 86,
+      "followed": 5,
+      "usual": 0.0011
+     }
+    },
+    {
+     "kind": "debt due early",
+     "direction": "more",
+     "share": 0.0589,
+     "usual": 0.0055,
+     "trained": {
+      "cases": 399,
+      "followed": 26,
+      "usual": 0.0059
+     },
+     "checked": {
+      "cases": 86,
+      "followed": 3,
+      "usual": 0.0033
+     }
+    }
+   ]
+  },
+  "8-K 3.02": {
+   "cases": 1506,
+   "companies": 1013,
+   "kinds": [
+    {
+     "kind": "stock sold",
+     "direction": "more",
+     "share": 0.2716,
+     "usual": 0.0352,
+     "trained": {
+      "cases": 1284,
+      "followed": 358,
+      "usual": 0.0356
+     },
+     "checked": {
+      "cases": 192,
+      "followed": 45,
+      "usual": 0.0328
+     }
+    },
+    {
+     "kind": "deal completed",
+     "direction": "more",
+     "share": 0.1448,
+     "usual": 0.0489,
+     "trained": {
+      "cases": 1284,
+      "followed": 198,
+      "usual": 0.0515
+     },
+     "checked": {
+      "cases": 192,
+      "followed": 15,
+      "usual": 0.0321
+     }
+    }
+   ]
+  },
+  "8-K 3.03": {
+   "cases": 1362,
+   "companies": 894,
+   "kinds": [
+    {
+     "kind": "stock sold",
+     "direction": "more",
+     "share": 0.0793,
+     "usual": 0.0352,
+     "trained": {
+      "cases": 1217,
+      "followed": 95,
+      "usual": 0.0356
+     },
+     "checked": {
+      "cases": 125,
+      "followed": 11,
+      "usual": 0.0328
+     }
+    },
+    {
+     "kind": "merger",
+     "direction": "more",
+     "share": 0.1021,
+     "usual": 0.0463,
+     "trained": {
+      "cases": 1217,
+      "followed": 129,
+      "usual": 0.049
+     },
+     "checked": {
+      "cases": 125,
+      "followed": 9,
+      "usual": 0.031
+     }
+    }
+   ]
+  },
+  "8-K 4.01": {
+   "cases": 393,
+   "companies": 367,
+   "kinds": [
+    {
+     "kind": "amended report",
+     "direction": "more",
+     "share": 0.0891,
+     "usual": 0.0329,
+     "trained": {
+      "cases": 339,
+      "followed": 33,
+      "usual": 0.0354
+     },
+     "checked": {
+      "cases": 51,
+      "followed": 2,
+      "usual": 0.0194
+     }
+    },
+    {
+     "kind": "auditor change",
+     "direction": "more",
+     "share": 0.0814,
+     "usual": 0.0057,
+     "trained": {
+      "cases": 339,
+      "followed": 28,
+      "usual": 0.0057
+     },
+     "checked": {
+      "cases": 51,
+      "followed": 4,
+      "usual": 0.0057
+     }
+    }
+   ]
+  },
+  "8-K 4.02": {
+   "cases": 190,
+   "companies": 186,
+   "kinds": [
+    {
+     "kind": "late report",
+     "direction": "more",
+     "share": 0.2421,
+     "usual": 0.0081,
+     "trained": {
+      "cases": 168,
+      "followed": 42,
+      "usual": 0.008
+     },
+     "checked": {
+      "cases": 21,
+      "followed": 4,
+      "usual": 0.009
+     }
+    },
+    {
+     "kind": "amended report",
+     "direction": "more",
+     "share": 0.4947,
+     "usual": 0.0329,
+     "trained": {
+      "cases": 168,
+      "followed": 78,
+      "usual": 0.0354
+     },
+     "checked": {
+      "cases": 21,
+      "followed": 15,
+      "usual": 0.0194
+     }
+    },
+    {
+     "kind": "listing notice",
+     "direction": "more",
+     "share": 0.1737,
+     "usual": 0.0159,
+     "trained": {
+      "cases": 168,
+      "followed": 31,
+      "usual": 0.0155
+     },
+     "checked": {
+      "cases": 21,
+      "followed": 2,
+      "usual": 0.0185
+     }
+    }
+   ]
+  },
+  "8-K 5.01": {
+   "cases": 676,
+   "companies": 645,
+   "kinds": [
+    {
+     "kind": "listing ends",
+     "direction": "more",
+     "share": 0.7382,
+     "usual": 0.0314,
+     "trained": {
+      "cases": 577,
+      "followed": 419,
+      "usual": 0.0326
+     },
+     "checked": {
+      "cases": 85,
+      "followed": 68,
+      "usual": 0.0242
+     }
+    },
+    {
+     "kind": "agreement",
+     "direction": "less",
+     "share": 0.1538,
+     "usual": 0.3062,
+     "trained": {
+      "cases": 577,
+      "followed": 100,
+      "usual": 0.3169
+     },
+     "checked": {
+      "cases": 85,
+      "followed": 3,
+      "usual": 0.2427
+     }
+    },
+    {
+     "kind": "officer change",
+     "direction": "less",
+     "share": 0.213,
+     "usual": 0.4335,
+     "trained": {
+      "cases": 577,
+      "followed": 127,
+      "usual": 0.4379
+     },
+     "checked": {
+      "cases": 85,
+      "followed": 17,
+      "usual": 0.4041
+     }
+    },
+    {
+     "kind": "insider purchase",
+     "direction": "less",
+     "share": 0.0828,
+     "usual": 0.196,
+     "trained": {
+      "cases": 577,
+      "followed": 50,
+      "usual": 0.2004
+     },
+     "checked": {
+      "cases": 85,
+      "followed": 6,
+      "usual": 0.1721
+     }
+    },
+    {
+     "kind": "insider sale",
+     "direction": "less",
+     "share": 0.1257,
+     "usual": 0.5642,
+     "trained": {
+      "cases": 577,
+      "followed": 74,
+      "usual": 0.5722
+     },
+     "checked": {
+      "cases": 85,
+      "followed": 8,
+      "usual": 0.5154
+     }
+    }
+   ]
+  },
+  "8-K 5.02": {
+   "cases": 3462,
+   "companies": 1717,
+   "kinds": []
+  },
+  "8-K 5.03": {
+   "cases": 4541,
+   "companies": 1980,
+   "kinds": []
+  },
+  "8-K 5.04": {
+   "cases": 310,
+   "companies": 239,
+   "kinds": [
+    {
+     "kind": "listing notice",
+     "direction": "more",
+     "share": 0.1355,
+     "usual": 0.0159,
+     "trained": {
+      "cases": 292,
+      "followed": 41,
+      "usual": 0.0155
+     },
+     "checked": {
+      "cases": 13,
+      "followed": 1,
+      "usual": 0.0185
+     }
+    },
+    {
+     "kind": "listing ends",
+     "direction": "more",
+     "share": 0.171,
+     "usual": 0.0314,
+     "trained": {
+      "cases": 292,
+      "followed": 51,
+      "usual": 0.0326
+     },
+     "checked": {
+      "cases": 13,
+      "followed": 1,
+      "usual": 0.0242
+     }
+    },
+    {
+     "kind": "agreement ends",
+     "direction": "more",
+     "share": 0.1355,
+     "usual": 0.0445,
+     "trained": {
+      "cases": 292,
+      "followed": 41,
+      "usual": 0.0453
+     },
+     "checked": {
+      "cases": 13,
+      "followed": 1,
+      "usual": 0.0397
+     }
+    },
+    {
+     "kind": "deal completed",
+     "direction": "more",
+     "share": 0.2387,
+     "usual": 0.0489,
+     "trained": {
+      "cases": 292,
+      "followed": 68,
+      "usual": 0.0515
+     },
+     "checked": {
+      "cases": 13,
+      "followed": 4,
+      "usual": 0.0321
+     }
+    },
+    {
+     "kind": "merger",
+     "direction": "more",
+     "share": 0.1581,
+     "usual": 0.0463,
+     "trained": {
+      "cases": 292,
+      "followed": 45,
+      "usual": 0.049
+     },
+     "checked": {
+      "cases": 13,
+      "followed": 3,
+      "usual": 0.031
+     }
+    },
+    {
+     "kind": "control change",
+     "direction": "more",
+     "share": 0.1323,
+     "usual": 0.0095,
+     "trained": {
+      "cases": 292,
+      "followed": 40,
+      "usual": 0.0096
+     },
+     "checked": {
+      "cases": 13,
+      "followed": 1,
+      "usual": 0.0083
+     }
+    }
+   ]
+  },
+  "8-K 5.05": {
+   "cases": 290,
+   "companies": 231,
+   "kinds": []
+  },
+  "8-K 5.07": {
+   "cases": 5763,
+   "companies": 2228,
+   "kinds": []
+  },
+  "8-K 7.01": {
+   "cases": 3085,
+   "companies": 1539,
+   "kinds": []
+  },
+  "8-K 8.01": {
+   "cases": 3608,
+   "companies": 1728,
+   "kinds": []
+  },
+  "4 none": {
+   "cases": 613,
+   "companies": 432,
+   "kinds": []
+  },
+  "4 buy": {
+   "cases": 4334,
+   "companies": 2002,
+   "kinds": [
+    {
+     "kind": "insider purchase",
+     "direction": "more",
+     "share": 0.3459,
+     "usual": 0.196,
+     "trained": {
+      "cases": 3659,
+      "followed": 1245,
+      "usual": 0.2004
+     },
+     "checked": {
+      "cases": 567,
+      "followed": 225,
+      "usual": 0.1721
+     }
+    }
+   ]
+  },
+  "4 sell": {
+   "cases": 2027,
+   "companies": 1249,
+   "kinds": []
+  },
+  "4 gift": {
+   "cases": 3360,
+   "companies": 1621,
+   "kinds": []
+  },
+  "4 award": {
+   "cases": 396,
+   "companies": 294,
+   "kinds": []
+  },
+  "4 exercise": {
+   "cases": 2888,
+   "companies": 1528,
+   "kinds": []
+  },
+  "4 tax": {
+   "cases": 1943,
+   "companies": 1178,
+   "kinds": []
+  }
+ }
+}

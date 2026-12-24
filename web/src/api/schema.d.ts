@@ -1036,6 +1036,79 @@ export interface components {
          */
         FilingStatus: "discovered" | "parsed" | "ready" | "notified" | "failed";
         /**
+         * FollowingKind
+         * @description A kind of later filing that came after such filings clearly more, or less, often than
+         *     usual.
+         */
+        FollowingKind: {
+            /**
+             * Filing
+             * @description One such filing, in words: "an 8-K on a change in control (item 5.01)".
+             */
+            filing: string;
+            /**
+             * Direction
+             * @description More or less often than usual.
+             * @enum {string}
+             */
+            direction: "more" | "less";
+            /**
+             * Share
+             * @description The share of the filings counted that were followed by one.
+             */
+            share: number;
+            /**
+             * Share Text
+             * @description As a whole percentage, or "under 1%".
+             */
+            share_text: string;
+            /**
+             * Usual
+             * @description The share of large companies' 90-day stretches with one.
+             */
+            usual: number;
+            /** Usual Text */
+            usual_text: string;
+        };
+        /**
+         * FollowsOut
+         * @description What came within 90 days after filings of the same kind at large US companies, counted in
+         *     SEC's records (ADR-0024). It describes past filings by many companies: it isn't a forecast for
+         *     this one, and it isn't investment advice.
+         */
+        FollowsOut: {
+            /**
+             * Filings
+             * @description The filings counted: "8-Ks reporting item 5.04 (...)".
+             */
+            filings: string;
+            /**
+             * Cases
+             * @description How many were counted: each company's first of the kind in at least a year.
+             */
+            cases: number;
+            /** Companies */
+            companies: number;
+            /**
+             * Since
+             * Format: date
+             */
+            since: string;
+            /**
+             * Until
+             * Format: date
+             * @description Exclusive.
+             */
+            until: string;
+            /** Horizon Days */
+            horizon_days: number;
+            /**
+             * Kinds
+             * @description Those more often than usual first, each likeliest first. Empty when no kind of later filing stood out.
+             */
+            kinds: components["schemas"]["FollowingKind"][];
+        };
+        /**
          * ForecastCheck
          * @description How this type's forecasts did on the years held out for the check (ADR-0024, phase 5).
          */
@@ -1762,6 +1835,8 @@ export interface components {
              * @description The score in words: "An 8-K, item 3.02 (Unregistered Sales of Equity Securities): at that moment the model expected about one every 10 years, more unusual than 99% of the company's 127 filings before."
              */
             reason: string;
+            /** @description For an unusual filing, what tended to come after filings of its event's kind. An 8-K that reports a bankruptcy, a change in control or a delisting notice counts as that. Null when it isn't unusual, or when such filings are too few, or too different from each other, to say. */
+            follows: components["schemas"]["FollowsOut"] | null;
         };
         /** TradeTotals */
         TradeTotals: {

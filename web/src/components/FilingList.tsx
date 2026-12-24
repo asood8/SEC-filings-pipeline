@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import type { Filing, SearchResult } from '../api/client'
 import { formatDate, formLabel } from '../lib/format'
+import { FollowsLine } from './WhatFollows'
 import styles from './FilingList.module.css'
 
 type Props = {
@@ -52,6 +53,7 @@ export function FilingList({ filings, showCompany = true }: Props) {
               {formatDate(filing.filed_at)}
             </time>
           </div>
+          <FollowsLine follows={filing.timeline_score?.follows} />
         </li>
       ))}
     </ul>

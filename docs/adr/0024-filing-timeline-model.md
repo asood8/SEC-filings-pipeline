@@ -892,6 +892,91 @@ has timelines for, it was 6.3% against 3.8% by chance and 5.2% for the shares: l
 filing patterns say little about their business, so the list would look arbitrary. It doesn't
 earn its place.
 
+### What follows an unusual filing (2026-12-24)
+
+"Unusual" says a filing is rare for its company, not what that could mean, and the owner found
+the mark hard to use without a direction. A direction for the stock is out of reach (the model
+has never seen a price) and would be investment advice. What SEC's records can say is which
+filings came next, after others like it. An unusual filing now carries that: "8-Ks reporting
+item 5.04 were followed within 90 days by a completed acquisition or sale in 24% of cases,
+against 5% usually".
+
+**How it's counted** (`filings_timeline.follows`, `filings-timeline follows`; counting, no
+model). A case is a company's first filing of a kind in at least a year: an 8-K by item, a Form 4
+by its trade. It was followed by a kind of later filing if at least one came more than a day and
+at most 90 days after. "Usually" is the share of 90-day stretches, one starting every 30 days,
+with one. 21 kinds of later filing count, chosen beforehand as what a reader could call a
+direction (`filings_common.follows.KINDS`): scheduled reports, which follow everything, aren't
+among them.
+
+- **Large companies only.** A late report comes in 10% of all companies' stretches and 1% of
+  large ones', so counts for all would mislead on a watchlist of large ones. Counting today's
+  watchlist would mislead too, since it is made of companies that did well. A company counts for
+  three years after an S-3ASR, a registration only companies with about $700 million of stock in
+  public hands may use: its size then, whatever became of it. 74% of the watchlist companies
+  filing at the end of 2023 qualify.
+- **Only clear differences are listed.** On 2006-2021: at least 100 cases, a share of at least 5%, at
+  least twice the usual odds (or half, for what comes less often), 1.5 times the odds usual for
+  the same companies, and 1.5 times at the near end of a 95% interval that resamples companies.
+  Then on 2022-2023, with at least 10 cases: still 1.5 times the usual odds. The numbers shown
+  are both periods' together. The thresholds were settled after seeing counts from both, so
+  2022-2023 is a consistency check, not a blind one. The test years weren't used.
+- **An 8-K with a decisive item counts as that item alone** (a bankruptcy, a change in control,
+  a delisting notice, in that order), in the counts and on the site. The first version didn't do
+  this and was wrong: 17% of 8-Ks on completed acquisitions were followed by the end of a
+  listing, which reads like news about the buyer. It was 89% for those that also reported such
+  an item, mostly filed by the company bought, and 3%, the usual share, for the rest.
+- **Kinds that mix different news are left out**: Form 4s of another kind of transaction (codes
+  D, J: shares given up in a merger, or moved to a trust) and 8-Ks on a major agreement (a
+  merger's or a loan's).
+
+| After | Cases | Followed by | Share | Usually | 2022-2023 only |
+|---|---:|---|---:|---:|---:|
+| 8-K 2.04 (debt due early) | 255 | debt due early again | 14.9% | 0.5% | 2 of 18 |
+|  |  | listing or registration ends | 12.2% | 3.1% | 2 of 18 |
+|  |  | major agreement ends | 12.2% | 4.5% | 2 of 18 |
+|  |  | completed acquisition or sale | 11.4% | 4.9% | 2 of 18 |
+|  |  | delisting notice | 9.8% | 1.6% | 2 of 18 |
+|  |  | late report | 5.9% | 0.8% | 2 of 18 |
+| 8-K 3.01 (delisting notice) | 492 | listing or registration ends | 43.9% | 3.1% | 36 of 86 |
+|  |  | another such notice | 15.0% | 1.6% | 11 of 86 |
+|  |  | late report | 11.0% | 0.8% | 6 of 86 |
+|  |  | debt due early | 5.9% | 0.5% | 3 of 86 |
+|  |  | bankruptcy | 5.1% | 0.2% | 5 of 86 |
+| 8-K 3.02 (unregistered stock sale) | 1,506 | another one | 27.2% | 3.5% | 45 of 192 |
+|  |  | completed acquisition or sale | 14.5% | 4.9% | 15 of 192 |
+| 8-K 3.03 (holders' rights changed) | 1,362 | merger or tender offer filing | 10.2% | 4.6% | 9 of 125 |
+|  |  | unregistered stock sale | 7.9% | 3.5% | 11 of 125 |
+| 8-K 4.01 (auditor change) | 393 | amended report | 8.9% | 3.3% | 2 of 51 |
+|  |  | another auditor change | 8.1% | 0.6% | 4 of 51 |
+| 8-K 4.02 (past statements withdrawn) | 190 | amended report | 49.5% | 3.3% | 15 of 21 |
+|  |  | late report | 24.2% | 0.8% | 4 of 21 |
+|  |  | delisting notice | 17.4% | 1.6% | 2 of 21 |
+| 8-K 5.01 (change in control) | 676 | listing or registration ends | 73.8% | 3.1% | 68 of 85 |
+|  |  | less: officer change, agreement, insiders' trades | | | |
+| 8-K 5.04 (employee plan's trading pause) | 310 | completed acquisition or sale | 23.9% | 4.9% | 4 of 13 |
+|  |  | listing or registration ends | 17.1% | 3.1% | 1 of 13 |
+|  |  | merger or tender offer filing | 15.8% | 4.6% | 3 of 13 |
+|  |  | delisting notice | 13.6% | 1.6% | 1 of 13 |
+|  |  | major agreement ends | 13.6% | 4.5% | 1 of 13 |
+|  |  | change in control | 13.2% | 0.9% | 1 of 13 |
+| Form 4 purchase | 4,334 | another insider purchase | 34.6% | 19.6% | 225 of 567 |
+
+Nothing stood out after 20 other kinds, among them officer changes, restructurings, impairments,
+and insiders' sales, gifts, awards, option exercises and tax withholding.
+
+**What it doesn't do.** Most unusual filings get no direction: of the 188 in production on
+2026-12-24, about one in six would, because 120 are Form 4s other than purchases. Their pages
+say that nothing in particular tends to follow, which is an answer too. Small groups are weak
+evidence (a blackout notice had 13 cases in 2022-2023).
+
+**Shown** (`filings_common.follows`; `timeline_score.follows` in the API, for unusual filings
+only; the filing page; one line in lists, from a share of 10% up; the About page), by the
+forecasts' wording rules: filings, never conduct; each share beside the usual one; "under 1%"
+below 1%; said to be counts of many companies' past filings, not a forecast for this one; never
+in alerts. It differs from a company page's forecast on purpose: the forecast reads the
+company's whole history, and this only says what came after one kind of filing.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it

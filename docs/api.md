@@ -8,7 +8,8 @@ http://127.0.0.1:8000.
 take `form_type`, which includes the form's amendments, `cik`, and filing dates `since`/`until`;
 `/filings` and the Atom feed also take an 8-K `item`, e.g. `5.02` for officer changes, and
 `unusual=true` for the filings the timeline model found unusual for their company; every filing
-carries its `timeline_score`, with the reason in words, ADR-0024),
+carries its `timeline_score`, with the reason in words and, for an unusual one, `follows`: what
+came after such filings at large companies more or less often than usual, ADR-0024),
 `GET /filings/{accession_no}` (with a Form 4's transaction lines, the filing an amendment amends,
 and the amendments of a filing), `GET /companies`,
 `GET /companies/{ticker}`, `GET /companies/{ticker}/insider-activity?days=90` (insiders'

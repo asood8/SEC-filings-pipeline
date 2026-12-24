@@ -54,7 +54,6 @@ from filings_common.db import (
     FilingStatus,
     Form4Filing,
     Form4Transaction,
-    Form8KFiling,
     Notification,
     NotificationStatus,
     Subscription,
@@ -484,9 +483,8 @@ def preview_alert(
     since = _today() - timedelta(days=params.days)
     query = (
         filing_select()
-        .add_columns(Form4Filing.accession_no.label("form4"), Form8KFiling.items.label("items"))
+        .add_columns(Form4Filing.accession_no.label("form4"))
         .outerjoin(Form4Filing, Form4Filing.accession_no == Filing.accession_no)
-        .outerjoin(Form8KFiling, Form8KFiling.accession_no == Filing.accession_no)
         # Alerts go out once a filing is summarized (ready), and stay sent (notified).
         .where(
             Filing.status.in_([FilingStatus.READY, FilingStatus.NOTIFIED]),
@@ -521,7 +519,8 @@ def preview_alert(
             return not form4_filtered or wants_form4(
                 params.form4_trades, params.form4_min_value, lines[row.form4]
             )
-        return row.items is None or wants_8k(params.form8k_items, row.items)
+        items = row.form8k_items
+        return items is None or wants_8k(params.form8k_items, items)
 
     matches = [row for row in rows if wanted(row)]
     calls_matched, calls = _call_preview(session, params, list(companies), since)
@@ -529,7 +528,7 @@ def preview_alert(
         since=since,
         matched=len(matches),
         capped=capped,
-        items=[to_filing_out(*row[:5]) for row in matches[:PREVIEW_ITEMS]],
+        items=[to_filing_out(*row[:6]) for row in matches[:PREVIEW_ITEMS]],
         calls_matched=calls_matched,
         calls=calls,
     )

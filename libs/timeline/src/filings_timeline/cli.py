@@ -10,6 +10,7 @@
     filings-timeline gate                   # the chosen model on the test years, once
     filings-timeline forecast-check         # its forecasts on the validation years (phase 5)
     filings-timeline forecast-check --window test  # ... and on the test years, once
+    filings-timeline follows                # what tends to follow each kind of filing
 
 Everything lives under `--data-dir` (default ~/.cache/filings/timeline): `raw/` for the
 downloads (a few GB), `dataset/` for the dataset, `models/` for fitted models and scores
@@ -138,6 +139,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="REASON",
         help="check on the test years although the log has another method: recorded with it",
     )
+    commands.add_parser(
+        "follows",
+        help="count what tends to follow each kind of filing at large companies (a table for "
+        "filings_common)",
+    )
     package_command = commands.add_parser(
         "package", help="write the dataset and notebook folders to upload to Kaggle"
     )
@@ -184,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
         return _seed(args, dataset)
     if args.command == "forecast-check":
         return _forecast_check(args, dataset)
+    if args.command == "follows":
+        return _follows(args, dataset)
     from filings_timeline.stats import write_report
 
     report = write_report(dataset)
@@ -200,6 +208,22 @@ def _seed(args: argparse.Namespace, dataset: Path) -> int:
 
     engine = create_engine(DatabaseSettings().database_url.get_secret_value(), hide_parameters=True)
     seed(session_factory(engine), dataset, RawFiles(args.data_dir / "raw").submissions)
+    return 0
+
+
+def _follows(args: argparse.Namespace, dataset: Path) -> int:
+    from filings_common.follows import FOLLOWS_FILE
+    from filings_timeline import follows
+    from filings_timeline.timeline import Timeline
+
+    data = follows.build(Timeline.load(dataset))
+    out = args.data_dir / "models" / "follows"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / FOLLOWS_FILE).write_text(follows.write(data))
+    report = follows.render(data)
+    (out / "follows.md").write_text(report)
+    print(report)
+    print(f"Wrote {out / FOLLOWS_FILE}; the API reads filings_common's copy.")
     return 0
 
 

@@ -31,6 +31,43 @@ class Page[T](BaseModel):
     )
 
 
+class FollowingKind(BaseModel):
+    """A kind of later filing that came after such filings clearly more, or less, often than
+    usual."""
+
+    filing: str = Field(
+        description='One such filing, in words: "an 8-K on a change in control (item 5.01)".'
+    )
+    direction: Literal["more", "less"] = Field(description="More or less often than usual.")
+    share: float = Field(
+        ge=0, le=1, description="The share of the filings counted that were followed by one."
+    )
+    share_text: str = Field(description='As a whole percentage, or "under 1%".')
+    usual: float = Field(
+        ge=0, le=1, description="The share of large companies' 90-day stretches with one."
+    )
+    usual_text: str
+
+
+class FollowsOut(BaseModel):
+    """What came within 90 days after filings of the same kind at large US companies, counted in
+    SEC's records (ADR-0024). It describes past filings by many companies: it isn't a forecast for
+    this one, and it isn't investment advice."""
+
+    filings: str = Field(description='The filings counted: "8-Ks reporting item 5.04 (...)".')
+    cases: int = Field(
+        description="How many were counted: each company's first of the kind in at least a year."
+    )
+    companies: int
+    since: date
+    until: date = Field(description="Exclusive.")
+    horizon_days: int
+    kinds: list[FollowingKind] = Field(
+        description="Those more often than usual first, each likeliest first. Empty when no kind "
+        "of later filing stood out."
+    )
+
+
 class TimelineScoreOut(BaseModel):
     """How unusual a filing was for its company when it arrived, by the timeline model (ADR-0024):
     how rare its type was at that moment, given the company's earlier filings. It describes the
@@ -58,6 +95,12 @@ class TimelineScoreOut(BaseModel):
         description='The score in words: "An 8-K, item 3.02 (Unregistered Sales of Equity '
         "Securities): at that moment the model expected about one every 10 years, more unusual "
         "than 99% of the company's 127 filings before.\""
+    )
+    follows: FollowsOut | None = Field(
+        description="For an unusual filing, what tended to come after filings of its event's "
+        "kind. An 8-K that reports a bankruptcy, a change in control or a delisting notice counts "
+        "as that. Null when it isn't unusual, or when such filings are too few, or too different "
+        "from each other, to say."
     )
 
 

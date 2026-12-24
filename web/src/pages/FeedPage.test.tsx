@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { API_BASE_URL } from '../api/client'
-import { filing, timelineScore } from '../test/data'
+import { filing, follows, timelineScore } from '../test/data'
 import { mockApi, renderRoute } from '../test/render'
 
 describe('FeedPage', () => {
@@ -114,6 +114,46 @@ describe('FeedPage', () => {
       (item) => within(item).queryByText('Unusual') !== null,
     )
     expect(items).toEqual([true, false, false])
+  })
+
+  it('says what tends to follow filings like an unusual one', async () => {
+    const [ends, sale] = follows().kinds
+    const kinds = {
+      a: [sale, ends],
+      b: [],
+      c: [{ ...ends, share: 0.09, share_text: '9%' }], // hardly a direction
+      d: [sale], // only something that came less often
+    }
+    mockApi({
+      '/filings': () => ({
+        items: [
+          ...Object.entries(kinds).map(([accession_no, listed]) =>
+            filing({
+              accession_no,
+              timeline_score: timelineScore({
+                follows: follows({ kinds: listed }),
+              }),
+            }),
+          ),
+          filing({ accession_no: 'e', timeline_score: timelineScore() }),
+        ],
+        next_cursor: null,
+      }),
+    })
+    renderRoute('/')
+    const items = await screen.findAllByRole('listitem')
+    expect(
+      items.map(
+        (item) => within(item).queryByText(/follow/)?.textContent ?? null,
+      ),
+    ).toEqual([
+      "▲ More often followed by a notice ending a security's listing or registration " +
+        '(Form 25 or 15): 74% of cases, 3% usually',
+      'Nothing in particular tends to follow filings like this.',
+      null,
+      null,
+      null,
+    ])
   })
 
   it('shows only unusual filings, keeping the other filters', async () => {

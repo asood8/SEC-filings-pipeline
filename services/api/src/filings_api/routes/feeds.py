@@ -14,10 +14,12 @@ from filings_api import atom
 from filings_api.conditional import conditional_response
 from filings_api.queries import (
     CikFilter,
+    FollowedFilter,
     ItemFilter,
     SessionDep,
     UnusualFilter,
     filing_select,
+    marked_clause,
     reports_item,
     timeline_score_out,
 )
@@ -69,12 +71,14 @@ def filings_feed(
     form_type: Annotated[Literal["4", "8-K"] | None, Query()] = None,
     item: ItemFilter = None,
     unusual: UnusualFilter = False,
+    followed: FollowedFilter = False,
 ) -> Response:
     """The 50 latest filings that have a summary, newest first, each with its summary, key
     points, and a link to the filing on sec.gov. Paste the URL into a feed reader; `cik`,
     `form_type`, and `item` narrow it to one company, one form (with its amendments: 4/As are
     Form 4s), or 8-Ks reporting one item; `unusual` keeps only the filings the timeline model found
-    unusual for their company."""
+    unusual for their company, and `followed` only those of them that were often followed by some
+    other filing."""
     parts = []
     if cik is not None:
         ticker = session.scalar(sa.select(Company.ticker).where(Company.cik == cik))
@@ -85,7 +89,9 @@ def filings_feed(
         parts.append(f"8-K item {item}")
     elif form_type is not None:
         parts.append(f"{_form_label(form_type)}s")
-    if unusual:
+    if followed:  # unusual ones, all of them
+        parts.append("unusual and often followed by another filing")
+    elif unusual:
         parts.append("unusual only")
     title = "Filingwire" + (f": {', '.join(parts)}" if parts else "")
 
@@ -111,6 +117,8 @@ def filings_feed(
         query = query.where(reports_item(item))
     if unusual:
         query = query.where(unusual_clause())
+    if followed:
+        query = query.where(marked_clause())
 
     entries = []
     for filing, ticker, name, _, score, items, summary_json, summarized_at in session.execute(
@@ -143,6 +151,8 @@ def filings_feed(
         view += f"&item={item}"
     if unusual:
         view += "&unusual=true"
+    if followed:
+        view += "&followed=true"
     body = atom.feed(
         entries,
         id=f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'sec-filings:{view}')}",

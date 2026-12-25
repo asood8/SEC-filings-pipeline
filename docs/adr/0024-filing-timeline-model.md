@@ -977,6 +977,10 @@ below 1%; said to be counts of many companies' past filings, not a forecast for 
 in alerts. It differs from a company page's forecast on purpose: the forecast reads the
 company's whole history, and this only says what came after one kind of filing.
 
+**Filtering by it:** the latest filings and the Atom feed can keep to the filings with a line in
+lists (`followed=true`, `follows.marked`), 32 of the 188 above. They stay in date order: filings
+are filtered by kind, and neither they nor companies are ranked by what may follow.
+
 ### Rising and falling forecasts (2026-12-24)
 
 A company page's forecast said how likely a rare filing is, not whether that is changing. It now

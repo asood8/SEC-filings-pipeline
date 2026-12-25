@@ -12,6 +12,7 @@ import styles from './Layout.module.css'
 
 export function Layout() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const main = useRef<HTMLElement>(null)
   useFocusOnNavigation(main)
 
@@ -49,37 +50,39 @@ export function Layout() {
             <NavLink to="/search">Search</NavLink>
             <NavLink to="/alerts">Alerts</NavLink>
           </nav>
-          <form className={styles.search} role="search" onSubmit={search}>
-            <label htmlFor="header-search" className="visually-hidden">
-              Search filings
-            </label>
-            <input
-              id="header-search"
-              name="q"
-              type="search"
-              placeholder="Search filings…"
-            />
-          </form>
+          {/* The search page has its own. */}
+          {pathname !== '/search' && (
+            <form className={styles.search} role="search" onSubmit={search}>
+              <label htmlFor="header-search" className="visually-hidden">
+                Search filings
+              </label>
+              <input
+                id="header-search"
+                name="q"
+                type="search"
+                placeholder="Search filings…"
+              />
+            </form>
+          )}
         </div>
       </header>
       <main id="main" ref={main} tabIndex={-1} className={styles.main}>
         <Outlet />
       </main>
       <footer className={styles.footer}>
-        <p>
-          Summaries are generated automatically and may contain errors. They are
-          not investment advice; every filing links to the original on sec.gov.
-          Data from SEC EDGAR.
-        </p>
-        <p>
-          <Link to="/about">About</Link>
-          <span aria-hidden="true"> · </span>
-          <Link to="/privacy">Privacy</Link>
-          <span aria-hidden="true"> · </span>
-          <Link to="/terms">Terms</Link>
-          <span aria-hidden="true"> · </span>
-          <a href={`${API_BASE_URL}/docs`}>API documentation</a>
-        </p>
+        <div className={styles.footerInner}>
+          <p>
+            Summaries are generated automatically and may contain errors. They
+            are not investment advice; every filing links to the original on
+            sec.gov. Data from SEC EDGAR.
+          </p>
+          <p className={styles.links}>
+            <Link to="/about">About</Link>
+            <Link to="/privacy">Privacy</Link>
+            <Link to="/terms">Terms</Link>
+            <a href={`${API_BASE_URL}/docs`}>API documentation</a>
+          </p>
+        </div>
       </footer>
     </>
   )

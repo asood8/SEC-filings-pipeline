@@ -4,14 +4,54 @@
   list-style: none;
 }
 
+/* A filing: whose (or when), what it says, and which form it is. */
 .item {
-  padding: 0.85rem 0;
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr) auto;
+  column-gap: 1rem;
+  align-items: baseline;
+  padding: 0.7rem 0;
   border-bottom: 1px solid var(--border);
 }
 
+/* On a company's own page the date leads. */
+.dated .item {
+  grid-template-columns: 6.25rem minmax(0, 1fr) auto;
+}
+
+.item:first-child {
+  padding-top: 0;
+}
+
+.item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.lead {
+  font-size: 0.9375rem;
+}
+
+.ticker {
+  font-weight: 700;
+}
+
+.when {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .headline {
-  display: block;
-  font-weight: 600;
+  color: var(--text);
+}
+
+/* Company news, and whatever was unusual, over the routine insider forms. */
+.strong {
+  font-weight: 650;
+}
+
+.headline:hover {
+  color: var(--accent);
 }
 
 .pending {
@@ -19,25 +59,29 @@
   font-style: italic;
 }
 
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  align-items: center;
-  margin-top: 0.25rem;
+.company {
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.ticker {
-  font-family: var(--mono);
-  font-weight: 600;
+.end {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  justify-content: flex-end;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.end time {
+  min-width: 5.75rem;
+  text-align: right;
 }
 
 .snippet {
-  margin: 0.25rem 0 0;
+  margin: 0.2rem 0;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
 }
 
 .snippet mark {
@@ -45,4 +89,17 @@
   border-radius: 0.2em;
   color: var(--text);
   background: var(--highlight);
+}
+
+@media (max-width: 40rem) {
+  .item,
+  .dated .item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.15rem;
+  }
+
+  .main {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Filing } from '../api/client'
 import { FilingList } from './FilingList'
 import { ErrorMessage } from './QueryStatus'
+import styles from './PagedFilingList.module.css'
 
 type Props = {
   /** The pages loaded so far, from an infinite query. */
@@ -14,6 +15,7 @@ type Props = {
   /** Shown when there are no filings at all. */
   empty: string
   showCompany?: boolean
+  byDay?: boolean
 }
 
 /**
@@ -29,6 +31,7 @@ export function PagedFilingList({
   error,
   empty,
   showCompany,
+  byDay,
 }: Props) {
   const filings = pages.flatMap((page) => page.items)
   const list = useRef<HTMLDivElement>(null)
@@ -37,7 +40,9 @@ export function PagedFilingList({
   useEffect(() => {
     const index = focusIndex.current
     if (index === undefined) return
-    const link = list.current?.querySelectorAll('li')[index]?.querySelector('a')
+    const link = list.current
+      ?.querySelectorAll('li')
+      [index]?.querySelector<HTMLAnchorElement>('a[data-headline]')
     if (!link) return
     focusIndex.current = undefined
     link.focus()
@@ -55,12 +60,12 @@ export function PagedFilingList({
   return (
     <>
       <div ref={list}>
-        <FilingList filings={filings} showCompany={showCompany} />
+        <FilingList filings={filings} showCompany={showCompany} byDay={byDay} />
       </div>
       {filings.length === 0 && <p className="muted">{empty}</p>}
       {error && <ErrorMessage error={error} />}
       {hasNextPage && (
-        <p>
+        <p className={styles.more}>
           <button
             type="button"
             onClick={loadMore}

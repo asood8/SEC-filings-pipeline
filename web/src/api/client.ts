@@ -42,6 +42,7 @@ export function filingsFeedUrl(
     formType?: string
     item?: string
     unusual?: boolean
+    followed?: boolean
   } = {},
 ) {
   const params = new URLSearchParams()
@@ -49,6 +50,7 @@ export function filingsFeedUrl(
   if (filter.formType) params.set('form_type', filter.formType)
   if (filter.item) params.set('item', filter.item)
   if (filter.unusual) params.set('unusual', 'true')
+  if (filter.followed) params.set('followed', 'true')
   const query = params.toString()
   return `${API_BASE_URL}/feeds/filings.atom${query ? `?${query}` : ''}`
 }

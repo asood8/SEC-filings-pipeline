@@ -1,0 +1,8 @@
+/* Under the filings, not under their dates. */
+.more {
+  max-width: none;
+  margin: 0;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}

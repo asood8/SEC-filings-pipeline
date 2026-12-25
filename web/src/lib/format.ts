@@ -79,6 +79,29 @@ export function formatWeekday(isoDate: string): string {
   return weekdayFormat.format(new Date(`${isoDate}T00:00:00Z`))
 }
 
+const weekdayNameFormat = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  timeZone: 'UTC',
+})
+
+/** A date-only value's weekday: "Friday". */
+export function formatWeekdayName(isoDate: string): string {
+  return weekdayNameFormat.format(new Date(`${isoDate}T00:00:00Z`))
+}
+
+const dayAndMonthFormat = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
+
+/** A date-only value for a list's day: "November 6", with the year when it isn't this one. */
+export function formatDayAndMonth(isoDate: string, now = new Date()): string {
+  const day = dayAndMonthFormat.format(new Date(`${isoDate}T00:00:00Z`))
+  const year = isoDate.slice(0, 4)
+  return year === String(now.getFullYear()) ? day : `${day}, ${year}`
+}
+
 /** A timestamp on the market's clock, as companies announce calls: "Oct 21, 2026, 5:30 PM ET". */
 export function formatEasternTime(isoDateTime: string): string {
   return `${easternFormat.format(new Date(isoDateTime))} ET`

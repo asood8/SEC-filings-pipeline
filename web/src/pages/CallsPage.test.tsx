@@ -46,10 +46,8 @@ describe('CallsPage', () => {
     ).toBeInTheDocument()
     expect(document.title).toBe('Upcoming calls · Filingwire')
     const days = await screen.findAllByRole('heading', { level: 2 })
-    expect(days.map((h) => h.textContent)).toEqual([
-      'Wednesday, October 28',
-      'Thursday, October 29',
-    ])
+    expect(days.map((h) => h.textContent)).toEqual(['October 28', 'October 29'])
+    expect(screen.getByText('Wednesday')).toBeInTheDocument()
 
     const wednesday = days[0].closest('section')!
     const [msft, adbe] = within(wednesday).getAllByRole('listitem')

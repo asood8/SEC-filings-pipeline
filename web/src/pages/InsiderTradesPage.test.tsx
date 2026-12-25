@@ -63,12 +63,11 @@ describe('InsiderTradesPage', () => {
     expect(rowText(lennar)).toEqual([
       'LEN Lennar Corp',
       'Berkshire Hathaway Inc (10% owner); Warren E Buffett (10% owner)',
-      '$212,395,151 2,743,529 shares',
+      '$212,395,151 2,743,529 shares at $77.42',
       'New position 2,743,529 held after',
-      '$77.42',
       'Sep 19, 2026',
       'No',
-      'Filed Sep 21, 2026 (LEN Form 4)',
+      'Sep 21, 2026 (LEN Form 4)',
     ])
     // Each row is titled by its stock, for screen readers moving across the row.
     expect(within(lennar).getByRole('rowheader')).toHaveTextContent(
@@ -81,7 +80,7 @@ describe('InsiderTradesPage', () => {
     expect(
       // The link's name says which filing it opens, out of context too.
       within(lennar).getByRole('link', {
-        name: 'Filed Sep 21, 2026 (LEN Form 4)',
+        name: 'Sep 21, 2026 (LEN Form 4)',
       }),
     ).toHaveAttribute('href', '/filings/0001193125-26-397059')
     expect(rowText(fund)).toEqual([
@@ -89,10 +88,9 @@ describe('InsiderTradesPage', () => {
       'Timothy D Cook (Executive Chair, Director)',
       '—* 1,000 shares',
       '+10% 11,000 held after',
-      '—',
       'Oct 2, 2026',
       'Not stated',
-      'Filed Oct 5, 2026 (Example Municipal Fund Form 4)',
+      'Oct 5, 2026 (Example Municipal Fund Form 4)',
     ])
     expect(within(fund).getAllByRole('link')).toHaveLength(1) // the filing only
     expect(screen.getByText(/since Sep 8, 2026/)).toBeInTheDocument()

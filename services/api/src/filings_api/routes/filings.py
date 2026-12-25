@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Path, Query
 from filings_api.pagination import decode_cursor, encode_cursor
 from filings_api.queries import (
     CikFilter,
+    FollowedFilter,
     ItemFilter,
     SessionDep,
     Since,
@@ -14,6 +15,7 @@ from filings_api.queries import (
     UnusualFilter,
     check_dates,
     filing_select,
+    marked_clause,
     reporting_owners_out,
     reports_item,
     to_filing_out,
@@ -59,6 +61,7 @@ def list_filings(
     ] = None,
     item: ItemFilter = None,
     unusual: UnusualFilter = False,
+    followed: FollowedFilter = False,
     since: Since = None,
     until: Until = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
@@ -74,6 +77,8 @@ def list_filings(
         query = query.where(reports_item(item))
     if unusual:
         query = query.where(unusual_clause())
+    if followed:
+        query = query.where(marked_clause())
     if since is not None:
         query = query.where(Filing.filed_at >= since)
     if until is not None:

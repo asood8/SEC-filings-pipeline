@@ -91,7 +91,7 @@ function Groups({
 }) {
   return (
     <>
-      <p className="muted">{subscriptions.length} of 25 alerts used.</p>
+      <p className={styles.used}>{subscriptions.length} of 25 alerts used.</p>
       <ul className={styles.list}>
         {byCompany(subscriptions).map((group) => {
           const { company } = group[0]

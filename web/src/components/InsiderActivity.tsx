@@ -6,6 +6,7 @@ import { DataTable } from './DataTable'
 import styles from './DataTable.module.css'
 import { OwnerNames } from './OwnerNames'
 import { ErrorMessage, Loading } from './QueryStatus'
+import { Section } from './Section'
 
 const DAYS = 90
 
@@ -13,8 +14,7 @@ const DAYS = 90
 export function InsiderActivity({ ticker }: { ticker: string }) {
   const query = useQuery(insiderActivityQuery(ticker, DAYS))
   return (
-    <section aria-labelledby="insider-activity">
-      <h2 id="insider-activity">Insider buying and selling</h2>
+    <Section id="insider-activity" title="Insider buying and selling">
       {query.isPending ? (
         <Loading label="Loading insider trades…" />
       ) : query.isError ? (
@@ -114,7 +114,7 @@ export function InsiderActivity({ ticker }: { ticker: string }) {
           <Planned activity={query.data} />
         </>
       )}
-    </section>
+    </Section>
   )
 }
 

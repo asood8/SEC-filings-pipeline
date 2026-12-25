@@ -69,6 +69,27 @@ We will build the website as a single-page app with **Vite, React, and TypeScrip
   personal address is published. The About page names the models and says "Built with Llama",
   as the Llama 3.2 license asks of a service that uses it. Written without a lawyer.
 
+### Page design (added 2026-12-24)
+
+Every headline was bold and blue, so an $8.2 billion acquisition looked like a routine stock
+credit, lines ran to 130 characters, and feed addresses and method notes came before the content.
+The pages now share one layout and a few rules:
+
+- **Two columns** (`components/Section`): a narrow one that names things (a day, a part of a
+  filing, a letter) beside the content, which keeps to about 70 characters a line. One column on
+  a phone.
+- **Weight marks news:** 8-Ks and unusual filings are semibold, routine Form 4s regular. Headlines
+  are in the text's color; the accent is for links, tickers and controls, and "Unusual" is the
+  only colored label.
+- **Shares as bars** (`components/ShareBar`): one color, a line where the usual share is, and
+  always the figure beside it, so the bar itself is hidden from screen readers.
+- **Public Sans** (`@fontsource-variable/public-sans`, SIL Open Font License), served from the
+  site, so the CSP's `font-src 'self'` holds and no visitor's address goes to a font host. English
+  pages load one 27 KB file.
+
+The contrast ratios were computed again for both color schemes: at least 4.5:1 for text and 3:1
+for the outlines of controls.
+
 ## Alternatives considered
 
 - **Next.js with static export.** Its main strengths are server-side rendering, server

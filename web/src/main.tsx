@@ -5,6 +5,7 @@ import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { shouldRetry } from './api/client'
 import { routes } from './routes'
+import '@fontsource-variable/public-sans'
 import './index.css'
 
 const queryClient = new QueryClient({

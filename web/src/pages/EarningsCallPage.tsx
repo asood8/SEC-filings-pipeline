@@ -4,6 +4,7 @@ import { isNotFound, type CallExchange } from '../api/client'
 import { callSummaryQuery } from '../api/queries'
 import { ExternalLink } from '../components/ExternalLink'
 import { ErrorMessage, Loading } from '../components/QueryStatus'
+import { Section } from '../components/Section'
 import { formatDate } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import { NotFoundPage } from './NotFoundPage'
@@ -41,7 +42,7 @@ export function EarningsCallPage() {
   return (
     <>
       <h1>{summary.headline}</h1>
-      <p className="muted">
+      <p className={styles.meta}>
         <Link to={`/companies/${summary.ticker}`}>{summary.company_name}</Link>{' '}
         · earnings call of{' '}
         <time dateTime={summary.call_date}>
@@ -52,11 +53,10 @@ export function EarningsCallPage() {
           Full transcript on {siteOf(summary.source_url)}
         </ExternalLink>
       </p>
-      <section>
-        <h2>Takeaways from the Q&amp;A</h2>
-        <p>{summary.summary}</p>
+      <Section title="Takeaways from the Q&A">
+        <p className={styles.summary}>{summary.summary}</p>
         {summary.key_points.length > 0 && (
-          <ul>
+          <ul className={styles.points}>
             {summary.key_points.map((point) => (
               <li key={point}>{point}</li>
             ))}
@@ -76,9 +76,15 @@ export function EarningsCallPage() {
             the transcript doesn't.
           </p>
         )}
-      </section>
-      <section>
-        <h2>Questions and answers</h2>
+      </Section>
+      <Section
+        title="Questions and answers"
+        aside={
+          <span className="muted">
+            {summary.exchanges.length} from analysts
+          </span>
+        }
+      >
         <ol className={styles.exchanges}>
           {summary.exchanges.map((exchange, index) => (
             <Exchange
@@ -93,8 +99,8 @@ export function EarningsCallPage() {
             summarized; the transcript has {failed === 1 ? 'it' : 'them'}.
           </p>
         )}
-      </section>
-      <p className="muted">
+      </Section>
+      <p className={styles.model}>
         Summarized by an AI model ({summary.model}) from the company's own
         transcript, so it may contain errors. Read the transcript before relying
         on it.

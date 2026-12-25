@@ -2,14 +2,25 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
-  align-items: center;
-  margin-bottom: 0;
+  align-items: baseline;
+  max-width: none;
+  margin: 0 0 0.6rem;
   color: var(--muted);
 }
 
 .ticker {
-  font-family: var(--mono);
-  font-weight: 600;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.original {
+  margin: 0 0 2rem;
+}
+
+/* The point of the page, a step larger than the rest. */
+.summary {
+  font-size: 1.125rem;
+  line-height: 1.55;
 }
 
 .details {
@@ -30,4 +41,27 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.points {
+  display: grid;
+  gap: 0.35rem;
+  max-width: var(--prose);
+  padding-left: 1.1rem;
+}
+
+.points li::marker {
+  color: var(--muted);
+}
+
+.items {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0;
+  list-style: none;
+}
+
+.items strong {
+  display: inline-block;
+  min-width: 3rem;
 }

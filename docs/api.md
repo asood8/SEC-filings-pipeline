@@ -9,7 +9,9 @@ take `form_type`, which includes the form's amendments, `cik`, and filing dates 
 `/filings` and the Atom feed also take an 8-K `item`, e.g. `5.02` for officer changes, and
 `unusual=true` for the filings the timeline model found unusual for their company; every filing
 carries its `timeline_score`, with the reason in words and, for an unusual one, `follows`: what
-came after such filings at large companies more or less often than usual, ADR-0024),
+came after such filings at large companies more or less often than usual, ADR-0024; and
+`followed=true` for only those marked ▲: unusual filings of a kind some other filing followed,
+more often than usual, in at least 10% of cases),
 `GET /filings/{accession_no}` (with a Form 4's transaction lines, the filing an amendment amends,
 and the amendments of a filing), `GET /companies`,
 `GET /companies/{ticker}`, `GET /companies/{ticker}/insider-activity?days=90` (insiders'
@@ -25,7 +27,7 @@ subscribe to, `GET /calls.ics`; both take `ticker` for one company's), and
 earnings calls' Q&A, from the companies' own transcripts: takeaways, then each analyst's
 question and management's answer, with a link to the transcript, ADR-0022), and
 `GET`/`POST /unsubscribe?token=...` (email alerts' signed one-click unsubscribe, no sign-in).
-`GET /feeds/filings.atom` (optionally `cik`, `form_type`, `item`, `unusual`) is
+`GET /feeds/filings.atom` (optionally `cik`, `form_type`, `item`, `unusual`, `followed`) is
 the latest summarized filings as an Atom feed, for a feed reader. A Form 4's reporting
 owners come with the name as filed and a readable one ("COOK TIMOTHY D" as "Timothy D Cook"),
 and with who they are to the company: a short `relationship` ("Executive Chair, Director",

@@ -123,6 +123,7 @@ export function follows(overrides: Partial<Follows> = {}): Follows {
     since: '2006-01-01',
     until: '2024-01-01',
     horizon_days: 90,
+    marked: true,
     kinds: [
       {
         filing:

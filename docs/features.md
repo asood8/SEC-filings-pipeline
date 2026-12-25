@@ -83,7 +83,9 @@ companies by 2025 revenue, ranked from their own SEC filings by `scripts/rank_co
 - **Forecasts** of 20 rare filing types (late reports, auditor changes, delistings, ...) for the
   next 90 days come from the same model every night. A company's page lists them beside how often
   all companies, and those of its industry group, had one, and how the forecasts did on years the
-  model never saw (ADR-0024, "Phase 5: forecasts").
+  model never saw (ADR-0024, "Phase 5: forecasts"). ▲ and ▼ mark the chances that rose or fell
+  clearly in a month, beyond the simulation's noise and beyond what the season does to every
+  company's.
 
 Example headlines from that run (public filings):
 

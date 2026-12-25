@@ -66,9 +66,11 @@ TARGETS: tuple[str, ...] = (
 @dataclass(frozen=True)
 class Forecast:
     """For each type (the model's order): the chance of at least one event of it in the horizon,
-    and the expected number."""
+    its standard error (how far it would move with other simulated futures; infinite with one
+    sample), and the expected number."""
 
     probability: np.ndarray
+    error: np.ndarray
     expected: np.ndarray
     samples: int
     stopped: int  # samples stopped at `max_events` before the horizon (their futures cut short)
@@ -181,8 +183,11 @@ class Forecaster:
             1 - np.exp(-every_exposure).mean(axis=0),
             (every_count > 0).mean(axis=0),
         )
+        each = np.where(self.target, 1 - np.exp(-every_exposure), every_count > 0)
+        n = len(each)
+        error = each.std(axis=0, ddof=1) / np.sqrt(n) if n > 1 else np.full(each.shape[1], np.inf)
         expected = np.where(self.target, every_exposure.mean(axis=0), every_count.mean(axis=0))
-        return Forecast(probability, expected, self.samples, stopped, tuple(kept))
+        return Forecast(probability, error, expected, self.samples, stopped, tuple(kept))
 
     def _simulate(
         self,

@@ -113,7 +113,8 @@ export interface paths {
          * @description The newest nightly forecast (ADR-0024, phase 5): for each rare filing type whose
          *     forecasts passed the check on the held-out years, the chance of at least one in the next 90
          *     days given the company's filing timeline, beside the share of all companies' 90-day
-         *     stretches with one and the share in its industry group. It describes filings, not what the
+         *     stretches with one and the share in its industry group, and whether it rose or fell since
+         *     about a month before. It describes filings, not what the
          *     company does; it isn't investment advice. Forecasts are by company only: there is no list
          *     of companies ranked by one.
          */
@@ -705,6 +706,11 @@ export interface components {
             /** Horizon Days */
             horizon_days: number;
             /**
+             * Compared With
+             * @description The day of the forecast `earlier` and `trend` compare with, about a month before; null when there is none.
+             */
+            compared_with: string | null;
+            /**
              * Industry Group
              * @description The company's SIC major group, which the industry shares are for.
              */
@@ -985,6 +991,23 @@ export interface components {
             industry: number | null;
             /** Industry Text */
             industry_text: string | null;
+            /**
+             * Earlier
+             * @description The chance about a month before (the response's `compared_with`); null without a forecast from then.
+             */
+            earlier: number | null;
+            /** Earlier Text */
+            earlier_text: string | null;
+            /**
+             * Trend
+             * @description How the chance moved since then: rising or falling from a change of at least one percentage point and half its odds that is also clearly more than the simulation's own noise. Not good or bad by itself.
+             */
+            trend: ("rising" | "falling" | "steady") | null;
+            /**
+             * Trend Shared
+             * @description For a rising or falling chance, whether other watchlist companies' chances typically moved about as much the same way, as they do with the season; null for a steady one, or with too few companies to say.
+             */
+            trend_shared: boolean | null;
             checked: components["schemas"]["ForecastCheck"] | null;
         };
         /** FilingOut */

@@ -977,6 +977,60 @@ below 1%; said to be counts of many companies' past filings, not a forecast for 
 in alerts. It differs from a company page's forecast on purpose: the forecast reads the
 company's whole history, and this only says what came after one kind of filing.
 
+### Rising and falling forecasts (2026-12-24)
+
+A company page's forecast said how likely a rare filing is, not whether that is changing. It now
+marks the chances that rose (▲) or fell (▼) since about a month before, with the earlier one:
+"▲ 8%, from 2%". Three things had to be sorted out first.
+
+**A month before.** The newest forecast is compared with the latest one made 28 to 35 days
+earlier with the same model and method. Forecasts began on 2026-12-24, so a company without one
+from then also gets the one the job would have made 30 days before, from the events before that
+day (`made_on` that day, `made_at` when it was really made). That also covers new companies, and
+nights the job was down. The job keeps 35 days of forecasts instead of 30.
+
+**Noise.** A chance is an average over 32 simulated futures, so two forecasts of one day differ.
+Measured on the 99 dev companies, four runs for the day and four for 30 days before (20 types,
+1,980 chances): a rule of one percentage point and 1.5 times the odds marked 198 chances in a
+month, and 69 between two runs of the *same* day. A third of the arrows would have been noise,
+most of them for one type (item 1.02: 34 in a month, 32 by chance). Each forecast now also keeps
+its standard error (`timeline_forecasts.errors`, from the spread over the futures), and a move
+must be 2.5 times the difference's: 115 in a month, 1.4 by chance, and in 97% of them the other
+runs agreed. More futures would cut the noise too, at two to four times the job's time, and
+would change the forecasts the test years checked.
+
+**The season.** 61 of the 99 companies' chances of an amended annual report rose between
+November 24 and December 24, 2026, because annual reports are coming. That is true but says
+nothing about one company. So the typical move of each type (the median change of the log-odds
+over all companies forecast both days, at least 20) is set aside: if less than 1.5 times the odds
+is left, the page shows no arrow and says "up from under 1%, as at most companies"
+(`trend_shared` in the API). Of the 142 moves on the dev watchlist, 56 were shared; 54 of the 99
+companies have an arrow, mostly one or two.
+
+**Do the arrows mean anything?** On the validation years (48,799 pairs of forecasts a quarter
+apart, the passed types; without the noise condition, since those runs didn't keep errors):
+
+| | Chances | A quarter before | Then | Had the filing |
+|---|---:|---:|---:|---:|
+| rising, beyond the typical move | 69,172 | 2.5% | 8.7% | 9.3% |
+| falling, beyond the typical move | 70,818 | 8.2% | 2.0% | 2.4% |
+| rising, shared | 15,190 | 2.7% | 6.6% | 6.4% |
+| falling, shared | 18,278 | 6.7% | 2.4% | 2.3% |
+
+What followed matched the newer chance, not the older one. These are the years the calibration
+was fitted on, which fixes each type's average but not which companies rise or fall; a month
+apart wasn't measured. By type it holds for most; item 4.02 is the exception (rising from 2.0% to
+7.2%, 2.9% came), and items 2.06 and Form 15-15D had too few cases to say. The test years weren't used.
+
+**Shown** by the forecasts' wording rules, on company pages only: arrows in the text's own color,
+since a rise isn't bad news by itself; no arrows in lists or alerts, and no ranking by change. A
+chance that fell below 1% stays in view instead of being folded away with the others.
+
+**Cost.** The nights that make the earlier forecasts take twice as long: every one of the first,
+then about one in six until late January 2027, when the real ones reach back far enough. 99
+companies took 3 minutes on the laptop; the 499 in production took 11 minutes for one forecast
+each. Memory stays the same: under a hard limit of 160 MiB, the job's own, it peaked at 128 MiB.
+
 ### In plain language
 
 - **A point process** is a model of when things happen. Instead of predicting a value, it

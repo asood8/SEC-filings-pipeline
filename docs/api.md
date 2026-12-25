@@ -14,7 +14,8 @@ came after such filings at large companies more or less often than usual, ADR-00
 and the amendments of a filing), `GET /companies`,
 `GET /companies/{ticker}`, `GET /companies/{ticker}/insider-activity?days=90` (insiders'
 purchases and sales per owner, grouped by owner CIK), `GET /companies/{ticker}/forecast` (the
-timeline model's nightly chances of rare filings in the next 90 days, beside their base rates,
+timeline model's nightly chances of rare filings in the next 90 days, beside their base rates and
+whether each rose or fell in a month (`trend`; `trend_shared` when most companies' did too),
 only for the types that passed their check on held-out years, ADR-0024), `GET /insider-trades?side=buy&days=30`
 (the largest purchases or sales across companies, one row per Form 4; `include_planned=false`
 leaves out 10b5-1 plan trades), and `GET /calls?days=60`

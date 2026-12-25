@@ -651,6 +651,21 @@ class FilingForecast(BaseModel):
         "the company has no SIC code."
     )
     industry_text: str | None
+    earlier: float | None = Field(
+        description="The chance about a month before (the response's `compared_with`); null "
+        "without a forecast from then."
+    )
+    earlier_text: str | None
+    trend: Literal["rising", "falling", "steady"] | None = Field(
+        description="How the chance moved since then: rising or falling from a change of at least "
+        "one percentage point and half its odds that is also clearly more than the simulation's "
+        "own noise. Not good or bad by itself."
+    )
+    trend_shared: bool | None = Field(
+        description="For a rising or falling chance, whether other watchlist companies' chances "
+        "typically moved about as much the same way, as they do with the season; null for a "
+        "steady one, or with too few companies to say."
+    )
     checked: ForecastCheck | None
 
 
@@ -660,6 +675,10 @@ class CompanyForecast(BaseModel):
         description="When the newest forecast was made (each night); null when there is none."
     )
     horizon_days: int
+    compared_with: date | None = Field(
+        description="The day of the forecast `earlier` and `trend` compare with, about a month "
+        "before; null when there is none."
+    )
     industry_group: str | None = Field(
         description="The company's SIC major group, which the industry shares are for."
     )

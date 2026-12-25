@@ -11,17 +11,40 @@ on its page and nowhere else, under ADR-0024's rules:
 - Each chance beside its base rates (all companies, and the company's industry group) and the
   check's numbers for its type; small ones as "under 1%".
 - Never in alerts, and no list of companies ranked by a forecast.
+
+A chance also says whether it rose or fell since about a month before (`trend`), only when it
+moved by more than one forecast differs from another of the same day.
 """
 
 import json
+import math
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import cache
 from importlib.resources import files
-from typing import Any
+from statistics import median
+from typing import Any, Literal
 
 from filings_common.parsed import ITEM_TITLES
 
 CALIBRATION_FILE = "timeline_forecast.json"
+
+# "A month before": the forecast made 28 to 35 days before the newest, the latest of them. When a
+# company has none (new on the watchlist, or the job was down), the nightly job makes the one it
+# would have made LOOK_BACK_DAYS before (filings_timeline.nightly).
+EARLIER_DAYS = (28, 35)
+LOOK_BACK_DAYS = 30
+
+# How far a chance must move to be called rising or falling: a percentage point, half its odds, and
+# TREND_ERRORS times the standard error of the difference. A forecast averages 32 simulated
+# futures, so two made on one day differ: without the last condition a third of the moves in a
+# month were no larger than that (ADR-0024, "Rising and falling forecasts").
+TREND_ODDS = 1.5
+TREND_POINTS = 0.01
+TREND_ERRORS = 2.5
+TYPICAL_FROM = 20  # companies, to say how their chances typically moved
+
+Trend = Literal["rising", "falling", "steady"]
 
 # The rare types the model forecasts (filings_timeline.forecast.TARGETS), as plural filings.
 _FORMS = {
@@ -161,6 +184,44 @@ def chance(probability: float) -> str:
     if probability > 0.99:
         return "over 99%"
     return f"{int(probability * 100 + 0.5)}%"
+
+
+def log_odds(p: float) -> float:
+    p = min(max(p, 1e-6), 1 - 1e-6)
+    return math.log(p / (1 - p))
+
+
+def trend(now: float, before: float, error_now: float, error_before: float) -> Trend:
+    """Whether a chance moved clearly since an earlier forecast: by a percentage point or more,
+    by half its odds or more (3% to 4.4%, or 30% to 39%), and by more than simulating other
+    futures would move it (the two standard errors)."""
+    moved = abs(now - before)
+    if moved < max(TREND_POINTS, TREND_ERRORS * math.hypot(error_now, error_before)):
+        return "steady"
+    change = log_odds(now) - log_odds(before)
+    if abs(change) < math.log(TREND_ODDS):
+        return "steady"
+    return "rising" if change > 0 else "falling"
+
+
+def typical_moves(
+    pairs: Iterable[tuple[Mapping[str, float], Mapping[str, float]]],
+) -> dict[str, float]:
+    """For each type, the median change of the log-odds over companies' (newest, a month before)
+    chances: the season's, mostly. Empty for fewer than TYPICAL_FROM companies."""
+    moves: dict[str, list[float]] = {}
+    for now, before in pairs:
+        for token in now.keys() & before.keys():
+            moves.setdefault(token, []).append(log_odds(now[token]) - log_odds(before[token]))
+    return {token: median(m) for token, m in moves.items() if len(m) >= TYPICAL_FROM}
+
+
+def shared(now: float, before: float, typical: float) -> bool:
+    """Whether a chance that rose or fell clearly did so much as other companies' chances did:
+    without their typical move, less than TREND_ODDS is left of its own."""
+    change = log_odds(now) - log_odds(before)
+    own = change - typical if change > 0 else typical - change
+    return own < math.log(TREND_ODDS)
 
 
 def sentence(token: str, probability: float, horizon_days: int) -> str:

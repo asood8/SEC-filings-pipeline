@@ -36,3 +36,4 @@ row below.
 | [0022](0022-earnings-call-qa.md) | Earnings-call Q&A summaries from companies' own transcripts | Accepted |
 | [0023](0023-dependency-updates.md) | Automatic dependency updates with Dependabot | Accepted |
 | [0024](0024-filing-timeline-model.md) | A learned model of companies' filing timelines | Accepted |
+| [0025](0025-fine-tuned-summary-model.md) | Our own fine-tuned model for 8-K summaries | Proposed |

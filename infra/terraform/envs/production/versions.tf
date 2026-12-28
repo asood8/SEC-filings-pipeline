@@ -33,7 +33,7 @@ terraform {
   required_providers {
     oci = {
       source  = "oracle/oci"
-      version = "~> 9.8"
+      version = "~> 10.0"
     }
     cloudflare = {
       source  = "cloudflare/cloudflare"
@@ -45,7 +45,7 @@ terraform {
     }
     grafana = {
       source  = "grafana/grafana"
-      version = "~> 4.47"
+      version = "~> 5.3"
     }
     random = {
       source  = "hashicorp/random"

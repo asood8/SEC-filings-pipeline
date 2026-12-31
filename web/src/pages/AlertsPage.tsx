@@ -95,6 +95,15 @@ function SignedIn({ user }: { user: User }) {
     signOut.mutate()
   }
 
+  function deleteForGood() {
+    if (
+      window.confirm(
+        "Delete your account and all your alerts? This can't be undone.",
+      )
+    )
+      deleteAccount.mutate()
+  }
+
   return (
     <div className={styles.parts}>
       <Section title="Your alerts" headingRef={alertsHeading}>
@@ -129,7 +138,7 @@ function SignedIn({ user }: { user: User }) {
           <p>This removes your account, every alert, and your alert history.</p>
           <button
             type="button"
-            onClick={() => deleteAccount.mutate()}
+            onClick={deleteForGood}
             disabled={deleteAccount.isPending}
           >
             Delete my account

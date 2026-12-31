@@ -9,7 +9,6 @@ look, which the log records: it shows how many models have seen the test years, 
 Imports PyTorch (dependency group `ml`).
 """
 
-import hashlib
 import json
 import time
 from collections.abc import Callable
@@ -22,11 +21,10 @@ import torch
 from filings_timeline import neural
 from filings_timeline.evaluate import Result, evaluate, marks_reference
 from filings_timeline.hazard import HazardModel
+from filings_timeline.inference import MODEL_FILES, model_sha256
 from filings_timeline.report import THIRD_CONDITION, NoBarError, gate_conditions, render_gate
 from filings_timeline.timeline import Timeline
 from filings_timeline.training import BATCH_COMPANIES
-
-MODEL_FILES = ("config.json", "weights.npz")
 
 
 class GateError(RuntimeError):
@@ -38,14 +36,6 @@ class Verdict:
     passed: bool
     result: Result
     summary: dict[str, object]
-
-
-def model_sha256(model_dir: Path) -> str:
-    """One hash of the model's files (weights and settings), naming the model in the log."""
-    digest = hashlib.sha256()
-    for name in MODEL_FILES:
-        digest.update(name.encode() + b"\0" + (model_dir / name).read_bytes())
-    return digest.hexdigest()
 
 
 def read_log(path: Path) -> list[dict[str, object]]:

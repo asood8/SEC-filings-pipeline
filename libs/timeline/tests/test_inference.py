@@ -1,3 +1,4 @@
+import hashlib
 import math
 import subprocess
 import sys
@@ -63,6 +64,29 @@ print("ok")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip() == "ok"
+
+
+def test_training_and_the_gate_need_only_numpy_and_pytorch() -> None:
+    """Kaggle's notebook installs this package without its dependencies."""
+    _torch()
+    code = """
+import sys
+sys.modules["filings_common"] = sys.modules["sqlalchemy"] = None  # any import of them fails
+from filings_timeline import cli, gate, report, run, training
+print("ok")
+"""
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "ok"
+
+
+def test_a_models_hash_never_changes(tmp_path: Path) -> None:
+    """The gate's log, the saved scores and the forecasts name models by it."""
+    (tmp_path / "config.json").write_bytes(b"{}")
+    (tmp_path / "weights.npz").write_bytes(b"weights")
+    assert inference.model_sha256(tmp_path) == (
+        hashlib.sha256(b"config.json\0{}weights.npz\0weights").hexdigest()
+    )
 
 
 def test_the_weights_are_named_and_shaped_as_pytorchs(timeline: Timeline, tmp_path: Path) -> None:

@@ -17,6 +17,7 @@ simulated ones are each sample's own. With no positional input (only the time be
 this is the same arithmetic as reading the window with the events appended, which a test checks.
 """
 
+import hashlib
 import json
 import math
 from collections.abc import Mapping
@@ -34,6 +35,17 @@ MIN_LOG_RATE = -30.0  # the lowest log intensity (per day) a hazard range can ta
 # weights saved before 2026-12-17: not a weight.
 STRAY = "allow_pickle"
 LAYER_NORM_EPS = 1e-5  # PyTorch's default
+# The files that make up a model, hashed in this order.
+MODEL_FILES = ("config.json", "weights.npz")
+
+
+def model_sha256(model_dir: Path) -> str:
+    """One hash of the model's files (weights and settings). It names the model in the gate's log,
+    in the saved scores and in the forecasts, so it must never change for the same files."""
+    digest = hashlib.sha256()
+    for name in MODEL_FILES:
+        digest.update(name.encode() + b"\0" + (model_dir / name).read_bytes())
+    return digest.hexdigest()
 
 
 @dataclass(frozen=True)

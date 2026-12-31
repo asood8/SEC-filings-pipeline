@@ -234,7 +234,7 @@ def _forecast_check(args: argparse.Namespace, dataset: Path) -> int:
     import numpy as np
 
     from filings_timeline import forecast_check as check
-    from filings_timeline.score import model_sha256
+    from filings_timeline.inference import model_sha256
     from filings_timeline.timeline import Timeline
 
     model_dir = args.model or args.data_dir / "models" / "neural"

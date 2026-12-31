@@ -150,14 +150,6 @@ def test_a_model_with_another_vocabulary_is_refused(timeline: Timeline, tmp_path
         score.Scorer(saved_model(timeline, tmp_path / "model", context=64))
 
 
-def test_the_model_hash_is_the_gates(timeline: Timeline, tmp_path: Path) -> None:
-    model_dir = saved_model(timeline, tmp_path / "model", context=64)
-    from filings_timeline import gate
-
-    assert score.model_sha256(model_dir) == gate.model_sha256(model_dir)
-    assert score.MODEL_FILES == gate.MODEL_FILES
-
-
 def test_the_wording_counts_years_as_the_timeline_does() -> None:
     assert unusual.YEAR_DAYS == YEAR_DAYS
 

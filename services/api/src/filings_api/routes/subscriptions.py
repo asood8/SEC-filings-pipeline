@@ -518,7 +518,7 @@ def _call_preview(
     session: Session, params: AlertPreviewQuery, ciks: list[int], since: date
 ) -> tuple[int, list[CallPreviewOut]]:
     """The summarized earnings calls since `since` that the alert would have sent, as the notifier
-    matches them (filings_notifier.handler.CallNotificationHandler): the alert follows the
+    matches them (filings_notifier.matching.call_subscriptions): the alert follows the
     company, isn't a keyword alert, and takes every form or earnings-call Q&A. Their count and
     the newest few, each with its current summary's headline. Calls aren't scored, so an
     unusual-only alert gets none."""

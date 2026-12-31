@@ -8,7 +8,8 @@
 #   listing + link: a page linking every transcript, and a regular expression for those links
 #     (matched against absolute URLs). Named groups order them, newest first: `date`
 #     (YYYY-MM-DD), or `year` and `quarter`. A link in the JSON a page embeds for its document
-#     lists may leave both out: its list's year and its entry's label ("Q1") give them.
+#     lists may leave both out: its list's year and its entry's label ("Q1") give them. They are
+#     the company's fiscal year and quarter: give fiscal_year_start_month unless it is January.
 #     `keep` (default 2) of the newest are considered.
 #   urls: address templates, filled for each day an earnings 8-K was filed (and the day after):
 #     {date:%Y-%m-%d} and other strftime codes, and the quarter the call reports: {year}, {yy},
@@ -56,6 +57,7 @@ link = '/investors/q(?P<quarter>[1-4])-(?P<year>\d{4})-pep[-_]transcript\.pdf$'
 ticker = "NKE"
 listing = "https://investors.nike.com/financial-information/financial-results"
 link = 'webcast_transcript/NIKE[-+]Inc\.?[-+]Q(?P<quarter>[1-4])FY(?P<year>\d{2})[-+]OFFICIAL[-+]Transcript[^/]*\.pdf$'
+fiscal_year_start_month = 6
 
 [[source]]
 ticker = "F"
@@ -69,11 +71,13 @@ link = '(?:doc_financials/(?P<year>\d{4})/q[1-4]|content_files)/Ford-Q(?P<quarte
 ticker = "DELL"
 listing = "https://investors.delltechnologies.com"
 link = 'webcast_transcript/(?:DELL_)?Q(?P<quarter>[1-4])_?FY(?P<year>\d{2})_(?:Earnings_)?Transcript\.pdf$'
+fiscal_year_start_month = 2
 
 [[source]]
 ticker = "SNX"
 listing = "https://ir.tdsynnex.com/overview/default.aspx"
 link = 'content_files/TD-SYNNEX-Corporation-Q(?P<quarter>[1-4])-(?P<year>\d{4})-Earnings-Call[^/]*\.pdf$'
+fiscal_year_start_month = 12
 
 [[source]]
 ticker = "JLL"
@@ -107,3 +111,4 @@ ticker = "ADP"
 # page's JSON lists them by fiscal year and quarter, which date them.
 listing = "https://investors.adp.com/financials/quarterly-results/default.aspx"
 link = '(?i)q4cdn\.com/\d+/files/(?:[^/]+/)*[^/]*transcript[^/]*\.pdf$'
+fiscal_year_start_month = 7

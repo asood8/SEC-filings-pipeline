@@ -13,7 +13,6 @@ event, or with at least half a window before them (`inference.make_chunks`). The
 is the share of those that were less surprising.
 """
 
-import hashlib
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -29,23 +28,13 @@ from filings_common.db import CompanyEvent, TimelineScore
 from filings_common.unusual import reason
 from filings_timeline import features
 from filings_timeline.events import MARK_COLUMNS
-from filings_timeline.inference import NumpyModel
+from filings_timeline.inference import NumpyModel, model_sha256
 from filings_timeline.marks import Plan
 from filings_timeline.timeline import DAY_SECONDS, YEAR_DAYS, Timeline
 from filings_timeline.vocab import INSIDER_FORMS, START, TOKENS
 
-# The files that make up a model, hashed in this order: the gate's `model_sha256` (gate.py
-# imports PyTorch, which production doesn't have; a test checks the two agree).
-MODEL_FILES = ("config.json", "weights.npz")
 # Fewer earlier events than this to compare with, and there is no percentile.
 MIN_COMPARED = 20
-
-
-def model_sha256(model_dir: Path) -> str:
-    digest = hashlib.sha256()
-    for name in MODEL_FILES:
-        digest.update(name.encode() + b"\0" + (model_dir / name).read_bytes())
-    return digest.hexdigest()
 
 
 @dataclass(frozen=True)

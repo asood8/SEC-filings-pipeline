@@ -94,6 +94,7 @@ def test_a_failed_transcript_site_does_not_fail_the_fetch_step(
         def ensure_indexes(self, retention: object) -> None:
             pass
 
+    monkeypatch.setenv("MONGODB_URL", "mongodb://unused")  # not a developer's .env
     monkeypatch.setattr(cli, "load_sources", lambda path: ["PEP", "JLL"])
     monkeypatch.setattr(cli, "MongoClient", Closable)
     monkeypatch.setattr(cli, "TranscriptStore", Store)

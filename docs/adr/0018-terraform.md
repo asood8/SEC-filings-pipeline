@@ -127,7 +127,8 @@ behaves the same while it lasts. So, applied before any upgrade (`modules/oci/gu
    alerts, which is why the quotas come first. The recipients are in the gitignored
    `production.tfvars` (`oci_budget_alert_emails`).
 7. **`scripts/retry-vm-capacity.sh` refuses to run** unless the quota policy is in the state:
-   unattended applies on an account that can be billed need the cap underneath them.
+   unattended applies on an account that can be billed need the cap underneath them. (Removed
+   2026-12-31 with the VM long running, ADR-0020; nothing applies Terraform unattended now.)
 
 **Three more, added 2026-11-09**, before the upgrade to Pay As You Go. Oracle's documentation
 says budget alerts are evaluated once every 24 hours (the forecast hourly, once there are three

@@ -17,7 +17,7 @@ import numpy as np
 
 from filings_timeline import baselines
 from filings_timeline.evaluate import Result, evaluate, marks_reference
-from filings_timeline.report import render
+from filings_timeline.report import number, render
 from filings_timeline.timeline import Timeline
 
 # The rate model's settings tried on the validation years: days of the all-company rate in the
@@ -113,9 +113,10 @@ def score(
             result = evaluate(model, timeline, windows[name])
             log(
                 f"{model.name} on {name}: {result.nll_nonroutine:.4f} nats per non-routine "
-                f"event ({_num(result.nll_after_quiet)} after a quiet hour, "
-                f"{_num(result.nll_after_quiet_from_hour)} from one hour on, "
-                f"{_num(result.nll_in_burst)} in a burst), calibration {_num(result.calibration)}"
+                f"event ({number(result.nll_after_quiet)} after a quiet hour, "
+                f"{number(result.nll_after_quiet_from_hour)} from one hour on, "
+                f"{number(result.nll_in_burst)} in a burst), "
+                f"calibration {number(result.calibration)}"
             )
             results.append(result)
     marks = {name: marks_reference(timeline, windows[name]) for name in ("validation", "test")}
@@ -133,7 +134,3 @@ def score(
     )
     (out / "baselines.md").write_text(render(run.results, run.marks, run.settings))
     return run
-
-
-def _num(value: float | None) -> str:
-    return "-" if value is None else f"{value:.4f}"

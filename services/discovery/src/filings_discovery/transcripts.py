@@ -52,6 +52,10 @@ MAX_BYTES = 4 * 1024 * 1024  # 3x the largest real transcript, a 1.3 MB PDF
 MAX_REDIRECTS = 5
 MIN_WORDS = 1_000  # less is a placeholder page, not a call's transcript
 EARNINGS_ITEM = "2.02"
+# How long after a quarter's end its call can come: annual reports are due within 60 days. Year-end
+# calls come up to about three weeks later after the quarter's end than the others.
+UNKNOWN_CALL_DELAY = timedelta(days=75)
+CALL_DELAY_MARGIN = timedelta(days=21)
 ORDINALS = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 
@@ -143,6 +147,14 @@ def reported_period(call_day: date, fiscal_year_start_month: int = 1) -> Period:
     start = fiscal_year_start_month
     fiscal_year = year if start == 1 or month < start else year + 1
     return Period(year, (month - 1) // 3 + 1, fiscal_year, (month - start) % 12 // 3 + 1)
+
+
+def quarter_end(fiscal_year: int, fiscal_quarter: int, fiscal_year_start_month: int = 1) -> date:
+    """The last day of a fiscal quarter, to the month (some companies' quarters end days off)."""
+    start = fiscal_year_start_month
+    months = start + 3 * fiscal_quarter - 2  # from January of the year the fiscal year starts in
+    year = fiscal_year if start == 1 else fiscal_year - 1
+    return _month_end(year + months // 12, months % 12 + 1)
 
 
 def fill(template: str, call_day: date, fiscal_year_start_month: int = 1) -> str:
@@ -393,6 +405,7 @@ def document_text(document: Document, source: Source) -> str | None:
 class Candidate:
     url: str
     call_date: date | None  # when the address or link gives it
+    quarter: tuple[int, int] | None = None  # else the fiscal year and quarter it is labeled with
 
 
 # Links in href attributes, and in the JSON some sites embed for their document lists (Q4's:
@@ -423,7 +436,7 @@ def _json_quarter(page: str, position: int) -> int | None:
 def listing_candidates(page: str, base_url: str, source: Source) -> list[Candidate]:
     """The newest `source.keep` transcript links on a listing page."""
     assert source.link is not None
-    found: dict[str, tuple[tuple[int, ...], date | None]] = {}
+    found: dict[str, tuple[tuple[int, ...], Candidate]] = {}
     for found_link in _LINKS.finditer(page):
         href = (found_link["href"] or found_link["json"]).replace("\\/", "/")
         try:
@@ -438,7 +451,7 @@ def listing_candidates(page: str, base_url: str, source: Source) -> list[Candida
                 day = date.fromisoformat(groups["date"])
             except ValueError:  # no such day (2026-02-30)
                 continue
-            found[url] = ((day.toordinal(),), day)
+            found[url] = ((day.toordinal(),), Candidate(url, day))
             continue
         year, quarter = groups.get("year"), groups.get("quarter")
         if found_link["json"]:
@@ -450,9 +463,10 @@ def listing_candidates(page: str, base_url: str, source: Source) -> list[Candida
                 quarter = _json_quarter(page, found_link.start())
         if year is None or quarter is None:
             continue  # can't be ordered, so can't be told apart from an old one
-        found[url] = ((int(year), int(quarter)), None)
-    newest = sorted(found.items(), key=lambda item: item[1][0], reverse=True)[: source.keep]
-    return [Candidate(url, day) for url, (_, day) in newest]
+        labeled = (int(year) + 2000 if int(year) < 100 else int(year), int(quarter))  # "FY27"
+        found[url] = (labeled, Candidate(url, None, labeled))
+    newest = sorted(found.values(), key=lambda item: item[0], reverse=True)[: source.keep]
+    return [candidate for _, candidate in newest]
 
 
 def template_candidates(source: Source, call_days: Iterable[date]) -> list[Candidate]:
@@ -572,7 +586,9 @@ def _fetch_company(
         candidates = template_candidates(source, (d for d in days if d <= today))
     new = []
     for candidate in candidates:
-        if candidate.url in known:
+        if candidate.url in known or _finished(
+            candidate, [day for _, day in stored], since, source.fiscal_year_start_month
+        ):
             continue
         if candidate.call_date and (
             candidate.call_date < since
@@ -588,6 +604,28 @@ def _fetch_company(
             done.add(reported_period(stored_day, source.fiscal_year_start_month))
             new.append(company.ticker)
     return new
+
+
+def _finished(
+    candidate: Candidate, stored_days: Sequence[date], since: date, start_month: int
+) -> bool:
+    """Whether a link's quarter shows, before it is downloaded, that there is nothing to store: its
+    call is stored (under another address: some sites' links change), or is surely older than
+    `since`. Without this the same few documents were downloaded every night, only to be dropped.
+
+    A quarter's call comes about as long after its end as the company's stored calls did, and at
+    most UNKNOWN_CALL_DELAY after it when none is stored."""
+    if candidate.quarter is None:
+        return False
+    delays = []
+    for day in stored_days:
+        period = reported_period(day, start_month)
+        quarter = (period.fiscal_year, period.fiscal_quarter)
+        if quarter == candidate.quarter:
+            return True
+        delays.append(day - quarter_end(*quarter, start_month) + CALL_DELAY_MARGIN)
+    delay = max(delays, default=UNKNOWN_CALL_DELAY)
+    return quarter_end(*candidate.quarter, start_month) + delay < since
 
 
 def _store(

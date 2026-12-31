@@ -91,6 +91,17 @@ def test_cache_keys_ignore_parameters_the_route_does_not_read(make_client: Clien
     assert client.get("/companies", params={"watchlist": "false"}).headers["X-Cache"] == "MISS"
 
 
+def test_a_parameter_given_twice_is_cached_by_its_order(make_client: ClientFactory) -> None:
+    client = make_client(cache_ttl_seconds=60)
+    # The route reads the last one, so these are two different requests.
+    watched = client.get("/companies?watchlist=false&watchlist=true")
+    every = client.get("/companies?watchlist=true&watchlist=false")
+    assert every.headers["X-Cache"] == "MISS"
+    assert watched.json() == client.get("/companies?watchlist=true").json()
+    assert every.json() == client.get("/companies?watchlist=false").json()
+    assert watched.json() != every.json()
+
+
 def test_routes_outside_the_schema_are_not_cached(make_client: ClientFactory) -> None:
     client = make_client(cache_ttl_seconds=60)
     calls = {"n": 0}
@@ -117,7 +128,7 @@ def test_every_public_get_route_declares_its_query_parameters(client: TestClient
 
 def test_statements_over_the_timeout_answer_503(make_client: ClientFactory, seeded: Engine) -> None:
     url = seeded.url.render_as_string(hide_password=False)
-    engine = create_engine(url, hide_parameters=True, statement_timeout_seconds=0.1)
+    engine = create_engine(url, statement_timeout_seconds=0.1)
     try:
         client = make_client(sessions=session_factory(engine))
 

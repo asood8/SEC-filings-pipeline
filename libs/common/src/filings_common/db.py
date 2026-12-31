@@ -665,6 +665,9 @@ class Notification(Base):
         sa.UniqueConstraint("subscription_id", "accession_no"),
         sa.UniqueConstraint("subscription_id", "transcript_id"),
         sa.CheckConstraint("(accession_no IS NULL) <> (transcript_id IS NULL)", name="subject"),
+        sa.Index(
+            "ix_notifications_pending", "retry_at", postgresql_where=sa.text("status = 'pending'")
+        ),
     )
 
     id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(always=True), primary_key=True)
@@ -685,11 +688,26 @@ class Notification(Base):
     )
     attempts: Mapped[int] = mapped_column(default=0, server_default=sa.text("0"))
     last_error: Mapped[str | None]
+    # When a pending alert is due to be tried again (filings_notifier.retries); NULL once settled.
+    retry_at: Mapped[datetime | None]
     sent_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=sa.func.now(), onupdate=sa.func.now()
     )
+
+
+class EmailSend(Base):
+    """One alert email sent, for the daily limits (ADR-0012). Kept apart from `notifications`,
+    whose rows go when an alert or account is deleted: the emails were still sent. So `user_id`
+    has no foreign key, and no address is stored. The notifier deletes rows after two days."""
+
+    __tablename__ = "email_sends"
+    __table_args__ = (sa.Index("ix_email_sends_sent_at", "sent_at"),)
+
+    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(sa.BigInteger)
+    sent_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
 
 
 class OutboxEvent(Base):
@@ -718,12 +736,10 @@ class OutboxEvent(Base):
 QUERY_CANCELED = "57014"
 
 
-def create_engine(
-    url: str, *, hide_parameters: bool = False, statement_timeout_seconds: float | None = None
-) -> sa.Engine:
-    """`hide_parameters` keeps bound values out of SQLAlchemy's error messages and logs, for
-    services whose queries carry user secrets (the API stores webhook URLs). Postgres's own error
-    details can still quote a row, e.g. the key in a unique violation.
+def create_engine(url: str, *, statement_timeout_seconds: float | None = None) -> sa.Engine:
+    """An engine whose error messages and logs never show the values bound to a statement: they
+    can be user secrets (webhook URLs, email addresses), and a crash prints its error. Postgres's
+    own error details can still quote a row, e.g. the key in a unique violation.
 
     `statement_timeout_seconds` makes Postgres cancel any statement that runs longer (SQLSTATE
     `QUERY_CANCELED`), for services that answer the public (the API), so a burst of slow queries
@@ -733,7 +749,7 @@ def create_engine(
         milliseconds = max(1, round(statement_timeout_seconds * 1000))
         connect_args["options"] = f"-c statement_timeout={milliseconds}"
     return sa.create_engine(
-        url, pool_pre_ping=True, hide_parameters=hide_parameters, connect_args=connect_args
+        url, pool_pre_ping=True, hide_parameters=True, connect_args=connect_args
     )
 
 

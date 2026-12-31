@@ -304,16 +304,16 @@ function LastDelivery({ subscription }: { subscription: Subscription }) {
   if (last.status === 'pending') {
     return (
       <p className={styles.status}>
-        Last alert ({filing}) hasn't gone through yet; it will be retried.
+        Last alert ({filing}) hasn't gone through yet
+        {last.error ? `: ${last.error}` : ''}. We keep trying for three days.
       </p>
     )
   }
   return (
     <p className={`${styles.status} ${styles.failed}`} role="status">
-      Last alert failed ({filing}): {last.error ?? 'rejected'}.{' '}
-      {subscription.channel === 'email'
-        ? 'Check your email address.'
-        : 'If the webhook was deleted, remove this alert and add it again with a new one.'}
+      Last alert failed ({filing}): {last.error ?? 'rejected'}.
+      {subscription.channel !== 'email' &&
+        ' If the webhook was deleted, remove this alert and add it again with a new one.'}
     </p>
   )
 }

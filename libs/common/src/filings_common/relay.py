@@ -1,8 +1,6 @@
 """The outbox relay process (`filings-outbox-relay`): create missing topics, then relay, and prune
 published events past their retention."""
 
-import signal
-import threading
 from datetime import timedelta
 
 from filings_common.config import (
@@ -16,6 +14,7 @@ from filings_common.health import Heartbeat
 from filings_common.kafka import PIPELINE_TOPICS, KafkaPublisher, ensure_topics
 from filings_common.outbox import OutboxPruner, run_relay
 from filings_common.telemetry import setup_telemetry
+from filings_common.worker import stop_on_signals
 
 PROCESS_NAME = "filings-outbox-relay"
 
@@ -33,10 +32,7 @@ def main() -> int:
         replication_factor=kafka.topic_replication_factor,
     )
 
-    stop = threading.Event()
-    for sig in (signal.SIGTERM, signal.SIGINT):  # SIGTERM is how Kubernetes stops a pod
-        signal.signal(sig, lambda *_: stop.set())
-
+    stop = stop_on_signals()
     engine = create_engine(DatabaseSettings().database_url.get_secret_value())
     sessions = session_factory(engine)
     publisher = KafkaPublisher(kafka.bootstrap_servers)

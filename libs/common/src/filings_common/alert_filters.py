@@ -15,16 +15,19 @@ such a trade passes the minimum, because missing a large trade is worse than one
 
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Literal, get_args
+from typing import Literal
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
 
 from filings_common.amendments import base_form
+from filings_common.db import Form4Transaction
 
 # The form type that stands for earnings-call Q&A summaries in a subscription's form types
 # (ADR-0022): a subscription with no form types gets them too, as it gets every form.
 CALL_QA = "earnings-call"
 
 Form4Trades = Literal["all", "open_market", "purchases"]
-FORM4_TRADES: tuple[str, ...] = get_args(Form4Trades)
 
 OPEN_MARKET_CODES = frozenset({"P", "S"})
 _CODES: dict[str, frozenset[str]] = {
@@ -41,6 +44,23 @@ class TradeLine:
     code: str | None
     shares: float | None
     price_per_share: float | None
+
+
+def trade_lines(session: Session, accession_nos: Collection[str]) -> dict[str, list[TradeLine]]:
+    """Each of these Form 4s' open-market stock trades, the only lines `wants_form4` looks at (an
+    empty list for a filing without any). For the notifier and the website's alert preview, so
+    both judge a filing by the same trades."""
+    lines: dict[str, list[TradeLine]] = {accession_no: [] for accession_no in accession_nos}
+    t = Form4Transaction
+    for row in session.execute(
+        sa.select(t.accession_no, t.code, t.shares, t.price_per_share).where(
+            t.accession_no.in_(accession_nos),
+            t.is_derivative.is_(False),
+            t.code.in_(sorted(OPEN_MARKET_CODES)),
+        )
+    ):
+        lines[row.accession_no].append(TradeLine(row.code, row.shares, row.price_per_share))
+    return lines
 
 
 def wants_form4(trades: str, min_value: int | None, lines: Iterable[TradeLine]) -> bool:

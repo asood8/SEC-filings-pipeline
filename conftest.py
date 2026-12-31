@@ -7,11 +7,14 @@ Tests never export telemetry. Those that check spans or metrics record them in m
 and `measured` fixtures).
 """
 
+import fcntl
 import os
+import tempfile
 import time
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, NoReturn
 
 import pytest
@@ -29,8 +32,9 @@ if TYPE_CHECKING:
 # variables take precedence over .env, and a blank endpoint means "unset".
 os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = ""
 
-# Defaults match .env.example. Tests use their own Redis DB and a throwaway Postgres database.
-TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
+# Defaults match .env.example. Each test run uses its own Redis database (_redis_url) and a
+# throwaway Postgres database.
+TEST_REDIS_SERVER = "redis://localhost:6379"
 TEST_POSTGRES_URL = os.environ.get(
     "TEST_POSTGRES_URL", "postgresql+psycopg://filings:filings-local-dev@localhost:5432/filings"
 )
@@ -161,8 +165,28 @@ def measured(_metric_reader: "InMemoryMetricReader") -> Measured:
 
 
 @pytest.fixture(scope="session")
-def redis_client() -> Iterator[redis.Redis]:
-    client = redis.Redis.from_url(TEST_REDIS_URL)
+def _redis_url() -> Iterator[str]:
+    """A database of the local Valkey that no other test run on this machine is using (never 0, the
+    development one), or TEST_REDIS_URL. Runs side by side would otherwise clear each other's rate
+    limits and caches. A locked file marks a database as taken: the system drops the lock with the
+    process, however it ends."""
+    if chosen := os.environ.get("TEST_REDIS_URL"):
+        yield chosen
+        return
+    for number in range(15, 0, -1):
+        with (Path(tempfile.gettempdir()) / f"filings-tests-redis-{number}.lock").open("w") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                continue
+            yield f"{TEST_REDIS_SERVER}/{number}"
+            return
+    pytest.fail("15 other test runs are using all of Valkey's databases")
+
+
+@pytest.fixture(scope="session")
+def redis_client(_redis_url: str) -> Iterator[redis.Redis]:
+    client = redis.Redis.from_url(_redis_url)
     try:
         client.ping()
     except redis.ConnectionError as exc:

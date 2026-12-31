@@ -17,6 +17,7 @@ from filings_api.schemas import (
     TimelineScoreOut,
 )
 from filings_common import follows
+from filings_common.amendments import matching_forms
 from filings_common.db import Company, Filing, FilingSearch, Form8KFiling, TimelineScore
 from filings_common.embeddings import Embedder
 from filings_common.forecasts import chance
@@ -101,6 +102,36 @@ def marked_clause() -> sa.ColumnElement[bool]:
 def check_dates(since: date | None, until: date | None) -> None:
     if since is not None and until is not None and since > until:
         raise HTTPException(status_code=422, detail="since is after until")
+
+
+def filing_filters(
+    *,
+    cik: int | None = None,
+    form_type: str | None = None,
+    item: str | None = None,
+    unusual: bool = False,
+    followed: bool = False,
+    since: date | None = None,
+    until: date | None = None,
+) -> list[sa.ColumnElement[bool]]:
+    """The conditions of a filing list's filters, for a `filing_select`. A form stands for its
+    amendments too (4: Form 4s and 4/As)."""
+    conditions: list[sa.ColumnElement[bool]] = []
+    if cik is not None:
+        conditions.append(Filing.cik == cik)
+    if form_type is not None:
+        conditions.append(Filing.form_type.in_(matching_forms(form_type)))
+    if item is not None:
+        conditions.append(reports_item(item))
+    if unusual:
+        conditions.append(unusual_clause())
+    if followed:
+        conditions.append(marked_clause())
+    if since is not None:
+        conditions.append(Filing.filed_at >= since)
+    if until is not None:
+        conditions.append(Filing.filed_at <= until)
+    return conditions
 
 
 def filing_select() -> sa.Select[
@@ -224,8 +255,15 @@ def _relationship_fields(stored: Mapping[str, Any] | None) -> dict[str, Any]:
 
 
 def company_by_ticker(session: Session, ticker: str) -> Company | None:
-    """Case-insensitive, with a dot or a dash as the class separator (BRK.B or BRK-B)."""
+    """Case-insensitive, with a dot or a dash as the class separator (BRK.B or BRK-B).
+
+    Two companies can have one ticker: when a company reorganizes under a new CIK, SEC's map
+    gives the new one the ticker, and the old one keeps it in our table (its filings are still
+    here). The watchlist's comes first, then the one the map listed last."""
     normalized = ticker.strip().upper().replace(".", "-")  # BRK.B -> BRK-B, as SEC writes it
     return session.scalars(
-        sa.select(Company).where(Company.ticker == normalized).order_by(Company.cik).limit(1)
+        sa.select(Company)
+        .where(Company.ticker == normalized)
+        .order_by(Company.on_watchlist.desc(), Company.updated_at.desc(), Company.cik)
+        .limit(1)
     ).first()

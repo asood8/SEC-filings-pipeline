@@ -94,6 +94,7 @@ _BLOCK_TAGS = frozenset(
     ]
 )
 _CELL_TAGS = frozenset({"td", "th"})
+_TABLE_TAGS = _CELL_TAGS | {"table", "tbody", "tfoot", "thead", "tr"}
 _HIDDEN_TAGS = frozenset({"script", "style", "head", "title", "ix:header"})
 _VOID_TAGS = frozenset(
     [
@@ -119,32 +120,54 @@ class Form8KParseError(ValueError):
 
 
 class _TextExtractor(HTMLParser):
-    """HTML to text lines: block elements end lines, and hidden content is skipped."""
+    """HTML to text lines: block elements end lines, and hidden content is skipped.
+
+    Tags are matched up the way browsers do, so that an element left open, or an end tag too many,
+    doesn't change what counts as hidden: an end tag closes the nearest open element of its name
+    and everything inside it, and is ignored when there is none.
+    """
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
-        self._open: list[bool] = []  # one entry per open element: is it hidden?
+        self._open: list[tuple[str, bool]] = []  # the open elements: tag, and is it hidden?
 
     def _hidden(self) -> bool:
-        return any(self._open)
+        return any(hidden for _, hidden in self._open)
+
+    def _close(self, tag: str) -> None:
+        """Close the nearest open `tag` and everything inside it, if one is within reach: only a
+        table's own tags reach out of a cell, and only a block's end tag out of another block (a
+        paragraph's doesn't: a paragraph holds no block)."""
+        block = (tag in _BLOCK_TAGS and tag != "p") or tag in _CELL_TAGS
+        for i in range(len(self._open) - 1, -1, -1):
+            open_tag = self._open[i][0]
+            if open_tag == tag:
+                del self._open[i:]
+                return
+            if open_tag in _TABLE_TAGS and tag not in _TABLE_TAGS:
+                return
+            if open_tag in _BLOCK_TAGS and not block:
+                return
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _BLOCK_TAGS or tag in _CELL_TAGS:
             self.parts.append("\n" if tag in _BLOCK_TAGS else " ")
+        if tag in _BLOCK_TAGS and tag != "br":
+            self._close("p")  # the next block ends an open paragraph
         if tag in _VOID_TAGS:
             return
         style = (dict(attrs).get("style") or "").replace(" ", "").lower()
-        self._open.append(tag in _HIDDEN_TAGS or "display:none" in style)
+        self._open.append((tag, tag in _HIDDEN_TAGS or "display:none" in style))
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _BLOCK_TAGS:
             self.parts.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in _VOID_TAGS or not self._open:
+        if tag in _VOID_TAGS:
             return
-        self._open.pop()
+        self._close(tag)
         if tag in _BLOCK_TAGS:
             self.parts.append("\n")
 

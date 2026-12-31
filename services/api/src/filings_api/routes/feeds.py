@@ -18,17 +18,15 @@ from filings_api.queries import (
     ItemFilter,
     SessionDep,
     UnusualFilter,
+    filing_filters,
     filing_select,
-    marked_clause,
-    reports_item,
     timeline_score_out,
 )
-from filings_common.amendments import base_form, matching_forms
+from filings_common.amendments import base_form
 from filings_common.db import Company, Filing, Summary
 from filings_common.names import company_name
 from filings_common.parsed import EASTERN
 from filings_common.summaries import DISCLAIMER, FilingSummary
-from filings_common.unusual import unusual_clause
 
 router = APIRouter(tags=["feeds"])
 
@@ -38,6 +36,15 @@ FEED_SIZE = 50
 def _form_label(form_type: str) -> str:
     """ "Form 4", "Form 4/A"; 8-Ks are known by their number alone."""
     return f"Form {form_type}" if base_form(form_type) == "4" else form_type
+
+
+def _public_url(request: Request) -> str:
+    """The feed's own address as readers reach it: the proxy in front takes https and passes the
+    request on as http, saying so in X-Forwarded-Proto."""
+    forwarded = request.headers.get("X-Forwarded-Proto")
+    if request.app.state.trust_proxy_headers and forwarded in ("http", "https"):
+        return str(request.url.replace(scheme=forwarded))
+    return str(request.url)
 
 
 def _html(summary: FilingSummary, sec_url: str, unusual: str | None = None) -> str:
@@ -106,19 +113,14 @@ def filings_feed(
         filing_select()
         .add_columns(current.c.summary, current.c.created_at)
         .join(current, sa.true())  # filings without a summary yet are left out
+        .where(
+            *filing_filters(
+                cik=cik, form_type=form_type, item=item, unusual=unusual, followed=followed
+            )
+        )
         .order_by(Filing.filed_at.desc(), Filing.accession_no.desc())
         .limit(FEED_SIZE)
     )
-    if cik is not None:
-        query = query.where(Filing.cik == cik)
-    if form_type is not None:
-        query = query.where(Filing.form_type.in_(matching_forms(form_type)))
-    if item is not None:
-        query = query.where(reports_item(item))
-    if unusual:
-        query = query.where(unusual_clause())
-    if followed:
-        query = query.where(marked_clause())
 
     entries = []
     for filing, ticker, name, _, score, items, summary_json, summarized_at in session.execute(
@@ -157,7 +159,7 @@ def filings_feed(
         entries,
         id=f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'sec-filings:{view}')}",
         title=title,
-        self_url=str(request.url),
+        self_url=_public_url(request),
         updated=max((e.updated for e in entries), default=datetime.now(UTC)),
     )
     return conditional_response(request, body, media_type="application/atom+xml; charset=utf-8")

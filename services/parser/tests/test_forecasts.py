@@ -21,8 +21,8 @@ from filings_common.db import (
 from filings_common.forecasts import EARLIER_DAYS, LOOK_BACK_DAYS
 from filings_parser import forecasts
 from filings_timeline.forecast_check import calibrated
+from filings_timeline.inference import model_sha256
 from filings_timeline.nightly import KEEP_DAYS, Calibration, Nightly, prune, run
-from filings_timeline.score import model_sha256
 
 from .test_scoring import random_model
 

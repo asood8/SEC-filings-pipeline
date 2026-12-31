@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
+from urllib.parse import unquote
 
 import redis
 import sqlalchemy as sa
@@ -24,13 +25,14 @@ from filings_api.embedding_cache import QueryEmbeddingCache
 from filings_api.google import GoogleIdTokenVerifier, GoogleSigningKeys
 from filings_api.middleware import (
     PROBE_PATHS,
-    TOKEN_PATHS,
+    SECURITY_HEADERS,
     BodySizeLimitMiddleware,
     CacheMiddleware,
     CsrfMiddleware,
     RateLimitMiddleware,
     RedisBackoff,
     SecurityHeadersMiddleware,
+    StorableTextMiddleware,
 )
 from filings_api.readiness import DatabaseReadiness
 from filings_api.routes import (
@@ -109,9 +111,16 @@ def instrument(app: FastAPI) -> None:
     )
 
 
+def _has_token(path: str, query: str) -> bool:
+    """Whether a request's query may hold an unsubscribe token: any spelling of the path counts
+    ("/unsubscribe/", "/Unsubscribe"), even one no route serves."""
+    return bool(query) and "unsubscribe" in unquote(path).lower()
+
+
 def _redact_tokens(span: Span, scope: dict[str, Any]) -> None:
     """A signed unsubscribe token in the query works as a credential: keep it out of traces."""
-    if scope.get("path") in TOKEN_PATHS and span.is_recording():
+    query = scope.get("query_string", b"").decode("latin-1")
+    if _has_token(scope.get("path", ""), query) and span.is_recording():
         span.set_attribute("url.query", "token=REDACTED")
 
 
@@ -129,7 +138,7 @@ class AccessLogTokenFilter(logging.Filter):
 
 def _without_token(value: str) -> str:
     path, query = value.split("?", 1) if "?" in value else (value, "")
-    return f"{path}?token=REDACTED" if query and path in TOKEN_PATHS else value
+    return f"{path}?token=REDACTED" if _has_token(path, query) else value
 
 
 def redact_access_log() -> None:
@@ -190,7 +199,6 @@ def create_app(
             return
         engine = create_engine(
             DatabaseSettings().database_url.get_secret_value(),
-            hide_parameters=True,
             statement_timeout_seconds=settings.statement_timeout_seconds,
         )
         client = api_redis_client(RedisSettings().redis_url)
@@ -241,9 +249,10 @@ def create_app(
         unsubscribe_secret = configured.get_secret_value() if configured is not None else None
     app.state.unsubscribe_secret = unsubscribe_secret
     # Starlette runs the last-added middleware first, so requests pass through these bottom-up:
-    # CORS, then the rate limit, the body size limit, the CSRF check, and the cache. An oversized
-    # body still spends the client's rate limit.
+    # CORS, then the rate limit, the body size limit, the CSRF check, the text check, and the
+    # cache. An oversized body still spends the client's rate limit.
     app.add_middleware(CacheMiddleware)
+    app.add_middleware(StorableTextMiddleware)
     app.add_middleware(CsrfMiddleware)
     app.add_middleware(BodySizeLimitMiddleware)
     app.add_middleware(RateLimitMiddleware)
@@ -278,6 +287,14 @@ def create_app(
             {"detail": "the database took too long; try again shortly"},
             status_code=503,
             headers={"Retry-After": "5"},
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, exc: Exception) -> JSONResponse:
+        """The 500 for an error no route expected. Starlette sends it from outside the
+        middlewares (then raises the error on, for the log), so it adds their headers itself."""
+        return JSONResponse(
+            {"detail": "internal server error"}, status_code=500, headers=SECURITY_HEADERS
         )
 
     @app.get("/docs", include_in_schema=False)

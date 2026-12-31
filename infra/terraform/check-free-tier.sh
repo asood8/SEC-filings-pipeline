@@ -20,7 +20,6 @@ oci_core_subnet
 oci_core_instance
 oci_core_volume
 oci_core_volume_attachment
-oci_core_compute_capacity_report
 oci_limits_quota
 oci_budget_budget
 oci_budget_alert_rule

@@ -16,6 +16,7 @@ applying, reaching the cluster, Terraform state).
 - [Before you start](#before-you-start)
 - [Alert: No new filings in 24 hours](#alert-no-new-filings-in-24-hours)
 - [Alert: Dead-letter topic not empty](#alert-dead-letter-topic-not-empty)
+- [Alert: Alerts not going out](#alert-alerts-not-going-out)
 - [Alert: Consumer stalled](#alert-consumer-stalled)
 - [Alert: Pipeline service not reporting](#alert-pipeline-service-not-reporting)
 - [Alert: R2 free tier half used](#alert-r2-free-tier-half-used)
@@ -121,6 +122,29 @@ Warning, fires at once. A stage gave up on a message (its retries ran out, or th
 permanent) and moved it to `<topic>.dlq`. Nothing reads those topics, so the alert keeps firing
 until the topic is trimmed. Follow [Dead letters](#dead-letters-inspect-fix-replay-trim).
 
+## Alert: Alerts not going out
+
+Warning. Alerts to users on the named channel have been pending for over an hour. The notifier
+tries them again by itself, up to an hour apart, for three days, and then marks them failed; fix
+the cause within that time and nothing is lost.
+
+```
+kubectl -n filings logs deploy/notifier --since=2h | grep "not delivered yet\|waits"
+kubectl -n filings exec -i postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT s.channel, n.last_error, count(*), min(n.created_at) AS oldest
+FROM notifications n JOIN subscriptions s ON s.id = n.subscription_id
+WHERE n.status = 'pending' GROUP BY 1, 2 ORDER BY 3 DESC;
+SQL
+```
+
+- **email, "refused our login":** see [Email alerts](#email-alerts-delivery-and-the-daily-limit).
+- **email, "daily email limit":** more alerts matched than the limits allow; they go out as the
+  past day's emails age out.
+- **discord or slack, 429 or 5xx on every alert:** an outage at the service (its status page says).
+  On one alert only: that user's webhook; nothing to do.
+- **Don't wait for the next attempt:**
+  `UPDATE notifications SET retry_at = now() WHERE status = 'pending';`
+
 ## Alert: Consumer stalled
 
 Warning. A consumer group has had messages waiting for two hours and settled none of them
@@ -145,8 +169,8 @@ kubectl -n filings exec redpanda-0 -- rpk group describe <group>   # LAG per par
   of them; nothing is lost. An llm pod killed every few 8-Ks, with memory rising after each one,
   is keeping past prompts in RAM: check its arguments still include `--cache-ram 0` (ADR-0017).
 - **parser, notifier:** repeated retries in the log point at a dependency: MongoDB Atlas for the
-  parser (see the IP note under [Oracle](#oracle-idle-reclamation-and-capacity-errors)), webhook
-  or SMTP errors for the notifier.
+  parser (see the IP note under [Oracle](#oracle-idle-reclamation-and-capacity-errors)), Postgres
+  for the notifier (webhook and SMTP errors don't hold up its queue).
 - **A stuck consumer:** the relay and the consumers keep a heartbeat, and their liveness probe
   (`filings-healthcheck <process>`) restarts one whose loop stops beating (ADR-0017). A process
   that is alive but making no progress can still be restarted by hand, which is always safe
@@ -545,8 +569,9 @@ kubectl -n filings patch cronjob load-companies -p '{"spec":{"suspend":false}}'
 
 Email alerts go out through Oracle Cloud Email Delivery from `Filingwire <alerts@filingwire.app>`
 (replies go to contact@), signed with DKIM (ADR-0012). Two limits keep it inside the free 100 a
-day: the notifier sends at most `EMAIL_DAILY_LIMIT` (90) in any 24 hours and marks the rest
-failed ("the daily email limit (90) is reached"), and Oracle's quota stops at 95 a day.
+day: the notifier sends at most `EMAIL_DAILY_LIMIT` (90) in any 24 hours, and at most
+`EMAIL_DAILY_LIMIT_PER_USER` (20) to one account, and Oracle's quota stops at 95 a day. An email
+past a limit waits, up to three days.
 
 ```
 kubectl -n filings logs deploy/notifier --since=24h | grep -i "email\|smtp"
@@ -558,10 +583,11 @@ GROUP BY 1, 2;
 SQL
 ```
 
-- **The limit was reached:** someone's alerts match more than 90 filings a day (a keyword alert on
-  every company, in earnings season). Those emails are lost, not delayed; the Discord and Slack
-  ones still go. Raising the limit costs money past 100 a day, so narrow the alert instead.
-- **SMTP 535 (authentication):** the credentials were revoked or rotated. Make new ones for
+- **A limit was reached:** an account's alerts match more than 20 filings a day (a keyword alert on
+  every company, in earnings season), or everyone's more than 90. The emails go out later; the
+  Discord and Slack ones aren't held. Raising the total costs money past 100 a day.
+- **SMTP 535 (authentication):** the credentials were revoked or rotated. The emails wait for
+  three days ("Alerts not going out" fires after an hour). Make new ones for
   `filings-smtp` (infra/terraform/README.md, "Email alerts") and reseal the `smtp` Secret.
 - **Mail lands in spam:** check the console's Email Delivery, Email Domains page shows DKIM
   active, and that `dig TXT filingwire.app` has one SPF record including
@@ -898,7 +924,7 @@ To find why a company has none, open its investor site in a browser and compare 
   with the real address. Ship it in the next discovery image.
 - **The job's log says "not a usable transcript":** the document was found but has under 1,000
   words or no Q&A the splitter recognizes (filings_common.transcripts). A new way of introducing
-  questions needs a rule and a test there; then bump `SPLITTER_VERSION`.
+  questions needs a rule and a test there.
 - **"robots.txt disallows" or HTTP 403:** the site now refuses automated requests. Remove the
   source: the project only reads sites that allow it.
 - **"only https on the default port is fetched" or "is not a public address":** the source (or a
@@ -1077,9 +1103,7 @@ the next deadline to a year after that. Then close SSH again.
 **Idle reclamation.** Oracle may reclaim (stop) an Always Free instance whose CPU (95th
 percentile), network, and memory use all stay under 20% for 7 days. While the workloads run, the
 loaded models and the data stores should keep memory above 20% of 12 GB (their requests alone add
-up to 4.5 GiB); the risk is a VM that is stopped, or whose workloads are down, for a week. At the
-smaller size (1 OCPU, 6 GB; ADR-0020) there are no models, but the data stores still hold more
-than 20% (Redpanda alone reserves 1 GiB).
+up to 4.5 GiB); the risk is a VM that is stopped, or whose workloads are down, for a week.
 
 - **Check:** the OCI console, Compute, Instances, the instance, Metrics; or `kubectl top node`.
   Memory utilization must have data there: Oracle sees memory only through the Oracle Cloud
@@ -1102,31 +1126,12 @@ that availability domain right now. The configuration is fine.
 
 - Run `terraform apply` again later (everything else is already created), or for a new instance
   try another `oci_availability_domain_number` in regions that have several.
-- Or let `scripts/retry-vm-capacity.sh` do both: every minute it plans only the instance
-  (`-target`) in the next availability domain, checks the plan creates nothing else, and applies
-  it, for up to 24 hours (`INTERVAL`, `MAX_HOURS`; throttling, by Oracle or by R2 where the
-  state lives, waits `THROTTLE_WAIT` and tries again; so does the network failing while it
-  plans, and it releases a plan lock it finds left on this machine by a plan that was cut off,
-  with no terraform running). An attempt takes about 12 seconds and
-  touches nothing else. Attempts alternate between the sizes in `SIZES` (default `"2:12 1:6"`,
-  OCPU:GB, largest first): Oracle often has room for the smaller one sooner (ADR-0020). Once the
-  instance exists it records the domain and size in `production.tfvars` and finishes the VM in
-  two checked steps. First the still-empty data volume (moved to that domain if it was in
-  another) and its attachment, which the VM's bootstrap waits up to 20 minutes for. Then Atlas's
-  entry for its IP, which Atlas's API refuses while the laptop's IP isn't on the service
-  account's API access list (a home IP changes now and then): the VM runs anyway, and the log
-  says to add the IP and run `make tf-plan` and `make tf-apply`. Ashburn refused about 2,700
-  attempts over three days in October 2026; the laptop must stay awake for it.
-- **A VM with the smaller size grows in place.** The same script, started again or still
-  running, asks Oracle for a compute capacity report every `GROW_INTERVAL` seconds (5 minutes)
-  and resizes the VM to 2 OCPU and 12 GB only once Oracle answers `AVAILABLE`. A resize reboots
-  the VM, so it is never retried blindly. Once it has grown, delete the `small-vm` line in
-  `deploy/k8s/overlays/production/kustomization.yaml` in a pull request: the local LLM and
-  semantic search come back with the next deploy.
-- **Ask Oracle by hand** with the capacity report itself, from
-  `infra/terraform/tools/capacity-report` (`terraform init`, then `terraform apply` with
-  `-var` for `region`, `compartment_ocid`, `availability_domain`, `ocpus`, and `memory_gbs`; it
-  creates nothing).
+- In October 2026 Ashburn refused about 2,700 attempts over three days before it had room. The
+  script that retried every minute, the capacity report it asked Oracle for, and the Kubernetes
+  component for a 1 OCPU, 6 GB VM were removed once the VM ran at its full size (ADR-0020). If a
+  new VM has to wait for capacity again, they are in git history (`git show 8996362:<path>`):
+  `scripts/retry-vm-capacity.sh`, `infra/terraform/tools/capacity-report/main.tf` and
+  `deploy/k8s/components/small-vm/kustomization.yaml`.
 - Don't terminate or `-replace` a working VM casually: a new one needs capacity again.
 - Upgrading the account to Pay As You Go gets priority for capacity, but it bills what exceeds
   the free allowance instead of refusing it. It is the user's decision, and only with the
@@ -1149,9 +1154,8 @@ upgrade don't: they bill it. Seven layers keep the project at $0 either way (ADR
 6. A **$1 monthly budget** that emails `oci_budget_alert_emails` at the first cent charged and
    when the month's forecast reaches $1. It stops nothing, and it is slow: Oracle evaluates it
    once a day, on costs about a day old.
-7. **`scripts/retry-vm-capacity.sh` refuses to run** without the quota policy, and its plan
-   checks let it create only the VM, finish only its volume, attachment, and Atlas entry, and
-   grow only the VM in place.
+7. **Unattended applies need the quota policy**: the script that retried the VM refused to run
+   without it. No script applies Terraform unattended now, and none should without that check.
 8. **A daily inventory** (the `oci-inventory` CronJob, 07:23 UTC): it lists everything in the
    account with a read-only key and alerts through Grafana on anything the project doesn't
    create, on a missing or weakened quota policy or budget, on any spend, and on its own

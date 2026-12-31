@@ -133,7 +133,8 @@ the 2 cores.
 `tests/test_k8s_manifests.py` recomputes these totals from the rendered manifests and fails if
 they exceed the budget, so adding a workload means trimming another or revisiting the budget.
 
-**At the smaller size (added 2026-10-25, ADR-0020).** While the VM has 1 OCPU and 6 GB, the
+**At the smaller size (added 2026-10-25, ADR-0020; removed 2026-12-31, never needed: the VM came up
+at its full size).** While the VM has 1 OCPU and 6 GB, the
 production overlay lists `deploy/k8s/components/small-vm`. It drops the llm and embeddings
 workloads and trims:
 

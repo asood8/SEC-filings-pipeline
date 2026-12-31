@@ -17,8 +17,7 @@ each month, and a big catch-up upgrade is harder to review than small weekly one
 Dependabot version updates, configured in `.github/dependabot.yml`:
 
 - **What:** Python (`uv.lock`, the whole workspace), the website (`web/`), workflow actions (the SHA
-  and its version comment), and Terraform providers (`envs/production` and the capacity-report
-  tool). Python updates change only `uv.lock` (`versioning-strategy: lockfile-only`): the first
+  and its version comment), and Terraform providers (`envs/production`). Python updates change only `uv.lock` (`versioning-strategy: lockfile-only`): the first
   run also opened a pull request per package raising its minimum in `pyproject.toml`, and one
   moving `uv-build`'s range past the uv version the Dockerfile pins.
 - **When:** weekly, Mondays 07:00 UTC, just after the weekly audit. Minor and patch updates come

@@ -1103,9 +1103,7 @@ the next deadline to a year after that. Then close SSH again.
 **Idle reclamation.** Oracle may reclaim (stop) an Always Free instance whose CPU (95th
 percentile), network, and memory use all stay under 20% for 7 days. While the workloads run, the
 loaded models and the data stores should keep memory above 20% of 12 GB (their requests alone add
-up to 4.5 GiB); the risk is a VM that is stopped, or whose workloads are down, for a week. At the
-smaller size (1 OCPU, 6 GB; ADR-0020) there are no models, but the data stores still hold more
-than 20% (Redpanda alone reserves 1 GiB).
+up to 4.5 GiB); the risk is a VM that is stopped, or whose workloads are down, for a week.
 
 - **Check:** the OCI console, Compute, Instances, the instance, Metrics; or `kubectl top node`.
   Memory utilization must have data there: Oracle sees memory only through the Oracle Cloud
@@ -1128,31 +1126,12 @@ that availability domain right now. The configuration is fine.
 
 - Run `terraform apply` again later (everything else is already created), or for a new instance
   try another `oci_availability_domain_number` in regions that have several.
-- Or let `scripts/retry-vm-capacity.sh` do both: every minute it plans only the instance
-  (`-target`) in the next availability domain, checks the plan creates nothing else, and applies
-  it, for up to 24 hours (`INTERVAL`, `MAX_HOURS`; throttling, by Oracle or by R2 where the
-  state lives, waits `THROTTLE_WAIT` and tries again; so does the network failing while it
-  plans, and it releases a plan lock it finds left on this machine by a plan that was cut off,
-  with no terraform running). An attempt takes about 12 seconds and
-  touches nothing else. Attempts alternate between the sizes in `SIZES` (default `"2:12 1:6"`,
-  OCPU:GB, largest first): Oracle often has room for the smaller one sooner (ADR-0020). Once the
-  instance exists it records the domain and size in `production.tfvars` and finishes the VM in
-  two checked steps. First the still-empty data volume (moved to that domain if it was in
-  another) and its attachment, which the VM's bootstrap waits up to 20 minutes for. Then Atlas's
-  entry for its IP, which Atlas's API refuses while the laptop's IP isn't on the service
-  account's API access list (a home IP changes now and then): the VM runs anyway, and the log
-  says to add the IP and run `make tf-plan` and `make tf-apply`. Ashburn refused about 2,700
-  attempts over three days in October 2026; the laptop must stay awake for it.
-- **A VM with the smaller size grows in place.** The same script, started again or still
-  running, asks Oracle for a compute capacity report every `GROW_INTERVAL` seconds (5 minutes)
-  and resizes the VM to 2 OCPU and 12 GB only once Oracle answers `AVAILABLE`. A resize reboots
-  the VM, so it is never retried blindly. Once it has grown, delete the `small-vm` line in
-  `deploy/k8s/overlays/production/kustomization.yaml` in a pull request: the local LLM and
-  semantic search come back with the next deploy.
-- **Ask Oracle by hand** with the capacity report itself, from
-  `infra/terraform/tools/capacity-report` (`terraform init`, then `terraform apply` with
-  `-var` for `region`, `compartment_ocid`, `availability_domain`, `ocpus`, and `memory_gbs`; it
-  creates nothing).
+- In October 2026 Ashburn refused about 2,700 attempts over three days before it had room. The
+  script that retried every minute, the capacity report it asked Oracle for, and the Kubernetes
+  component for a 1 OCPU, 6 GB VM were removed once the VM ran at its full size (ADR-0020). If a
+  new VM has to wait for capacity again, they are in git history (`git show 8996362:<path>`):
+  `scripts/retry-vm-capacity.sh`, `infra/terraform/tools/capacity-report/main.tf` and
+  `deploy/k8s/components/small-vm/kustomization.yaml`.
 - Don't terminate or `-replace` a working VM casually: a new one needs capacity again.
 - Upgrading the account to Pay As You Go gets priority for capacity, but it bills what exceeds
   the free allowance instead of refusing it. It is the user's decision, and only with the
@@ -1175,9 +1154,8 @@ upgrade don't: they bill it. Seven layers keep the project at $0 either way (ADR
 6. A **$1 monthly budget** that emails `oci_budget_alert_emails` at the first cent charged and
    when the month's forecast reaches $1. It stops nothing, and it is slow: Oracle evaluates it
    once a day, on costs about a day old.
-7. **`scripts/retry-vm-capacity.sh` refuses to run** without the quota policy, and its plan
-   checks let it create only the VM, finish only its volume, attachment, and Atlas entry, and
-   grow only the VM in place.
+7. **Unattended applies need the quota policy**: the script that retried the VM refused to run
+   without it. No script applies Terraform unattended now, and none should without that check.
 8. **A daily inventory** (the `oci-inventory` CronJob, 07:23 UTC): it lists everything in the
    account with a read-only key and alerts through Grafana on anything the project doesn't
    create, on a missing or weakened quota policy or budget, on any spend, and on its own

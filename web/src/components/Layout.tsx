@@ -105,9 +105,7 @@ function useFocusOnNavigation(main: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const firstLoad = !loaded.current
     loaded.current = true
-    const part = hash
-      ? document.getElementById(decodeURIComponent(hash.slice(1)))
-      : null
+    const part = hash ? document.getElementById(partId(hash)) : null
     if (part) {
       previous.current = pathname
       part.scrollIntoView()
@@ -121,6 +119,15 @@ function useFocusOnNavigation(main: RefObject<HTMLElement | null>) {
     const target = heading ? focusable(heading) : main.current
     target?.focus({ preventScroll: true })
   }, [main, pathname, hash])
+}
+
+/** The id a "#..." names. One that isn't properly encoded ("#%") is taken as it is. */
+function partId(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1))
+  } catch {
+    return hash.slice(1)
+  }
 }
 
 /** An element focus can be moved to from code, though not reached with Tab. */

@@ -56,8 +56,8 @@ export function SubscriptionForm({
 }: Props) {
   const companies = useQuery(watchlistQuery())
   const create = useCreateSubscriptions()
-  const [tickers, setTickers] = useState<string[]>(
-    initialTicker ? [initialTicker.toUpperCase()] : [],
+  const [chosenTickers, setTickers] = useState<string[]>(
+    initialTicker ? [initialTicker.toUpperCase().replaceAll('.', '-')] : [],
   )
   const [filter, setFilter] = useState('')
   const [query, setQuery] = useState('')
@@ -76,6 +76,13 @@ export function SubscriptionForm({
     enabled: previewed !== undefined,
   })
 
+  // A link here can name a company that isn't on the watchlist (?ticker=...). It would have no
+  // checkbox to take it away with, so it isn't selected.
+  const tickers = companies.data
+    ? chosenTickers.filter((t) =>
+        companies.data.items.some((c) => c.ticker === t),
+      )
+    : chosenTickers
   const needle = filter.trim().toLowerCase()
   const shown = (companies.data?.items ?? []).filter(
     (c) =>
@@ -177,6 +184,12 @@ export function SubscriptionForm({
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
           />
+          {tickers.length < chosenTickers.length && (
+            <p className="muted">
+              The company in this link isn&apos;t on the watchlist.{' '}
+              <Link to="/suggest">Suggest a company</Link>
+            </p>
+          )}
           <div className={styles.companies}>
             {shown.map((company) => (
               <label key={company.cik} className={styles.chip}>
@@ -239,7 +252,7 @@ export function SubscriptionForm({
           </label>
           <span className={styles.help}>
             Earnings call Q&amp;A: a summary of what analysts asked, after the
-            call, for the 10 companies that publish their transcripts.
+            call, for the companies that publish their transcripts.
           </span>
         </fieldset>
 

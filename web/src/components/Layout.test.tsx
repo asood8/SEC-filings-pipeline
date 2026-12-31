@@ -80,6 +80,15 @@ describe('Layout', () => {
     expect(part.scrollIntoView).toHaveBeenCalled()
   })
 
+  it('shows the page when the part is not properly encoded', async () => {
+    mockApi({})
+    renderRoute('/about#%')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /About/ }),
+    ).toBeVisible()
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible()
+  })
+
   it('only scrolls there on the first load', async () => {
     mockApi({})
     renderRoute('/about#unusual-filings')

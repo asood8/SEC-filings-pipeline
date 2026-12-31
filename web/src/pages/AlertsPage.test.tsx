@@ -642,6 +642,69 @@ describe('AlertsPage', () => {
     expect(edit).toHaveFocus()
   })
 
+  it('leaves out a company in the link that is not on the watchlist', async () => {
+    mockApi({
+      '/me': () => USER,
+      '/subscriptions': () => subscriptions,
+      '/companies': () => WATCHLIST,
+    })
+    renderRoute('/alerts?ticker=NOPE')
+    expect(
+      await screen.findByText(/The company in this link isn't on/),
+    ).toBeVisible()
+    expect(screen.getByText('(0 selected)')).toBeVisible()
+    await userEvent.click(screen.getByRole('checkbox', { name: /AAPL/ }))
+    expect(screen.getByText('(1 selected)')).toBeVisible()
+  })
+
+  it('selects the company in the link', async () => {
+    mockApi({
+      '/me': () => USER,
+      '/subscriptions': () => subscriptions,
+      '/companies': () => ({
+        ...WATCHLIST,
+        items: [
+          ...WATCHLIST.items,
+          { ...WATCHLIST.items[0], cik: 1067983, ticker: 'BRK-B' },
+        ],
+      }),
+    })
+    renderRoute('/alerts?ticker=brk.b')
+    expect(await screen.findByRole('checkbox', { name: /BRK-B/ })).toBeChecked()
+    expect(screen.queryByText(/The company in this link/)).toBeNull()
+  })
+
+  it('deletes the account only once that is confirmed', async () => {
+    let deleted = 0
+    mockApi({
+      '/me': () =>
+        deleted
+          ? Response.json({ detail: 'not signed in' }, { status: 401 })
+          : USER,
+      'GET /subscriptions': () => subscriptions,
+      '/companies': () => WATCHLIST,
+      'DELETE /me': () => {
+        deleted += 1
+        return new Response(null, { status: 204 })
+      },
+    })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderRoute('/alerts')
+    await userEvent.click(await screen.findByText('Delete your account'))
+    const button = screen.getByRole('button', { name: 'Delete my account' })
+    await userEvent.click(button)
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(deleted).toBe(0)
+
+    confirm.mockReturnValue(true)
+    await userEvent.click(button)
+    expect(
+      await screen.findByRole('button', { name: 'Sign in with Google' }),
+    ).toBeInTheDocument()
+    expect(deleted).toBe(1)
+    confirm.mockRestore()
+  })
+
   it('removes an alert and signs out', async () => {
     let signedIn = true
     mockApi({

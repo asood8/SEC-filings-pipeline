@@ -36,13 +36,7 @@ from filings_api.schemas import (
     SubscriptionOut,
     SubscriptionUpdate,
 )
-from filings_common.alert_filters import (
-    CALL_QA,
-    OPEN_MARKET_CODES,
-    TradeLine,
-    wants_8k,
-    wants_form4,
-)
+from filings_common.alert_filters import CALL_QA, trade_lines, wants_8k, wants_form4
 from filings_common.amendments import changes_nothing, with_amendments
 from filings_common.db import (
     CallSummary,
@@ -53,7 +47,6 @@ from filings_common.db import (
     FilingSearch,
     FilingStatus,
     Form4Filing,
-    Form4Transaction,
     Notification,
     NotificationStatus,
     Subscription,
@@ -453,26 +446,6 @@ def _today() -> date:
     return datetime.now(EASTERN).date()
 
 
-def _trade_lines(session: Session, accession_nos: list[str]) -> dict[str, list[TradeLine]]:
-    """Form 4s' open-market stock trades, the only lines the filters look at (as the notifier
-    reads them)."""
-    lines: dict[str, list[TradeLine]] = {accession_no: [] for accession_no in accession_nos}
-    for row in session.execute(
-        sa.select(
-            Form4Transaction.accession_no,
-            Form4Transaction.code,
-            Form4Transaction.shares,
-            Form4Transaction.price_per_share,
-        ).where(
-            Form4Transaction.accession_no.in_(accession_nos),
-            Form4Transaction.is_derivative.is_(False),
-            Form4Transaction.code.in_(sorted(OPEN_MARKET_CODES)),
-        )
-    ):
-        lines[row.accession_no].append(TradeLine(row.code, row.shares, row.price_per_share))
-    return lines
-
-
 @router.get(
     "/subscriptions/preview",
     summary="Which recent filings and earnings calls an alert would have sent",
@@ -517,7 +490,7 @@ def preview_alert(
 
     # The same filters as the notifier (filings_common.alert_filters).
     form4_filtered = params.form4_trades != "all" or params.form4_min_value is not None
-    lines = _trade_lines(session, [r.form4 for r in rows if r.form4]) if form4_filtered else {}
+    lines = trade_lines(session, [r.form4 for r in rows if r.form4]) if form4_filtered else {}
 
     def wanted(row: Any) -> bool:
         if row[0].form_type == "4/A" and changes_nothing(session, row.form4):
@@ -545,7 +518,7 @@ def _call_preview(
     session: Session, params: AlertPreviewQuery, ciks: list[int], since: date
 ) -> tuple[int, list[CallPreviewOut]]:
     """The summarized earnings calls since `since` that the alert would have sent, as the notifier
-    matches them (filings_notifier.handler.CallNotificationHandler): the alert follows the
+    matches them (filings_notifier.matching.call_subscriptions): the alert follows the
     company, isn't a keyword alert, and takes every form or earnings-call Q&A. Their count and
     the newest few, each with its current summary's headline. Calls aren't scored, so an
     unusual-only alert gets none."""

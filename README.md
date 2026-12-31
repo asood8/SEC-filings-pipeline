@@ -124,7 +124,7 @@ For its forecasts, the model simulates each company's next 90 days 32 times. Of 
 every one of the 20, with an AUC between 0.73 and 0.95. Only those 20 are shown. The weakest is the
 amended quarterly report (10-Q/A): the model expected 862 and 559 came.
 
-![Apple's forecast table: seven rare filing types with their chance for Apple, for all companies and for its industry group, and how many the model expected and how many came in the check](docs/images/forecasts.png)
+![Apple's forecast table: six rare filing types with their chance for Apple as a bar and a number, for all companies and for its industry group, and an arrow on the one whose chance fell clearly in a month](docs/images/forecasts.png)
 
 In production there is no PyTorch: a NumPy forward pass, matched to PyTorch's by a test, scores each
 filing as it is parsed, within the parser's 256 MiB of memory. The model sees each filing's type,

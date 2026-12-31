@@ -25,12 +25,8 @@ from filings_common.db import (
     NotificationStatus,
     Subscription,
 )
-from filings_notifier.handler import (
-    GIVE_UP_AFTER,
-    RETRY_MAX,
-    CallNotificationHandler,
-    NotificationHandler,
-)
+from filings_notifier.delivery import GIVE_UP_AFTER, RETRY_MAX
+from filings_notifier.handler import CallNotificationHandler, NotificationHandler
 
 logger = logging.getLogger(__name__)
 

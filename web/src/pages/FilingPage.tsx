@@ -8,6 +8,7 @@ import { Form4Transactions } from '../components/Form4Transactions'
 import { OwnerNames } from '../components/OwnerNames'
 import { ErrorMessage, Loading } from '../components/QueryStatus'
 import { Section } from '../components/Section'
+import { SummaryText } from '../components/SummaryText'
 import { WhatFollows } from '../components/WhatFollows'
 import {
   formatDate,
@@ -249,30 +250,15 @@ function Summary({ filing }: { filing: FilingDetail }) {
       </p>
     )
   }
-  const unverified = summary.ungrounded_numbers ?? []
-  const unknownNames = summary.ungrounded_names ?? []
   return (
     <Section title="Summary">
-      <p className={styles.summary}>{summary.summary}</p>
-      {summary.key_points.length > 0 && (
-        <ul className={styles.points}>
-          {summary.key_points.map((point) => (
-            <li key={point}>{point}</li>
-          ))}
-        </ul>
-      )}
-      {unverified.length > 0 && (
-        <p className="fine-print">
-          Check these numbers against the original: {unverified.join(', ')}.
-          They appear in the summary but weren't found in the filing's text.
-        </p>
-      )}
-      {unknownNames.length > 0 && (
-        <p className="fine-print">
-          Check these names against the original: {unknownNames.join(', ')}. The
-          summary uses them, but the filing's text doesn't.
-        </p>
-      )}
+      <SummaryText
+        source="filing"
+        summary={summary.summary}
+        keyPoints={summary.key_points}
+        unverifiedNumbers={summary.ungrounded_numbers ?? []}
+        unknownNames={summary.ungrounded_names ?? []}
+      />
       <p className="muted">
         {summary.provider === 'template'
           ? "Written from the filing's structured data."

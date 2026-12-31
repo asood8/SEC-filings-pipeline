@@ -36,13 +36,8 @@ from filings_notifier.channels import (
     PermanentDeliveryError,
     UncertainDeliveryError,
 )
-from filings_notifier.handler import (
-    GIVE_UP_AFTER,
-    CallNotificationHandler,
-    EmailLimits,
-    NotificationHandler,
-    retry_delay,
-)
+from filings_notifier.delivery import GIVE_UP_AFTER, EmailLimits, retry_delay
+from filings_notifier.handler import CallNotificationHandler, NotificationHandler
 from filings_notifier.retries import INTERVAL_SECONDS, AlertRetrier
 
 pytestmark = pytest.mark.integration

@@ -128,7 +128,7 @@ def test_every_public_get_route_declares_its_query_parameters(client: TestClient
 
 def test_statements_over_the_timeout_answer_503(make_client: ClientFactory, seeded: Engine) -> None:
     url = seeded.url.render_as_string(hide_password=False)
-    engine = create_engine(url, hide_parameters=True, statement_timeout_seconds=0.1)
+    engine = create_engine(url, statement_timeout_seconds=0.1)
     try:
         client = make_client(sessions=session_factory(engine))
 

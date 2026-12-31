@@ -1,18 +1,12 @@
 # Kubernetes manifests
 
 The production system on one k3s node (Oracle Cloud Ampere A1: arm64, 2 OCPU, 12 GB), as
-Kustomize directories that Argo CD keeps in sync with git. Until Oracle has room for that size,
-the VM may have 1 OCPU and 6 GB; the production overlay then lists `components/small-vm`, which
-runs everything but the local LLM and the embedding server (8-K summaries from Gemini,
-keyword-only search) within the smaller budget ([ADR-0020](../../docs/adr/0020-start-small-grow-later.md)). You edit them on `main`; the
+Kustomize directories that Argo CD keeps in sync with git. You edit them on `main`; the
 application is deployed from the `production` branch, which the image workflow moves after each
 push to `main` that changes the code or the manifests, once the images are built and CI has
-passed ([Deploying](#deploying)). Why it is built this way, the
-resource budget, and the security posture are in
-[ADR-0017](../../docs/adr/0017-kubernetes-manifests.md).
-
-Nothing here has been applied to a cluster yet: the cluster is waiting on Oracle's capacity for
-its VM (ADR-0020). Everything renders and validates without one.
+passed ([Deploying](#deploying)). Why it is built this way, the resource budget, and the security
+posture are in [ADR-0017](../../docs/adr/0017-kubernetes-manifests.md). Everything renders and
+validates without a cluster.
 
 Operating it (alerts, dead letters, deploys and rollbacks, rotating secrets, backups and restores,
 capacity) is in the [runbook](../../docs/runbook.md).

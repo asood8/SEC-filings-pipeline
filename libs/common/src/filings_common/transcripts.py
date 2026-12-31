@@ -16,11 +16,6 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
-# Bump when splitting changes, so stored transcripts can be counted again.
-# 2: firms written with initials ("J.P. Morgan"); 3: a firm starting with one initial ("B. Riley"),
-# names with "de", "van"... ("Carlos de Alba"), and a first question after long queue instructions
-SPLITTER_VERSION = 3
-
 # Curly apostrophes and no-break spaces, as plain ones.
 _PLAIN = str.maketrans({chr(0x2018): "'", chr(0x2019): "'", chr(0xA0): " ", chr(0x202F): " "})
 _DOT_LEADERS = re.compile(r"\.{4,}[ .]*")  # FactSet's "................" between turns

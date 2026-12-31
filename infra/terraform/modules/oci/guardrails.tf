@@ -20,8 +20,8 @@ variable "pin_storage_to_availability_domain" {
   description = <<-EOT
     Allow block storage only in the VM's availability domain. A block-storage quota is per
     availability domain, so without this each domain of the region gets the whole free
-    allowance. Leave it false until the VM exists: while capacity is being looked for
-    (scripts/retry-vm-capacity.sh), its domain can still change.
+    allowance. Leave it false until the VM exists: while capacity is being looked for,
+    its domain can still change.
   EOT
   type        = bool
   default     = false

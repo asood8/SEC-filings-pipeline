@@ -63,11 +63,9 @@ updates:
       actions:
         patterns: ["*"]
 
-  # Terraform providers: each root module's .terraform.lock.hcl.
+  # Terraform providers: the root module's .terraform.lock.hcl.
   - package-ecosystem: terraform
-    directories:
-      - /infra/terraform/envs/production
-      - /infra/terraform/tools/capacity-report
+    directory: /infra/terraform/envs/production
     schedule:
       interval: weekly
       day: monday

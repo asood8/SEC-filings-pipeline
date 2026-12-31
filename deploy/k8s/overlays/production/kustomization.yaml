@@ -27,8 +27,6 @@ resources:
 # branch (images/kustomization.yaml).
 components:
   - images
-  # The VM came up at its full size (2 OCPU, 12 GB) at launch, so the local LLM and embedding
-  # servers run: no components/small-vm (docs/adr/0020).
 
 # Replica counts for the workloads that can run more than one copy. The rest must stay at one:
 # the data stores, the LLM servers, the outbox relay, and the summarizer (see each manifest).

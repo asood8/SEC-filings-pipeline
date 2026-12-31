@@ -18,7 +18,6 @@ modules/cloudflare/   tunnel to the API, DNS records, R2 buckets, Pages project
 modules/atlas/        project, M0 cluster, database user, IP access list
 modules/grafana/      dashboards and alert rules from deploy/grafana
 envs/production/      the root module that wires them together; tests/ holds the tests
-tools/capacity-report/  asks Oracle whether an A1 size fits, creating nothing (ADR-0020)
 check-free-tier.sh    fails on any resource type not on the free-tier allowlist
 ```
 
@@ -156,8 +155,7 @@ groups, plus two DNS records and a Pages project once `domain` is set. Nothing e
 
 - **"Out of host capacity"** when creating the instance is Oracle running out of A1 hosts, not
   a configuration error. Everything else is already created; run `terraform apply` again later,
-  or try another `oci_availability_domain_number` in regions that have several, or let
-  `scripts/retry-vm-capacity.sh` retry at both sizes and grow a smaller VM later
+  or try another `oci_availability_domain_number` in regions that have several
   ([runbook](../../docs/runbook.md#oracle-idle-reclamation-and-capacity-errors)).
 - **The VM bootstraps itself** in roughly 10 minutes: it mounts the block volume, installs k3s
   and Argo CD, and Argo CD starts syncing (the application from the `production` branch; see

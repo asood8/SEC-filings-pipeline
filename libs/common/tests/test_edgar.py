@@ -66,6 +66,14 @@ def test_retries_429_and_honors_retry_after() -> None:
     assert h.limiter.calls == 2  # the retry takes a token too
 
 
+def test_a_very_long_retry_after_is_not_waited_out() -> None:
+    h = Harness(
+        httpx2.Response(429, headers={"Retry-After": "86400"}), httpx2.Response(200, text="ok")
+    )
+    h.client.get("https://www.sec.gov/x")
+    assert h.sleeps == [120.0]
+
+
 def test_retries_network_errors() -> None:
     h = Harness(httpx2.ConnectError("connection refused"), httpx2.Response(200, text="ok"))
     assert h.client.get("https://www.sec.gov/x").text == "ok"

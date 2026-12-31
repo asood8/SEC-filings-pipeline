@@ -45,6 +45,18 @@ from filings_timeline import store as timeline_store
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
 
+# A company's filings that may fail in one poll before the rest wait for the next: one or two are
+# broken filings, more is SEC (or the object store) being down.
+MAX_FAILED_FILINGS = 3
+
+
+class FilingsFailedError(Exception):
+    """Some of a company's new filings couldn't be stored; the next poll tries them again."""
+
+    def __init__(self, failed: Sequence[str], new: int) -> None:
+        super().__init__(f"{len(failed)} filing(s) not stored: {', '.join(failed)}")
+        self.new = new  # those stored all the same
+
 
 @dataclass
 class DiscoveryResult:
@@ -93,6 +105,11 @@ def discover(
                         since=since,
                         exhibit_form_types=exhibit_form_types,
                     )
+                except FilingsFailedError as exc:  # each one is logged already
+                    logger.warning("CIK %d: %s", cik, exc)
+                    result.failed_ciks.append(cik)
+                    telemetry.record_error(span, exc)
+                    new = exc.new
                 except Exception as exc:
                     logger.exception("discovery failed for CIK %d", cik)
                     result.failed_ciks.append(cik)
@@ -120,7 +137,10 @@ def discover_company(
     since: date,
     exhibit_form_types: Collection[str] = (),
 ) -> int:
-    """Store and announce one company's new filings. Returns how many were new."""
+    """Store and announce one company's new filings. Returns how many were new.
+
+    A filing that can't be stored (its document is missing, say) doesn't hold up the newer ones:
+    they are stored first, then FilingsFailedError says which weren't."""
     submissions = edgar.submissions(cik)
     _record_industry(sessions, cik, industry(submissions), sic_code(submissions))
     # The company's timeline (ADR-0024, phase 3): every counted filing in its list, by the
@@ -154,13 +174,20 @@ def discover_company(
         [ref for ref in candidates if ref.accession_no in known and not known[ref.accession_no][1]],
     )
     new = 0
+    failed: list[str] = []
     # Oldest first, so events go out roughly in filing order.
     for ref in sorted(candidates, key=lambda r: (r.filed_at, r.accession_no)):
         if ref.accession_no in known:
             continue
         with_exhibits = ref.form_type in exhibit_form_types
-        if _store_and_record(sessions, edgar, store, cik, ref, with_exhibits=with_exhibits):
-            new += 1
+        try:
+            if _store_and_record(sessions, edgar, store, cik, ref, with_exhibits=with_exhibits):
+                new += 1
+        except Exception:
+            logger.exception("CIK %d: filing %s not stored", cik, ref.accession_no)
+            failed.append(ref.accession_no)
+            if len(failed) == MAX_FAILED_FILINGS:
+                break
     # A line for every company would be about 300 a poll at 500 companies: over the 120 a
     # minute that are exported (telemetry.LOG_EXPORT_LIMIT_PER_MINUTE), crowding out the
     # poll's warnings and its summary. A company with nothing new says so only at DEBUG.
@@ -171,6 +198,8 @@ def discover_company(
         len(candidates),
         new,
     )
+    if failed:
+        raise FilingsFailedError(failed, new)
     return new
 
 

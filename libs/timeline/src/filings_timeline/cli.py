@@ -206,7 +206,7 @@ def _seed(args: argparse.Namespace, dataset: Path) -> int:
     from filings_timeline.seed import seed
     from filings_timeline.sources import RawFiles
 
-    engine = create_engine(DatabaseSettings().database_url.get_secret_value(), hide_parameters=True)
+    engine = create_engine(DatabaseSettings().database_url.get_secret_value())
     seed(session_factory(engine), dataset, RawFiles(args.data_dir / "raw").submissions)
     return 0
 

@@ -22,12 +22,8 @@ from filings_notifier.channels import (
     SlackSender,
     SmtpEmailSender,
 )
-from filings_notifier.handler import (
-    CallNotificationHandler,
-    EmailLimits,
-    NotificationHandler,
-    TopicHandler,
-)
+from filings_notifier.delivery import EmailLimits
+from filings_notifier.handler import CallNotificationHandler, NotificationHandler, TopicHandler
 from filings_notifier.retries import AlertRetrier
 
 PROCESS_NAME = "filings-notifier"

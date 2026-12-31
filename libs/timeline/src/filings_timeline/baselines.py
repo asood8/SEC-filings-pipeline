@@ -56,7 +56,10 @@ class RateModel:
 
     def rates(self, rows: Rows) -> np.ndarray:
         prior = self.prior_days * self.prior_rate
-        return (self.counts[rows] + prior) / (self.exposure[rows] + self.prior_days)[:, None]
+        rates: np.ndarray = (self.counts[rows] + prior) / (self.exposure[rows] + self.prior_days)[
+            :, None
+        ]
+        return rates
 
     def compensator(self, rows: Rows, lo: np.ndarray, hi: np.ndarray) -> np.ndarray:
         result: np.ndarray = self.rates(rows) * (hi - lo)[:, None]

@@ -21,6 +21,7 @@ from filings_notifier.channels import (
     PermanentDeliveryError,
     SlackSender,
     SmtpEmailSender,
+    UncertainDeliveryError,
 )
 
 DISCORD = "https://discord.com/api/webhooks/123456/abc-DEF_789"
@@ -240,6 +241,103 @@ def test_smtp_email(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(PermanentDeliveryError, match=r"recipient refused \(SMTP 550\)") as error:
         sender.send("gone@example.com", ALERT)
     assert "gone@example.com" not in str(error.value)  # it ends up in logs
+
+
+@pytest.mark.parametrize(
+    ("stage", "raised", "error", "message"),
+    [
+        # Our login or sending address refused: our mistake to fix, and the alert waits for it.
+        (
+            "login",
+            smtplib.SMTPAuthenticationError(535, b"Authentication credentials invalid"),
+            DeliveryError,
+            r"the mail server refused our login \(SMTP 535\)",
+        ),
+        (
+            "send",
+            smtplib.SMTPSenderRefused(550, b"not approved", "alerts@example.com"),
+            DeliveryError,
+            "SMTP 550",
+        ),
+        ("send", smtplib.SMTPDataError(451, b"try later"), DeliveryError, "SMTP 451"),
+        ("send", smtplib.SMTPDataError(554, b"rejected"), PermanentDeliveryError, "SMTP 554"),
+        # A mailbox that is busy, or a server that asks to try again (greylisting).
+        (
+            "send",
+            smtplib.SMTPRecipientsRefused({"ops@example.com": (450, b"greylisted")}),
+            DeliveryError,
+            r"recipient refused \(SMTP 450\)",
+        ),
+        ("login", TimeoutError("timed out"), DeliveryError, "SMTP failed"),
+        # Cut off while sending: it may have gone out, so it counts toward the daily limits.
+        ("send", smtplib.SMTPServerDisconnected("lost"), UncertainDeliveryError, "SMTP failed"),
+    ],
+)
+def test_smtp_failures_are_classified(
+    monkeypatch: pytest.MonkeyPatch,
+    stage: str,
+    raised: Exception,
+    error: type[DeliveryError],
+    message: str,
+) -> None:
+    class Failing(FakeSmtp):
+        def login(self, username: str, password: str) -> None:
+            if stage == "login":
+                raise raised
+
+        def send_message(self, message: Any) -> None:
+            raise raised
+
+    monkeypatch.setattr(smtplib, "SMTP", Failing)
+    with pytest.raises(DeliveryError, match=message) as excinfo:
+        smtp_sender().send("ops@example.com", ALERT)
+    assert type(excinfo.value) is error
+    assert "ops@example.com" not in str(excinfo.value)
+
+
+def test_an_email_accepted_before_the_connection_broke_was_sent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class RudeGoodbye(FakeSmtp):
+        def __exit__(self, *exc: object) -> None:
+            raise smtplib.SMTPResponseException(421, b"closing")
+
+    monkeypatch.setattr(smtplib, "SMTP", RudeGoodbye)
+    FakeSmtp.sent, FakeSmtp.refuse = [], False
+    smtp_sender().send("ops@example.com", ALERT)  # no error: sending it again would be a duplicate
+    assert len(FakeSmtp.sent) == 1
+
+
+def smtp_sender() -> SmtpEmailSender:
+    return SmtpEmailSender(
+        host="smtp", port=587, username="u", password="p", sender="Filingwire <alerts@example.com>"
+    )
+
+
+def test_slack_text_never_passes_its_limit() -> None:
+    transport, requests = recorder(httpx2.Response(200), httpx2.Response(200))
+    sender = SlackSender(transport=transport)
+    # Every character escapes to five, and the cut mustn't leave half of one.
+    sender.send(SLACK, replace(ALERT, summary="&" * 2900, investor_call=CALL, unusual="Rare."))
+    sender.send(SLACK, replace(ALERT, summary="x" * 2000))
+    long, short = (json.loads(r.content)["blocks"][0]["text"]["text"] for r in requests)
+    assert len(long) <= 3000
+    summary = long.split("\n")[1]
+    assert summary.endswith("&amp;\u2026")
+    assert summary.removesuffix("\u2026").replace("&amp;", "") == ""
+    assert "Rare." in long
+    assert CALL.describe() in long
+    assert short.endswith("x" * 2000)
+
+
+def test_discord_shows_no_link_a_filing_wrote() -> None:
+    transport, requests = recorder(httpx2.Response(204))
+    text = "[Claim your refund](https://evil.example/pay)"
+    DiscordSender(transport=transport).send(DISCORD, replace(ALERT, headline=text, summary=text))
+    [embed] = json.loads(requests[0].content)["embeds"]
+    for shown in (embed["title"], embed["description"]):
+        assert "](" not in shown
+        assert shown.replace("\u200b", "") == text  # the words and the address both show
 
 
 def test_an_announced_call_is_in_every_channel(monkeypatch: pytest.MonkeyPatch) -> None:

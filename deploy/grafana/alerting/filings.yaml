@@ -120,6 +120,44 @@ groups:
             replay the filings (filings-replay), then empty the topic: rpk topic trim-prefix
             {{ .Labels.messaging_destination_name }} --offset end
 
+      # Alerts to users that are still pending an hour after they were due (ADR-0012, "Retries and
+      # email limits"). The notifier keeps trying for three days, so nothing is lost yet, but a
+      # refused mail login or a channel's outage needs a person. Clears when they go out.
+      - uid: filings-alerts-waiting
+        title: Alerts not going out
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: max by (filings_alert_channel) (filings_notifications_waiting)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        # The notifier isn't reporting: "Pipeline service not reporting" covers that.
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        dashboardUid: filings-pipeline
+        panelId: 41
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ .Labels.filings_alert_channel }} alerts to users aren't going out"
+          description: >-
+            {{ .Values.A.Value }} {{ .Labels.filings_alert_channel }} alert(s) have waited over an
+            hour. The notifier's log line "alert ... not delivered yet" has the reason. See the
+            runbook, "Alert: Alerts not going out".
+
       # A consumer group with messages waiting that has handled none of them in two hours: a stage
       # is stuck (a hung LLM, a dependency failing on every retry). A backlog alone is normal: an
       # earnings day queues tens of 8-Ks for the local LLM at minutes each, and a replay or a new

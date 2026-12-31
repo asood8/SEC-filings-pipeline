@@ -523,6 +523,29 @@ describe('AlertsPage', () => {
     expect(patched).toMatchObject({ form_types: ['8-K', 'earnings-call'] })
   })
 
+  it('says why an alert is waiting, and that it is still being tried', async () => {
+    mockApi({
+      '/me': () => USER,
+      'GET /subscriptions': () => [
+        {
+          ...APPLE_ALERT,
+          last_delivery: {
+            status: 'pending',
+            accession_no: '0000320193-26-000001',
+            at: '2026-10-07T14:00:00Z',
+            error: 'your daily email limit (20) is reached',
+          },
+        },
+      ],
+      '/companies': () => WATCHLIST,
+    })
+    renderRoute('/alerts')
+    const waiting = await screen.findByText(/hasn't gone through yet/)
+    expect(waiting).toHaveTextContent(
+      "hasn't gone through yet: your daily email limit (20) is reached. We keep trying for three days.",
+    )
+  })
+
   it("shows failed deliveries and edits an alert's forms", async () => {
     let patched: unknown
     subscriptions = [

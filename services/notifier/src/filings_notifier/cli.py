@@ -24,12 +24,18 @@ from filings_notifier.channels import (
 )
 from filings_notifier.handler import (
     CallNotificationHandler,
+    EmailLimits,
     NotificationHandler,
     TopicHandler,
 )
+from filings_notifier.retries import AlertRetrier
 
 PROCESS_NAME = "filings-notifier"
 CONSUMER_GROUP = "notifier"
+# Deliveries that fail are kept and retried (filings_notifier.retries), so what reaches the consume
+# loop is the database being away. Over a minute of attempts (1 + 2 + ... + 32 s) outlasts its
+# restart; three attempts, the default, take three seconds.
+MAX_ATTEMPTS = 7
 logger = logging.getLogger("filings_notifier")
 
 
@@ -62,8 +68,10 @@ class EmailSettings(BaseSettings):
     sender: str | None = None
     # Where replies go: the sender's address takes no mail (production: the site's contact address).
     reply_to: str | None = None
-    # Emails sent in any 24 hours, at most: under Email Delivery's free 100 a day (ADR-0012).
+    # Emails sent in any 24 hours, at most: under Email Delivery's free 100 a day (ADR-0012). And
+    # to one account, so that none can use up everyone's.
     daily_limit: int = Field(default=90, ge=1)
+    daily_limit_per_user: int = Field(default=20, ge=1)
 
 
 def email_sender(settings: EmailSettings) -> Sender:
@@ -111,21 +119,20 @@ def main() -> int:
             "site_url": str(alerts.site_url) if alerts.site_url is not None else None,
             "api_url": str(alerts.api_url) if alerts.api_url is not None else None,
             "unsubscribe_secret": secret.get_secret_value() if secret is not None else None,
-            "email_daily_limit": email.daily_limit,
+            "email_limits": EmailLimits(email.daily_limit, email.daily_limit_per_user),
         }
+        filings = NotificationHandler(sessions, senders, **links)
+        calls = CallNotificationHandler(sessions, senders, **links)
         run_consumer(
             make_consumer(kafka.bootstrap_servers, CONSUMER_GROUP),
             [Topic.FILINGS_READY, Topic.CALLS_SUMMARIZED],
-            TopicHandler(
-                {
-                    Topic.FILINGS_READY: NotificationHandler(sessions, senders, **links),
-                    Topic.CALLS_SUMMARIZED: CallNotificationHandler(sessions, senders, **links),
-                }
-            ),
+            TopicHandler({Topic.FILINGS_READY: filings, Topic.CALLS_SUMMARIZED: calls}),
             dead_letters,
             stop,
+            max_attempts=MAX_ATTEMPTS,
             consumer_group=CONSUMER_GROUP,
             heartbeat=heartbeat,
+            between_messages=AlertRetrier(sessions, filings, calls).run_if_due,
         )
     finally:
         dead_letters.close()

@@ -18,10 +18,12 @@
 - Each alert is a `notifications` row, unique per (subscription, filing). It is delivered inside
   a transaction that locks the row, and skipped unless still pending, so redeliveries, replays,
   and concurrent notifiers never alert a subscription twice about the same filing.
-- A permanent failure (deleted webhook) marks that alert failed and moves on. A transient failure
-  leaves it pending and, after the other subscriptions are handled, raises so the consume loop
-  retries; the retry delivers only what is still pending.
-- Once every alert is settled, the filing moves ready → notified.
+- A permanent failure (deleted webhook) marks that alert failed and moves on. A transient one
+  leaves it pending with a time to try again (`retry_at`): filings_notifier.retries does, less and
+  less often, until it goes out or GIVE_UP_AFTER has passed. The event itself is done, so one
+  user's broken webhook never holds up the topic.
+- Emails stay under two daily limits (EmailLimits): past either, an email waits in the same way.
+- Once every alert is sent, failed, or waiting, the filing moves ready → notified.
 
 A crash between a successful send and the commit can resend that one alert; webhooks offer no
 idempotency keys, so that tiny window can't be closed.
@@ -33,7 +35,7 @@ URL or a personal email address), and errors by type only, since their messages 
 
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -60,6 +62,7 @@ from filings_common.db import (
     CallTranscript,
     Channel,
     Company,
+    EmailSend,
     Filing,
     FilingSearch,
     FilingStatus,
@@ -78,7 +81,13 @@ from filings_common.parsed import InvestorCall
 from filings_common.summaries import FilingSummary
 from filings_common.targets import target_is_valid
 from filings_common.unusual import is_unusual, reason
-from filings_notifier.channels import Alert, DeliveryError, PermanentDeliveryError, Sender
+from filings_notifier.channels import (
+    Alert,
+    DeliveryError,
+    PermanentDeliveryError,
+    Sender,
+    UncertainDeliveryError,
+)
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer(__name__)
@@ -87,11 +96,44 @@ tracer = trace.get_tracer(__name__)
 # alert on every company (above).
 KEYWORD_ALERT_MAX_DELAY_DAYS = 3
 
-DeliveryOutcome = Literal["sent", "failed", "retry", "already_settled"]
+# A pending alert is tried again a minute after its first failure, then after twice as long each
+# time, up to an hour apart; after three days it is old news, and marked failed.
+RETRY_FIRST = timedelta(minutes=1)
+RETRY_MAX = timedelta(hours=1)
+GIVE_UP_AFTER = timedelta(days=3)
+# An email held by a daily limit costs nothing to look at again.
+RETRY_OVER_LIMIT = timedelta(minutes=10)
+
+DeliveryOutcome = Literal["sent", "failed", "retry", "over_limit", "already_settled"]
 
 
-class PendingAlertsError(Exception):
-    """Some alerts couldn't be delivered yet; the consume loop retries the event."""
+def retry_delay(attempts: int) -> timedelta:
+    """How long after its `attempts`th failed attempt an alert is tried again."""
+    doublings = min(attempts - 1, 10)  # far past RETRY_MAX already; keeps the number small
+    return min(RETRY_FIRST * int(2**doublings), RETRY_MAX)
+
+
+@dataclass(frozen=True)
+class EmailLimits:
+    """How many emails may go out in any 24 hours (a rolling day, so no calendar day can pass it
+    either). Email Delivery bills past its free 100 a day; Oracle's quota caps it too, but doesn't
+    report what it counts. The limit per account keeps one account from using up everyone's."""
+
+    total: int
+    per_user: int
+
+    def reached(self, session: Session, user_id: int) -> str | None:
+        """Why this account can't be emailed now, or None if it can."""
+        total, own = session.execute(
+            sa.select(sa.func.count(), sa.func.count().filter(EmailSend.user_id == user_id)).where(
+                EmailSend.sent_at >= sa.func.now() - timedelta(days=1)
+            )
+        ).one()
+        if total >= self.total:
+            return f"the site's daily email limit ({self.total}) is reached"
+        if own >= self.per_user:
+            return f"your daily email limit ({self.per_user}) is reached"
+        return None
 
 
 class NotificationHandler:
@@ -103,13 +145,11 @@ class NotificationHandler:
         site_url: str | None = None,
         api_url: str | None = None,
         unsubscribe_secret: str | None = None,
-        email_daily_limit: int | None = None,
+        email_limits: EmailLimits | None = None,
     ) -> None:
         self._sessions = sessions
         self._senders = senders
-        # At most this many emails in any 24 hours (EMAIL_DAILY_LIMIT): Email Delivery bills past
-        # its free 100 a day. Oracle's quota caps it too, but doesn't report what it counts.
-        self._email_daily_limit = email_daily_limit
+        self._email_limits = email_limits
         # The website's address (ALERTS_SITE_URL): alerts link its page for the filing or call.
         self._site_url = site_url.rstrip("/") if site_url else None
         # Email alerts' one-click unsubscribe (ADR-0012): the API's address (ALERTS_API_URL) and
@@ -133,16 +173,16 @@ class NotificationHandler:
         telemetry.tag_filing(event.accession_no, form_type=event.form_type, cik=event.cik)
 
         with self._sessions() as session:
-            alert, discovered_at = self._alert(session, event)
+            summary = session.get(Summary, event.summary_id)
+            found = self._alert(session, event.accession_no, summary)
+            if found is None:
+                raise PermanentError(f"no filing or summary for {event.accession_no}")
+            alert, discovered_at = found
             subscription_ids = self._matching_subscriptions(
                 session, alert, event.cik, discovered_at
             )
 
-        pending = [sid for sid in subscription_ids if not self._deliver(sid, alert)]
-        if pending:
-            raise PendingAlertsError(
-                f"{len(pending)} alert(s) for {event.accession_no} not delivered yet"
-            )
+        outcomes = [self.deliver(sid, alert) for sid in subscription_ids]
         with self._sessions.begin() as session:
             session.execute(
                 sa.update(Filing)
@@ -151,18 +191,30 @@ class NotificationHandler:
                 )
                 .values(status=FilingStatus.NOTIFIED, updated_at=sa.func.now())
             )
-        logger.info("%s: %d subscription(s) alerted", event.accession_no, len(subscription_ids))
+        _log_outcomes(event.accession_no, outcomes)
 
-    def _alert(self, session: Session, event: FilingReady) -> tuple[Alert, datetime]:
+    def pending_alert(self, session: Session, notification: Notification) -> Alert | None:
+        """A pending notification's alert again, from the filing's newest summary."""
+        summary = session.scalars(
+            sa.select(Summary)
+            .where(Summary.accession_no == notification.accession_no)
+            .order_by(Summary.id.desc())
+            .limit(1)
+        ).one_or_none()
+        found = self._alert(session, str(notification.accession_no), summary)
+        return found[0] if found is not None else None
+
+    def _alert(
+        self, session: Session, accession_no: str, summary: Summary | None
+    ) -> tuple[Alert, datetime] | None:
         """The alert to send, and when the filing was discovered."""
         row = session.execute(
             sa.select(Filing, Company)
             .join(Company, Company.cik == Filing.cik)
-            .where(Filing.accession_no == event.accession_no)
+            .where(Filing.accession_no == accession_no)
         ).one_or_none()
-        summary = session.get(Summary, event.summary_id)
         if row is None or summary is None:
-            raise PermanentError(f"no filing or summary for {event.accession_no}")
+            return None
         filing, company = row
         content = FilingSummary.model_validate(summary.summary)
         form8k = session.get(Form8KFiling, filing.accession_no)  # None unless an 8-K
@@ -269,29 +321,25 @@ class NotificationHandler:
             wanted.append(row.id)
         return wanted
 
-    def _deliver(self, subscription_id: int, alert: Alert) -> bool:
-        """Deliver one alert. True when settled (sent, or failed for good); False to retry."""
+    def deliver(self, subscription_id: int, alert: Alert) -> DeliveryOutcome:
+        """Deliver one alert, unless it is already settled. One that can't go out yet is left
+        pending, with the time to try it again."""
         with telemetry.redacted_span(tracer, "deliver alert") as span:
             outcome, channel = self._deliver_once(subscription_id, alert, span)
             span.set_attribute(telemetry.OUTCOME, outcome)
-        if channel is not None:  # counted once committed; already settled alerts aren't counted
+        # Counted once committed, and only attempts: not alerts already settled, or held back.
+        if channel is not None and outcome in metrics.NOTIFICATION_OUTCOMES:
             metrics.NOTIFICATIONS.add(
                 1, {metrics.ALERT_CHANNEL: channel.value, telemetry.OUTCOME: outcome}
             )
-        return outcome != "retry"
-
-    def _email_limit_reached(self, session: Session) -> bool:
-        """Whether the last 24 hours' sent emails reach the limit: a rolling day, so no calendar
-        day can pass it either."""
-        limit = self._email_daily_limit
-        return limit is not None and _emails_sent_since(session, 24) >= limit
+        return outcome
 
     def _deliver_once(
         self, subscription_id: int, alert: Alert, span: Span
     ) -> tuple[DeliveryOutcome, Channel | None]:
         """Deliver the alert unless it is already settled. Returns the outcome (sent, failed for
-        good, retry after a transient failure, or already_settled) and the channel tried, if
-        any."""
+        good, retry after a transient failure, over_limit for an email held back, or
+        already_settled) and the channel, if any."""
         with self._sessions.begin() as session:
             # One notification per subscription and filing, or per subscription and call.
             subject: dict[str, Any] = (
@@ -320,16 +368,23 @@ class NotificationHandler:
             subscription = session.get_one(Subscription, subscription_id)
             channel = subscription.channel
             span.set_attribute(metrics.ALERT_CHANNEL, channel.value)
+            now = session.scalar(sa.select(sa.func.now())) or notification.created_at
+            too_old = now - notification.created_at >= GIVE_UP_AFTER
+            if channel is Channel.EMAIL and self._email_limits is not None:
+                held = self._email_limits.reached(session, subscription.user_id)
+                if held is not None:
+                    notification.last_error = held
+                    if too_old:
+                        notification.status = NotificationStatus.FAILED
+                        notification.retry_at = None
+                        return "failed", channel
+                    notification.retry_at = now + RETRY_OVER_LIMIT
+                    logger.info("alert %d waits: %s", notification.id, held)
+                    return "over_limit", channel
             notification.attempts += 1
             try:
                 if not target_is_valid(subscription.channel, subscription.target):
                     raise PermanentDeliveryError(f"invalid {subscription.channel} target")
-                if channel is Channel.EMAIL and self._email_limit_reached(session):
-                    # Failed, not retried: retrying would only dead-letter the event, and the
-                    # other channels' alerts still go out.
-                    raise PermanentDeliveryError(
-                        f"the daily email limit ({self._email_daily_limit}) is reached"
-                    )
                 reason = alert_reason(
                     alert.form_type,
                     alert.ticker,
@@ -347,41 +402,59 @@ class NotificationHandler:
                     unusual_only=subscription.unusual_only,
                 )
                 url, page = self._unsubscribe_links(subscription)
-                self._senders[subscription.channel].send(
+                _send(
+                    self._senders[subscription.channel],
                     subscription.target,
                     replace(alert, reason=reason, unsubscribe_url=url, unsubscribe_page=page),
                 )
             except PermanentDeliveryError as exc:
                 notification.status = NotificationStatus.FAILED
+                notification.retry_at = None
                 notification.last_error = str(exc)[:500]
                 logger.warning("alert %d failed permanently: %s", notification.id, exc)
                 telemetry.record_error(span, exc, redact=True)
                 return "failed", channel
             except DeliveryError as exc:
+                if channel is Channel.EMAIL and isinstance(exc, UncertainDeliveryError):
+                    session.add(EmailSend(user_id=subscription.user_id))  # it may be billed
                 notification.last_error = str(exc)[:500]
-                logger.warning("alert %d not delivered yet: %s", notification.id, exc)
                 telemetry.record_error(span, exc, redact=True)
+                if too_old:
+                    notification.status = NotificationStatus.FAILED
+                    notification.retry_at = None
+                    logger.warning(
+                        "gave up on alert %d after %d attempts: %s",
+                        notification.id,
+                        notification.attempts,
+                        exc,
+                    )
+                    return "failed", channel
+                notification.retry_at = now + retry_delay(notification.attempts)
+                logger.warning("alert %d not delivered yet: %s", notification.id, exc)
                 return "retry", channel
+            if channel is Channel.EMAIL:
+                session.add(EmailSend(user_id=subscription.user_id))
             notification.status = NotificationStatus.SENT
             notification.sent_at = sa.func.now()
+            notification.retry_at = None
             notification.last_error = None
             return "sent", channel
 
 
-def _emails_sent_since(session: Session, hours: int) -> int:
-    return (
-        session.scalar(
-            sa.select(sa.func.count())
-            .select_from(Notification)
-            .join(Subscription, Subscription.id == Notification.subscription_id)
-            .where(
-                Subscription.channel == Channel.EMAIL,
-                Notification.status == NotificationStatus.SENT,
-                Notification.sent_at >= sa.func.now() - sa.func.make_interval(0, 0, 0, 0, hours),
-            )
-        )
-        or 0
-    )
+def _send(sender: Sender, target: str, alert: Alert) -> None:
+    """Send the alert. An error no sender expects counts as transient: it says nothing about the
+    target, and mustn't keep the other subscriptions' alerts from going out."""
+    try:
+        sender.send(target, alert)
+    except DeliveryError:
+        raise
+    except Exception as exc:
+        raise DeliveryError(f"unexpected {type(exc).__name__}") from exc
+
+
+def _log_outcomes(subject: str, outcomes: list[DeliveryOutcome]) -> None:
+    waiting = sum(outcome in ("retry", "over_limit") for outcome in outcomes)
+    logger.info("%s: %d subscription(s) alerted, %d waiting", subject, len(outcomes), waiting)
 
 
 def _trade_lines(session: Session, accession_no: str) -> list[TradeLine]:
@@ -421,20 +494,7 @@ class CallNotificationHandler(NotificationHandler):
             if row is None:
                 raise PermanentError(f"no summary {event.summary_id} of call {event.transcript_id}")
             summary, transcript, company = row
-            takeaways = FilingSummary.model_validate(summary.takeaways)
-            alert = Alert(
-                accession_no="",
-                company_name=company_name(company.name),
-                ticker=company.ticker,
-                form_type=CALL_QA,
-                filed_at=transcript.call_date,
-                headline=f"Earnings call Q&A: {takeaways.headline}",
-                summary=takeaways.summary,
-                key_points=takeaways.key_points,
-                url=transcript.source_url,
-                call_id=transcript.id,
-                page_url=self._page(f"calls/qa/{transcript.id}"),
-            )
+            alert = self._call_alert(summary, transcript, company)
             subscription_ids = list(
                 session.scalars(
                     sa.select(Subscription.id)
@@ -449,13 +509,37 @@ class CallNotificationHandler(NotificationHandler):
                     .order_by(Subscription.id)
                 )
             )
-        pending = [sid for sid in subscription_ids if not self._deliver(sid, alert)]
-        if pending:
-            raise PendingAlertsError(
-                f"{len(pending)} alert(s) for call {event.transcript_id} not delivered yet"
-            )
-        logger.info(
-            "call %d: %d subscription(s) alerted", event.transcript_id, len(subscription_ids)
+        outcomes = [self.deliver(sid, alert) for sid in subscription_ids]
+        _log_outcomes(f"call {event.transcript_id}", outcomes)
+
+    def pending_alert(self, session: Session, notification: Notification) -> Alert | None:
+        """A pending notification's alert again, from the call's newest summary."""
+        row = session.execute(
+            sa.select(CallSummary, CallTranscript, Company)
+            .join(CallTranscript, CallTranscript.id == CallSummary.transcript_id)
+            .join(Company, Company.cik == CallTranscript.cik)
+            .where(CallTranscript.id == notification.transcript_id)
+            .order_by(CallSummary.id.desc())
+            .limit(1)
+        ).one_or_none()
+        return self._call_alert(*row) if row is not None else None
+
+    def _call_alert(
+        self, summary: CallSummary, transcript: CallTranscript, company: Company
+    ) -> Alert:
+        takeaways = FilingSummary.model_validate(summary.takeaways)
+        return Alert(
+            accession_no="",
+            company_name=company_name(company.name),
+            ticker=company.ticker,
+            form_type=CALL_QA,
+            filed_at=transcript.call_date,
+            headline=f"Earnings call Q&A: {takeaways.headline}",
+            summary=takeaways.summary,
+            key_points=takeaways.key_points,
+            url=transcript.source_url,
+            call_id=transcript.id,
+            page_url=self._page(f"calls/qa/{transcript.id}"),
         )
 
 

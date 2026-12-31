@@ -125,6 +125,28 @@ def test_html_to_lines_skips_hidden_content_and_breaks_on_blocks() -> None:
     assert html_to_lines(html) == ["Item 2.02 Results", "of Operations", "For 1,000", "spaced out"]
 
 
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        '<div style="display:none"><span>secret</div>',  # an element left open
+        '<div style="display:none"><p>secret</div>',
+        '<div style="display:none">secret</b></span></p> more</div>',  # end tags too many
+        '<div style="display:none"><table><tr><td>secret</div> more</table></div>',
+        '<div style="display:none"><div>secret</div> more</div>',
+        '<p style="display:none">secret',  # ended by the next block
+        '<table><tr><td><span style="display:none">secret</td></tr></table>',
+    ],
+)
+def test_untidy_hidden_blocks_hide_what_they_hold_and_no_more(hidden: str) -> None:
+    html = f"<body><div>before</div>{hidden}<div>after</div></body>"
+    assert html_to_lines(html) == ["before", "after"]
+
+
+def test_overlapping_tags_hide_nothing() -> None:
+    html = "<div>one <b>two <i>three</b> four</i></div></div><p>five<p>six</p></p>"
+    assert html_to_lines(html) == ["one two three four", "five", "six"]
+
+
 def test_rejects_documents_without_items() -> None:
     with pytest.raises(Form8KParseError, match=r"no 'Item N\.NN' sections"):
         parse_form8k(b"<html><body><p>Nothing to see.</p></body></html>")

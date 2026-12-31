@@ -115,8 +115,17 @@ class _Group:
     rows: list[Transaction] = field(default_factory=list)
 
     @property
-    def shares(self) -> float:
+    def shares(self) -> float | None:
+        """None when a row leaves the number out (it can stand in a footnote): the others' sum
+        would be too low."""
+        if any(r.shares is None for r in self.rows):
+            return None
         return sum(r.shares or 0 for r in self.rows)
+
+    @property
+    def count(self) -> str:
+        """The number of shares, in words when the filing leaves it out."""
+        return "an unstated number of" if self.shares is None else _number(self.shares)
 
     @property
     def value(self) -> float | None:
@@ -146,13 +155,13 @@ def _phrase(group: _Group, ticker: str, *, name_security: bool = False) -> str:
     With `name_security` (several share classes in one filing), stock is named by its title.
     """
     if group.derivative:
-        qty = f"{_number(group.shares)} {group.security_title} ({ticker})"
+        qty = f"{group.count} {group.security_title} ({ticker})"
         template = _DERIVATIVE_PHRASES.get(group.code)
     else:
         if name_security:
-            qty = f"{_number(group.shares)} shares of {group.security_title} ({ticker})"
+            qty = f"{group.count} shares of {group.security_title} ({ticker})"
         else:
-            qty = f"{_number(group.shares)} {ticker} shares"
+            qty = f"{group.count} {ticker} shares"
         template = _PHRASES.get(group.code)
         if group.code == "G" and group.acquired_disposed == "A":
             template = "received {qty} as a gift"
@@ -161,9 +170,10 @@ def _phrase(group: _Group, ticker: str, *, name_security: bool = False) -> str:
         template = f"{verb} {{qty}} (transaction code {group.code})"
     text = template.format(qty=qty)
 
-    # Exercises and conversions report the strike price, not a market value, so they get none.
-    value = None if group.derivative else group.value
-    if value is not None and group.code in ("P", "S"):
+    # Exercises and conversions report the strike price, not a market value, so they get none;
+    # nor does a trade of no shares, which has no average price either.
+    value = None if group.derivative or not group.shares else group.value
+    if value is not None and group.shares and group.code in ("P", "S"):
         text += f" for {_money(value)} (avg ${value / group.shares:,.2f}/share)"
     elif value is not None and group.code in _VALUED_AT_MARKET:
         text += f" worth {_money(value)}"

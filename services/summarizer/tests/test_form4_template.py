@@ -34,6 +34,27 @@ def test_open_market_sale() -> None:
     ]
 
 
+def sale_with_shares(shares: float | None) -> FilingSummary:
+    """The sale above, with another number of shares (or none given) and the same price."""
+    form = parse_form4((FIXTURES / "0001936006-26-000026.xml").read_bytes())
+    [sale] = form.transactions
+    return summarize_form4(
+        form.model_copy(update={"transactions": [sale.model_copy(update={"shares": shares})]})
+    )
+
+
+def test_a_sale_of_no_shares_has_no_value() -> None:
+    s = sale_with_shares(0)
+    assert s.headline == "Douglas J Herrington sold 0 AMZN shares"
+    assert s.key_points[0] == "Sold 0 AMZN shares on Oct 1, 2026"
+
+
+def test_a_number_of_shares_left_out_is_not_zero() -> None:
+    s = sale_with_shares(None)
+    assert s.headline == "Douglas J Herrington sold an unstated number of AMZN shares"
+    assert "0 AMZN" not in s.summary
+
+
 def test_whitespace_in_filed_text_is_normalized() -> None:
     raw = (FIXTURES / "0001936006-26-000026.xml").read_bytes()
     doubled = raw.replace(b"CEO Worldwide Amazon Stores", b"CEO  Worldwide   Amazon Stores")

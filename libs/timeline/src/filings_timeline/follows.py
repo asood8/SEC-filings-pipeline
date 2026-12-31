@@ -219,7 +219,8 @@ def stands_out(
         & (_odds_ratio(high, usual) <= 1 / SURE_ODDS)
         & (checked <= 1 / CHECK_ODDS)
     )
-    return more.astype(np.int64) - less.astype(np.int64)
+    direction: np.ndarray = more.astype(np.int64) - less.astype(np.int64)
+    return direction
 
 
 def build(timeline: Timeline) -> dict[str, Any]:

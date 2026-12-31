@@ -664,6 +664,8 @@ def test_keyword_alerts_on_every_company_or_one(sign_in: SignIn) -> None:
     [
         ({"channel": "email"}, "give a ticker, a query, or unusual_only (or a combination)"),
         ({"query": "the", "channel": "email"}, "has no searchable words"),
+        ({"query": "-routine", "channel": "email"}, "matches nearly everything"),
+        ({"query": "merger OR -routine", "channel": "email"}, "matches nearly everything"),
         ({"query": "   ", "channel": "email"}, "at least 1 character"),
         ({"query": "x" * 101, "channel": "email"}, "at most 100 characters"),
     ],
@@ -932,6 +934,7 @@ def test_preview_reports_when_it_checked_only_the_newest(
         ({"tickers": "NOPE"}, "unknown ticker(s): NOPE"),
         ({"tickers": "ZZZZ"}, "not on the watchlist"),
         ({"query": "the"}, "has no searchable words"),
+        ({"query": "-routine"}, "matches nearly everything"),
         ({"tickers": "AAPL", "days": 366}, "less than or equal to 365"),
         ({"tickers": "AAPL", "channel": "discord"}, "Extra inputs are not permitted"),
     ],

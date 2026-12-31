@@ -146,6 +146,13 @@ def _checked_query(session: Session, query: str) -> str:
     )
     if not nodes:
         raise _error(422, f"the query \u201c{query}\u201d has no searchable words")
+    # One that an empty document matches says only what to leave out ("-routine", "x OR -y").
+    if session.scalar(
+        sa.select(sa.literal("").op("@@")(sa.func.websearch_to_tsquery("english", query)))
+    ):
+        raise _error(
+            422, f"the query \u201c{query}\u201d matches nearly everything: add a word to look for"
+        )
     return query
 
 

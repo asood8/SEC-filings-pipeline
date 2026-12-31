@@ -20,12 +20,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("email", help="the account's Google email address")
     args = parser.parse_args(argv)
     engine = create_engine(DatabaseSettings().database_url.get_secret_value())
+    who = mask_email(args.email.strip().lower())
     try:
         with session_factory(engine)() as session:
             changed = grant(session, args.email, admin=args.action == "grant")
+    except ValueError as exc:
+        print(f"{who} not granted: {exc}", file=sys.stderr)
+        return 1
     finally:
         engine.dispose()
-    who = mask_email(args.email.strip().lower())
     if not changed:
         print(f"no account for {who}: sign in on the website first", file=sys.stderr)
         return 1

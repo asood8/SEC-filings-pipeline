@@ -224,8 +224,15 @@ def _relationship_fields(stored: Mapping[str, Any] | None) -> dict[str, Any]:
 
 
 def company_by_ticker(session: Session, ticker: str) -> Company | None:
-    """Case-insensitive, with a dot or a dash as the class separator (BRK.B or BRK-B)."""
+    """Case-insensitive, with a dot or a dash as the class separator (BRK.B or BRK-B).
+
+    Two companies can have one ticker: when a company reorganizes under a new CIK, SEC's map
+    gives the new one the ticker, and the old one keeps it in our table (its filings are still
+    here). The watchlist's comes first, then the one the map listed last."""
     normalized = ticker.strip().upper().replace(".", "-")  # BRK.B -> BRK-B, as SEC writes it
     return session.scalars(
-        sa.select(Company).where(Company.ticker == normalized).order_by(Company.cik).limit(1)
+        sa.select(Company)
+        .where(Company.ticker == normalized)
+        .order_by(Company.on_watchlist.desc(), Company.updated_at.desc(), Company.cik)
+        .limit(1)
     ).first()

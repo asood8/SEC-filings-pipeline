@@ -89,6 +89,36 @@ def test_upcoming_calls_one_per_company_and_day(client: TestClient, ids: object)
 
 
 @pytest.mark.usefixtures("more_calls")
+def test_two_untimed_announcements_of_one_call(client: TestClient, seeded: Engine) -> None:
+    """The same company and day, neither with a start time, and only one with the moment SEC
+    accepted it: the later filing's."""
+    day = "2026-11-05"
+    with session_factory(seeded).begin() as session:
+        for number, filed, accepted in [
+            (61, date(2026, 10, 2), datetime(2026, 10, 2, 20, tzinfo=UTC)),
+            (62, date(2026, 10, 9), None),
+        ]:
+            accession_no = f"0000789019-26-{number:06d}"
+            session.add(
+                Filing(
+                    accession_no=accession_no,
+                    cik=789019,
+                    form_type="8-K",
+                    filed_at=filed,
+                    accepted_at=accepted,
+                    primary_doc_url="https://www.sec.gov/x",
+                    raw_object_key="x",
+                )
+            )
+            session.flush()
+            call = {"kind": "Earnings call", "day": day}
+            session.add(Form8KFiling(accession_no=accession_no, items=["7.01"], investor_call=call))
+    found = [c for c in client.get("/calls").json()["items"] if c["day"] == day]
+    assert [c["accession_no"] for c in found] == ["0000789019-26-000062"]
+    assert client.get("/calls.ics").status_code == 200
+
+
+@pytest.mark.usefixtures("more_calls")
 def test_days_reaches_further_ahead(client: TestClient) -> None:
     items = client.get("/calls", params={"days": 120}).json()["items"]
     assert [(c["ticker"], c["day"]) for c in items] == [

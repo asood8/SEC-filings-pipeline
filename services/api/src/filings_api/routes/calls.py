@@ -4,16 +4,17 @@ be narrowed to one company with `ticker`. And summaries of past earnings calls' 
 companies' own transcripts (ADR-0022): only the summaries and a link, never the transcript."""
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
 
 import sqlalchemy as sa
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased
 
 from filings_api import ical
 from filings_api.conditional import conditional_response
+from filings_api.pagination import MAX_ID
 from filings_api.queries import SessionDep, company_by_ticker
 from filings_api.schemas import (
     CallExchangeOut,
@@ -73,9 +74,11 @@ def calls_between(
         query = query.where(Filing.cik == cik)
     rows = session.execute(query).all()
 
-    def detail(row: Any) -> tuple[bool, datetime | date]:
-        # A start time beats none; then the later filing.
-        return (row.investor_call.get("starts_at") is not None, row.accepted_at or row.filed_at)
+    def detail(row: Any) -> tuple[bool, date, bool, datetime, str]:
+        # A start time beats none; then the later filing (not every one has an accepted time).
+        accepted = row.accepted_at or datetime.min.replace(tzinfo=UTC)
+        timed = row.investor_call.get("starts_at") is not None
+        return (timed, row.filed_at, row.accepted_at is not None, accepted, row.accession_no)
 
     best: dict[tuple[str, str], Any] = {}
     for row in rows:
@@ -255,7 +258,9 @@ def list_call_summaries(
     summary="One earnings call's Q&A summary",
     responses={404: {"description": "No summary of that call."}},
 )
-def get_call_summary(session: SessionDep, transcript_id: int) -> CallSummaryOut:
+def get_call_summary(
+    session: SessionDep, transcript_id: Annotated[int, Path(ge=1, le=MAX_ID)]
+) -> CallSummaryOut:
     found = call_summaries(session, transcript_id=transcript_id, limit=1)
     if not found:
         raise HTTPException(status_code=404, detail="call summary not found")

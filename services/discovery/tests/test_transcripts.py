@@ -40,6 +40,7 @@ from filings_discovery.transcripts import (
     fill,
     listing_candidates,
     load_sources,
+    quarter_end,
     reported_period,
     template_candidates,
 )
@@ -247,6 +248,42 @@ def test_the_reported_quarter_is_the_last_that_ended_a_week_before(
     assert reported_period(call_day, start) == period
 
 
+# Real calls and the fiscal year and quarter their links are labeled with (2026-12-31). A company
+# whose fiscal year isn't given here would have a new transcript taken for a stored one.
+@pytest.mark.parametrize(
+    ("ticker", "call_day", "labeled", "ended"),
+    [
+        ("NKE", date(2026, 10, 1), (2027, 1), date(2026, 8, 31)),
+        ("NKE", date(2026, 6, 30), (2026, 4), date(2026, 5, 31)),
+        ("DELL", date(2026, 11, 24), (2027, 3), date(2026, 10, 31)),
+        ("DELL", date(2026, 9, 1), (2027, 2), date(2026, 7, 31)),
+        ("SNX", date(2026, 9, 24), (2026, 3), date(2026, 8, 31)),
+        ("ADP", date(2026, 10, 28), (2027, 1), date(2026, 9, 30)),
+        ("ADP", date(2026, 7, 29), (2026, 4), date(2026, 6, 30)),
+        ("PEP", date(2026, 7, 9), (2026, 2), date(2026, 6, 30)),
+        ("F", date(2026, 10, 28), (2026, 3), date(2026, 9, 30)),
+        ("JLL", date(2026, 10, 28), (2026, 3), date(2026, 9, 30)),
+        ("WRB", date(2026, 10, 19), (2026, 3), date(2026, 9, 30)),
+        ("WRB", date(2026, 1, 26), (2025, 4), date(2025, 12, 31)),
+        ("CLF", date(2026, 10, 19), (2026, 3), date(2026, 9, 30)),
+    ],
+)
+def test_links_are_labeled_with_the_quarter_we_work_out(
+    ticker: str, call_day: date, labeled: tuple[int, int], ended: date
+) -> None:
+    source = next(s for s in load_sources(CONFIG) if s.ticker == ticker)
+    period = reported_period(call_day, source.fiscal_year_start_month)
+    assert (period.fiscal_year, period.fiscal_quarter) == labeled
+    assert quarter_end(*labeled, source.fiscal_year_start_month) == ended
+
+
+def test_two_digit_years_are_this_centurys() -> None:
+    nike = next(s for s in load_sources(CONFIG) if s.ticker == "NKE")
+    page = '<a href="/webcast_transcript/NIKE-Inc-Q1FY27-OFFICIAL-Transcript.pdf">Q1</a>'
+    [candidate] = listing_candidates(page, "https://investors.nike.com/x", nike)
+    assert candidate.quarter == (2027, 1)
+
+
 def test_templates_are_filled_from_the_call_day() -> None:
     template = (
         "{date:%Y}/{date:%b}/{date:%d}/{year}_Q{quarter}-{ordinal}-{yy}"
@@ -283,8 +320,8 @@ def test_a_listing_gives_its_newest_transcript_links() -> None:
         link=r"/docs/q(?P<quarter>[1-4])-(?P<year>\d{4})-transcript\.pdf$",
     )
     assert listing_candidates(LISTING, "https://x.example/earnings", by_quarter) == [
-        Candidate("https://cdn.example/docs/q3-2026-transcript.pdf", None),
-        Candidate("https://x.example/docs/q2-2026-transcript.pdf", None),
+        Candidate("https://cdn.example/docs/q3-2026-transcript.pdf", None, (2026, 3)),
+        Candidate("https://x.example/docs/q2-2026-transcript.pdf", None, (2026, 2)),
     ]
     by_date = by_quarter.model_copy(
         update={"link": re.compile(r"/docs/(?P<date>[\d-]{10})\+Call\.pdf$"), "keep": 1}
@@ -309,9 +346,9 @@ def test_a_listing_reads_links_from_the_json_a_page_embeds() -> None:
     )
     # The Q3 file's name gives no year: the list it is in does (Ford's newest, 2026-11).
     assert listing_candidates(page, "https://x.example/financials", source) == [
-        Candidate("https://cdn.example/files/X-Q3-Transcript.pdf", None),
-        Candidate("https://cdn.example/files/2026/q2/X-Q2-2026-Transcript.pdf", None),
-        Candidate("https://cdn.example/files/2026/q1/X-Q1-2026-Transcript.pdf", None),
+        Candidate("https://cdn.example/files/X-Q3-Transcript.pdf", None, (2026, 3)),
+        Candidate("https://cdn.example/files/2026/q2/X-Q2-2026-Transcript.pdf", None, (2026, 2)),
+        Candidate("https://cdn.example/files/2026/q1/X-Q1-2026-Transcript.pdf", None, (2026, 1)),
     ]
     # Each list's year: last year's Q4 comes after this year's quarters.
     two_years = page.replace(
@@ -350,8 +387,14 @@ def test_a_json_listed_link_takes_its_quarter_from_its_entry() -> None:
         link=r"(?i)/files/(?:[^/]+/)*[^/]*transcript[^/]*\.pdf$",
     )
     assert listing_candidates(page, "https://x.example/results", source) == [
-        Candidate("https://cdn.example/files/content_files/Transcript-FY27-Q1.pdf", None),
-        Candidate("https://cdn.example/files/doc_financials/2026/q4/X-Transcript-4QFY26.pdf", None),
+        Candidate(
+            "https://cdn.example/files/content_files/Transcript-FY27-Q1.pdf", None, (2027, 1)
+        ),
+        Candidate(
+            "https://cdn.example/files/doc_financials/2026/q4/X-Transcript-4QFY26.pdf",
+            None,
+            (2026, 4),
+        ),
     ]
     # A plain link has no entry to read its quarter from: it can't be ordered, so it's left out.
     plain = '<a href="//cdn.example/files/content_files/Transcript-FY27-Q1.pdf">Q1</a>'
@@ -814,8 +857,27 @@ def test_a_listed_transcript_older_than_the_lookback_is_not_stored(
     )
     report = run(clean_db, mongo_db, site, [OTHER])
     assert report.stored == ["OTHR"]
-    # The links give only quarters; April's call is past the 120 days once its text is read.
     assert [day for _, day, _ in stored(clean_db)] == [date(2026, 10, 8)]
+    # The first quarter's call must be past the 120 days: its transcript isn't even downloaded.
+    assert "https://other.example/q1-2026.pdf" not in site.requests
+
+
+@pytest.mark.integration
+def test_a_document_that_turns_out_old_is_not_stored(
+    clean_db: Engine, mongo_db: Database[dict[str, Any]]
+) -> None:
+    seed(clean_db)
+    site = FakeSite(
+        {
+            "https://other.example/earnings": ok('<a href="/q2-2026.pdf">Q2</a>'),
+            "https://other.example/q2-2026.pdf": ok(  # the last quarter's, under this one's name
+                pdf(call_lines("Other", "April 29, 2026")), "application/pdf"
+            ),
+        }
+    )
+    assert run(clean_db, mongo_db, site, [OTHER]).stored == []
+    assert "https://other.example/q2-2026.pdf" in site.requests
+    assert stored(clean_db) == []
 
 
 @pytest.mark.integration
@@ -851,3 +913,31 @@ def test_a_call_whose_link_moved_is_not_stored_twice(
     report = run(clean_db, mongo_db, site, [OTHER])
     assert report.stored == []
     assert [url for url, _, _ in stored(clean_db)] == ["https://other.example/q3-2026.pdf"]
+    # Its label says which quarter it is, so it isn't downloaded to find out.
+    assert "https://other.example/files/v2/q3-2026.pdf" not in site.requests
+
+
+@pytest.mark.integration
+def test_the_quarter_before_a_stored_call_is_downloaded_only_while_it_can_be_new(
+    clean_db: Engine, mongo_db: Database[dict[str, Any]]
+) -> None:
+    """The company's own calls say how long after a quarter its call comes."""
+    seed(clean_db)
+    july = "https://other.example/q2-2026.pdf"
+    site = FakeSite(
+        {
+            "https://other.example/earnings": ok('<a href="/q3-2026.pdf">Q3</a>'),
+            "https://other.example/q3-2026.pdf": ok(
+                pdf(call_lines("Other", "October 8, 2026")), "application/pdf"
+            ),
+            july: ok(pdf(call_lines("Other", "July 9, 2026")), "application/pdf"),
+        }
+    )
+    run(clean_db, mongo_db, site, [OTHER])
+    site.pages["https://other.example/earnings"] = ok(
+        '<a href="/q3-2026.pdf">Q3</a> <a href="/q2-2026.pdf">Q2</a>'
+    )
+    run(clean_db, mongo_db, site, [OTHER], today=date(2026, 11, 28))  # July 9 is 142 days ago
+    assert july not in site.requests
+    assert run(clean_db, mongo_db, site, [OTHER]).stored == ["OTHR"]
+    assert july in site.requests

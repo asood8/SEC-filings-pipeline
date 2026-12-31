@@ -67,18 +67,6 @@ export function formatEasternClock(isoDateTime: string): string {
   return `${easternClockFormat.format(new Date(isoDateTime))} ET`
 }
 
-const weekdayFormat = new Intl.DateTimeFormat('en-US', {
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-  timeZone: 'UTC',
-})
-
-/** A date-only value with its weekday: "Wednesday, October 28". */
-export function formatWeekday(isoDate: string): string {
-  return weekdayFormat.format(new Date(`${isoDate}T00:00:00Z`))
-}
-
 const weekdayNameFormat = new Intl.DateTimeFormat('en-US', {
   weekday: 'long',
   timeZone: 'UTC',

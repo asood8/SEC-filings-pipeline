@@ -15,7 +15,7 @@ such a trade passes the minimum, because missing a large trade is worse than one
 
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Literal, get_args
+from typing import Literal
 
 from filings_common.amendments import base_form
 
@@ -24,7 +24,6 @@ from filings_common.amendments import base_form
 CALL_QA = "earnings-call"
 
 Form4Trades = Literal["all", "open_market", "purchases"]
-FORM4_TRADES: tuple[str, ...] = get_args(Form4Trades)
 
 OPEN_MARKET_CODES = frozenset({"P", "S"})
 _CODES: dict[str, frozenset[str]] = {

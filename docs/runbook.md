@@ -924,7 +924,7 @@ To find why a company has none, open its investor site in a browser and compare 
   with the real address. Ship it in the next discovery image.
 - **The job's log says "not a usable transcript":** the document was found but has under 1,000
   words or no Q&A the splitter recognizes (filings_common.transcripts). A new way of introducing
-  questions needs a rule and a test there; then bump `SPLITTER_VERSION`.
+  questions needs a rule and a test there.
 - **"robots.txt disallows" or HTTP 403:** the site now refuses automated requests. Remove the
   source: the project only reads sites that allow it.
 - **"only https on the default port is fetched" or "is not a public address":** the source (or a

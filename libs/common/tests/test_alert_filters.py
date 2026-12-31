@@ -1,9 +1,9 @@
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 
 from filings_common.alert_filters import (
-    FORM4_TRADES,
+    Form4Trades,
     TradeLine,
     alert_reason,
     wants_8k,
@@ -51,7 +51,7 @@ def test_wants_form4(
 
 def test_the_choices_match_the_database_check() -> None:
     # subscriptions.form4_trades has CHECK (form4_trades IN ('all', 'open_market', 'purchases')).
-    assert FORM4_TRADES == ("all", "open_market", "purchases")
+    assert get_args(Form4Trades) == ("all", "open_market", "purchases")
 
 
 @pytest.mark.parametrize(

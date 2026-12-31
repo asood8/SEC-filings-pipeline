@@ -17,12 +17,6 @@
   margin: 0 0 2rem;
 }
 
-/* The point of the page, a step larger than the rest. */
-.summary {
-  font-size: 1.125rem;
-  line-height: 1.55;
-}
-
 .details {
   display: grid;
   grid-template-columns: minmax(8rem, max-content) 1fr;
@@ -41,17 +35,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.points {
-  display: grid;
-  gap: 0.35rem;
-  max-width: var(--prose);
-  padding-left: 1.1rem;
-}
-
-.points li::marker {
-  color: var(--muted);
 }
 
 .items {

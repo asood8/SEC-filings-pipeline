@@ -1,5 +1,5 @@
-"""Per-client rate limiting and response caching, both shared through Redis, a CSRF check, and a
-limit on request body size.
+"""Per-client rate limiting and response caching, both shared through Redis, a CSRF check, and
+limits on what a request may hold: a body's size, and text the database can store.
 
 Rate limiting and caching fail open: if Redis is unreachable, requests are served uncached and
 unlimited rather than failing. After an error, Redis is skipped for a few seconds, so an outage
@@ -7,11 +7,14 @@ costs one timeout rather than one per request.
 """
 
 import ipaddress
+import json
 import logging
 import math
 import re
 import time
 from collections.abc import Callable
+from contextlib import suppress
+from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 import redis
@@ -145,12 +148,12 @@ def route_query_parameters(request: Request) -> frozenset[str] | None:
 
 
 def cache_key(request: Request, parameters: frozenset[str]) -> str:
-    """The path and the query parameters the route reads, sorted. Others are left out: they
-    can't change the response, and keeping them would let anyone mint endless keys for one
-    response (`?x=1`, `?x=2`, ...) and fill Redis."""
-    query = urlencode(
-        sorted((k, v) for k, v in request.query_params.multi_items() if k in parameters)
-    )
+    """The path and the query parameters the route reads, sorted by name. Others are left out:
+    they can't change the response, and keeping them would let anyone mint endless keys for one
+    response (`?x=1`, `?x=2`, ...) and fill Redis. One given twice keeps its order, because the
+    route reads the last."""
+    read = [(k, v) for k, v in request.query_params.multi_items() if k in parameters]
+    query = urlencode(sorted(read, key=lambda pair: pair[0]))
     return f"{CACHE_PREFIX}:{request.url.path}?{query}"
 
 
@@ -231,8 +234,13 @@ class CacheMiddleware(BaseHTTPMiddleware):
 def origin_allowed(request: Request, origin: str) -> bool:
     """The website's origins, and the API's own (for its /docs page)."""
     allowed: frozenset[str] = request.app.state.allowed_origins
+    if origin in allowed:
+        return True
     host = request.headers.get("host", "").lower()
-    return origin in allowed or (bool(host) and urlsplit(origin).netloc.lower() == host)
+    try:
+        return bool(host) and urlsplit(origin).netloc.lower() == host
+    except ValueError:  # not an address ("http://[")
+        return False
 
 
 def _has_body(headers: Headers) -> bool:
@@ -317,6 +325,44 @@ class BodySizeLimitMiddleware:
     async def _refuse(self, scope: Scope, receive: Receive, send: Send) -> None:
         response = JSONResponse({"detail": "request body too large"}, status_code=413)
         await response(scope, receive, send)
+
+
+def _storable(value: Any) -> bool:
+    """Whether every string in a parsed JSON value can be stored and sent on: Postgres's text
+    holds no NUL character, and half of a surrogate pair ("\\ud800") has no UTF-8 form."""
+    waiting = [value]
+    while waiting:
+        item = waiting.pop()
+        if isinstance(item, str):
+            if "\0" in item or any("\ud800" <= c <= "\udfff" for c in item):
+                return False
+        elif isinstance(item, dict):
+            waiting += [*item.keys(), *item.values()]
+        elif isinstance(item, list):
+            waiting += item
+    return True
+
+
+class StorableTextMiddleware(BaseHTTPMiddleware):
+    """Refuses (400) a request whose path, query, or JSON body holds text no field can mean and
+    the database can't store, so that no route has to check for it.
+
+    Inside BodySizeLimitMiddleware, so a body is at most its limit and already read. A body that
+    isn't valid JSON is left to the route, which says so.
+    """
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        query = request.scope.get("query_string", b"")
+        # Decoding a path or query replaces half pairs (U+FFFD), but keeps a NUL.
+        ok = "\0" not in request.scope["path"] and b"%00" not in query and b"\0" not in query
+        if ok and request.method in STATE_CHANGING_METHODS and _has_body(request.headers):
+            with suppress(ValueError, RecursionError):
+                ok = _storable(json.loads(await request.body()))
+        if not ok:
+            return JSONResponse(
+                {"detail": "the request holds characters that can't be stored"}, status_code=400
+            )
+        return await call_next(request)
 
 
 # Sent with every response. The API serves JSON (and its own docs page), so none of these limits a

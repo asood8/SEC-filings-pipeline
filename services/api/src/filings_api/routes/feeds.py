@@ -40,6 +40,15 @@ def _form_label(form_type: str) -> str:
     return f"Form {form_type}" if base_form(form_type) == "4" else form_type
 
 
+def _public_url(request: Request) -> str:
+    """The feed's own address as readers reach it: the proxy in front takes https and passes the
+    request on as http, saying so in X-Forwarded-Proto."""
+    forwarded = request.headers.get("X-Forwarded-Proto")
+    if request.app.state.trust_proxy_headers and forwarded in ("http", "https"):
+        return str(request.url.replace(scheme=forwarded))
+    return str(request.url)
+
+
 def _html(summary: FilingSummary, sec_url: str, unusual: str | None = None) -> str:
     """The summary's paragraphs and key points, why the filing is unusual if it is, then the
     filing's link and the disclaimer. Every piece is escaped: summaries are model output."""
@@ -157,7 +166,7 @@ def filings_feed(
         entries,
         id=f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, f'sec-filings:{view}')}",
         title=title,
-        self_url=str(request.url),
+        self_url=_public_url(request),
         updated=max((e.updated for e in entries), default=datetime.now(UTC)),
     )
     return conditional_response(request, body, media_type="application/atom+xml; charset=utf-8")

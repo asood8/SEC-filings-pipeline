@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import cast
 
 import pytest
+import sqlalchemy as sa
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
@@ -159,3 +160,10 @@ def test_filings_admin_grants_and_revokes(
     assert admin_main(["revoke", "ada@example.com"]) == 0
     assert admin_main(["grant", "nobody@example.com"]) == 1
     assert "sign in on the website first" in capsys.readouterr().err
+    with session_factory(seeded).begin() as session:  # an address two accounts have had
+        session.add(User(email="Ada@example.com", google_sub="google-another"))
+    assert admin_main(["grant", "ada@example.com"]) == 1
+    assert "2 accounts have this address" in capsys.readouterr().err
+    with session_factory(seeded)() as session:
+        same = sa.select(User.is_admin).where(sa.func.lower(User.email) == "ada@example.com")
+        assert list(session.scalars(same)) == [False, False]

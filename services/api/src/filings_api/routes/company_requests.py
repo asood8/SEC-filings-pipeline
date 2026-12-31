@@ -184,11 +184,14 @@ def decide(
 
 
 def grant(session: Session, email: str, *, admin: bool = True) -> bool:
-    """Make the user with this email an admin (or not). False when no such user signed in yet."""
-    found = session.execute(
-        sa.update(User)
-        .where(sa.func.lower(User.email) == email.strip().lower())
-        .values(is_admin=admin)
-    )
+    """Make the user with this email an admin (or not). False when no such user signed in yet.
+
+    Google's account ID, not the address, identifies a user, so two accounts can have had the same
+    address (one given up and taken by someone else): then ValueError, not two admins."""
+    same = sa.func.lower(User.email) == email.strip().lower()
+    accounts = session.scalar(sa.select(sa.func.count()).where(same)) or 0
+    if admin and accounts > 1:
+        raise ValueError(f"{accounts} accounts have this address")
+    found = session.execute(sa.update(User).where(same).values(is_admin=admin))
     session.commit()
     return bool(found.rowcount)  # type: ignore[attr-defined]

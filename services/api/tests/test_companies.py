@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 
 import pytest
+import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -42,6 +43,26 @@ def test_companies_carry_their_industry(client: TestClient, seeded: Engine) -> N
     industries = {c["ticker"]: c["industry"] for c in client.get("/companies").json()["items"]}
     assert industries == {"AAPL": "Electronic Computers", "MSFT": None, "ZZZZ": None}
     assert client.get("/companies/AAPL").json()["industry"] == "Electronic Computers"
+
+
+def test_a_ticker_two_companies_have_is_the_watchlists(client: TestClient, seeded: Engine) -> None:
+    """A company that reorganized under a new CIK: the old one keeps the ticker in our table."""
+    with session_factory(seeded).begin() as session:
+        session.add_all(
+            [
+                Company(cik=96021, ticker="SYY", name="SYSCO CORP", on_watchlist=False),
+                Company(cik=2134688, ticker="SYY", name="Sysco Holdings", on_watchlist=True),
+            ]
+        )
+    assert client.get("/companies/SYY").json()["cik"] == 2134688
+    with session_factory(seeded).begin() as session:  # neither followed: the newer row
+        session.execute(sa.update(Company).where(Company.cik == 2134688).values(on_watchlist=False))
+        session.execute(
+            sa.update(Company)
+            .where(Company.cik == 96021)
+            .values(updated_at=sa.func.now() - sa.text("interval '2 days'"))
+        )
+    assert client.get("/companies/SYY").json()["cik"] == 2134688
 
 
 def test_unknown_company(client: TestClient) -> None:

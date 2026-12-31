@@ -11,6 +11,8 @@ from sqlalchemy.engine import Engine
 from filings_api import atom
 from filings_common.db import Filing, Summary, session_factory
 
+ClientFactory = Callable[..., TestClient]
+
 pytestmark = pytest.mark.integration
 
 NS = {"a": atom.ATOM_NS}
@@ -138,6 +140,22 @@ def test_the_feed_id_doesnt_depend_on_the_host(client: TestClient, ids: Any) -> 
 
     assert feed_id("api.example.com") == feed_id("localhost")
     assert (feed_id("localhost") or "").startswith("urn:uuid:")
+
+
+def test_the_feeds_own_link_is_the_address_readers_use(
+    make_client: ClientFactory, ids: Any
+) -> None:
+    behind_proxy = {"X-Forwarded-Proto": "https"}
+    trusting = make_client(trust_proxy_headers=True)
+    url = "http://api.example.com/feeds/filings.atom"
+    assert (
+        'href="https://api.example.com/feeds/filings.atom"'
+        in trusting.get(url, headers=behind_proxy).text
+    )
+    assert (
+        'href="http://api.example.com/feeds/filings.atom"'
+        in make_client().get(url, headers=behind_proxy).text
+    )
 
 
 def test_characters_xml_cant_hold_are_dropped() -> None:

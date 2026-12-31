@@ -87,9 +87,9 @@ def list_companies(
         query = query.where(Company.ticker.ilike(pattern) | Company.name.ilike(pattern))
     if cursor is not None:
         ticker, cik = decode_cursor(cursor, 2)
-        query = query.where(
-            sa.tuple_(Company.ticker, Company.cik) > sa.tuple_(str(ticker), int(cik))
-        )
+        if not isinstance(ticker, str) or not isinstance(cik, int):
+            raise HTTPException(status_code=400, detail="invalid cursor")
+        query = query.where(sa.tuple_(Company.ticker, Company.cik) > sa.tuple_(ticker, cik))
     companies = session.scalars(query.limit(limit + 1)).all()
     items = [_company_out(c) for c in companies[:limit]]
     more = len(companies) > limit

@@ -199,7 +199,6 @@ def create_app(
             return
         engine = create_engine(
             DatabaseSettings().database_url.get_secret_value(),
-            hide_parameters=True,
             statement_timeout_seconds=settings.statement_timeout_seconds,
         )
         client = api_redis_client(RedisSettings().redis_url)

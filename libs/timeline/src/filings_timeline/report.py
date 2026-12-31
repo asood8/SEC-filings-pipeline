@@ -63,7 +63,7 @@ def gate_conditions(
             "Calibration error",
             "calibration",
             hawkes.calibration + CALIBRATION_SLACK,
-            f"Hawkes {_num(hawkes.calibration)} plus {CALIBRATION_SLACK}",
+            f"Hawkes {number(hawkes.calibration)} plus {CALIBRATION_SLACK}",
         ),
     ]
     forms: list[tuple[ThirdCondition, str, str]] = [
@@ -109,7 +109,7 @@ def render(
         "and on 2024 onward (test). Lower is better for every number. Regenerate with "
         "`filings-timeline baselines`.",
         "",
-        _table(
+        table(
             [
                 "Model",
                 "Window",
@@ -128,8 +128,8 @@ def render(
                     f"{r.nonroutine_events:,}",
                     f"{r.nll_nonroutine:.4f}",
                     f"{r.nll:.4f}",
-                    _num(r.calibration),
-                    _num(r.counts_off),
+                    number(r.calibration),
+                    number(r.counts_off),
                 ]
                 for r in results
             ],
@@ -157,7 +157,7 @@ def render(
         "order, an artifact of sorting rather than a forecast. They are shown apart, with the "
         "rest of the burst; neither is part of the gate.",
         "",
-        _table(
+        table(
             [
                 "Model",
                 "Window",
@@ -175,13 +175,13 @@ def render(
                     r.model,
                     r.window,
                     f"{r.events_after_quiet:,}",
-                    _num(r.nll_after_quiet),
-                    _num(r.nll_after_quiet_from_hour),
+                    number(r.nll_after_quiet),
+                    number(r.nll_after_quiet_from_hour),
                     f"{r.nonroutine_events - r.events_after_quiet:,}",
-                    _num(r.nll_in_burst),
+                    number(r.nll_in_burst),
                     "-" if r.events_same_time is None else f"{r.events_same_time:,}",
-                    _num(r.nll_same_time),
-                    _num(r.nll_rest_of_burst()),
+                    number(r.nll_same_time),
+                    number(r.nll_rest_of_burst()),
                 ]
                 for r in results
             ],
@@ -213,7 +213,7 @@ def render(
     if any(v is not None for v in marks.values()):
         parts += [
             "Form 3/4/5 details, predicted from how often each value comes with each type: "
-            + ", ".join(f"{_num(v)} nats per insider event on {w}" for w, v in marks.items())
+            + ", ".join(f"{number(v)} nats per insider event on {w}" for w, v in marks.items())
             + ". The neural model's details are compared with this.",
             "",
         ]
@@ -230,13 +230,13 @@ def render(
             row = [t.token, f"{t.events:,}"]
             for model in models:
                 other = next(x for x in by[(model, window)].types if x.token == t.token)
-                row.append(_num(other.nll))
-            row += [_num(t.observed_over_expected, 2), _num(t.calibration)]
+                row.append(number(other.nll))
+            row += [number(t.observed_over_expected, 2), number(t.calibration)]
             rows.append(row)
         parts += [
             f"## Non-routine types on {window} (most frequent {TYPES_SHOWN})",
             "",
-            _table(
+            table(
                 [
                     "Type",
                     "Events",
@@ -269,12 +269,12 @@ def render_neural(
                 r.model,
                 f"{r.companies:,}",
                 f"{r.nonroutine_events:,}",
-                _num(r.nll_nonroutine),
-                _num(r.nll_after_quiet),
-                _num(r.nll_after_quiet_from_hour),
-                _num(r.nll_in_burst),
-                _num(r.calibration),
-                _num(r.counts_off),
+                number(r.nll_nonroutine),
+                number(r.nll_after_quiet),
+                number(r.nll_after_quiet_from_hour),
+                number(r.nll_in_burst),
+                number(r.calibration),
+                number(r.counts_off),
             ]
         )
     epochs = getattr(training, "epochs", [])
@@ -284,7 +284,7 @@ def render_neural(
         "Trained on 2006-2021, scored on 2022-2023 by the code that scored the baselines. "
         "Lower is better for every number. The test years (2024 on) are left for the gate.",
         "",
-        _table(
+        table(
             [
                 "Model",
                 "Companies",
@@ -302,19 +302,20 @@ def render_neural(
         "In a burst, at the same moment as the previous event (a filing's later items, "
         "stored in type order, which a model can learn) and the rest of the burst: "
         + "; ".join(
-            f"{r.model} {_num(r.nll_same_time)} and {_num(r.nll_rest_of_burst())}" for r in shown
+            f"{r.model} {number(r.nll_same_time)} and {number(r.nll_rest_of_burst())}"
+            for r in shown
         )
         + ".",
         "",
-        f"Form 3/4/5 details: {_num(marks_nll)} nats per insider event (from the training "
-        f"years' frequencies: {_num(marks_reference)}).",
+        f"Form 3/4/5 details: {number(marks_nll)} nats per insider event (from the training "
+        f"years' frequencies: {number(marks_reference)}).",
         "",
         "## Training",
         "",
         f"{getattr(training, 'parameters', 0):,} parameters; best epoch "
         f"{getattr(training, 'best_epoch', 0)}.",
         "",
-        _table(
+        table(
             [
                 "Epoch",
                 "Train NLL",
@@ -326,10 +327,10 @@ def render_neural(
             [
                 [
                     str(e.epoch),
-                    _num(e.train_nll),
-                    _num(e.validation_nll),
-                    _num(e.validation_nll_nonroutine),
-                    _num(e.validation_marks_nll),
+                    number(e.train_nll),
+                    number(e.validation_nll),
+                    number(e.validation_nll_nonroutine),
+                    number(e.validation_marks_nll),
                     f"{e.seconds:.0f}",
                 ]
                 for e in epochs
@@ -340,11 +341,12 @@ def render_neural(
     return "\n".join(parts)
 
 
-def _num(value: float | None, digits: int = 4) -> str:
+def number(value: float | None, digits: int = 4) -> str:
     return "-" if value is None else f"{value:.{digits}f}"
 
 
-def _table(header: list[str], rows: list[list[str]]) -> str:
+def table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
+    """A Markdown table."""
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
     return "\n".join(lines)
@@ -367,7 +369,7 @@ def render_gate(
     rows = [
         [
             c.name + ("" if c.counts else " (shown, not counted)"),
-            _num(c.value(result)),
+            number(c.value(result)),
             f"{c.bar:.4f}",
             c.source,
             ("passed" if c.passed(result) else "failed") if c.counts else "-",
@@ -383,13 +385,13 @@ def render_gate(
         f"from 2024 on. The third condition (after a quiet hour) is scored {scored}. Lower is "
         "better for every number.",
         "",
-        _table(["Condition", "Neural", "Bar", "From", "Result"], rows),
+        table(["Condition", "Neural", "Bar", "From", "Result"], rows),
         "",
-        f"In a burst: {_num(result.nll_in_burst)} (at the same moment as the previous event: "
-        f"{_num(result.nll_same_time)}; the rest: {_num(result.nll_rest_of_burst())}); "
-        f"counts off: {_num(result.counts_off)}; "
-        f"Form 3/4/5 details: {_num(marks_nll)} nats per insider event (training years' "
-        f"frequencies: {_num(marks_reference)}). These are not part of the gate.",
+        f"In a burst: {number(result.nll_in_burst)} (at the same moment as the previous event: "
+        f"{number(result.nll_same_time)}; the rest: {number(result.nll_rest_of_burst())}); "
+        f"counts off: {number(result.counts_off)}; "
+        f"Form 3/4/5 details: {number(marks_nll)} nats per insider event (training years' "
+        f"frequencies: {number(marks_reference)}). These are not part of the gate.",
         "",
         "The test years judge one model (ADR-0024); `gate-log.jsonl` lists every model scored "
         "there."

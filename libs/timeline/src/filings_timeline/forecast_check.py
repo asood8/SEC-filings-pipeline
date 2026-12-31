@@ -46,8 +46,7 @@ import numpy as np
 
 from filings_timeline import features
 from filings_timeline.forecast import TARGETS, Forecaster
-from filings_timeline.inference import NumpyModel
-from filings_timeline.score import model_sha256
+from filings_timeline.inference import NumpyModel, model_sha256
 from filings_timeline.timeline import DAY_SECONDS, YEAR_DAYS, Timeline, Window
 from filings_timeline.vocab import START
 

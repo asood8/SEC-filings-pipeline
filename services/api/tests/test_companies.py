@@ -24,6 +24,23 @@ def test_lists_companies_by_ticker_with_filters(client: TestClient) -> None:
     assert tickers(client, q="aap") == ["AAPL"]
 
 
+def test_company_search_takes_every_character_literally(client: TestClient, seeded: Engine) -> None:
+    with session_factory(seeded).begin() as session:
+        session.add_all(
+            [
+                Company(cik=9001, ticker="BSL", name=r"A\B Corp"),
+                Company(cik=9002, ticker="PCT", name="50% Off_Price Inc"),
+                Company(cik=9003, ticker="SLA", name="A/B Corp"),
+            ]
+        )
+    assert tickers(client, q="A\\B") == ["BSL"]
+    assert tickers(client, q="\\") == ["BSL"]
+    assert tickers(client, q="A/B") == ["SLA"]  # "/" is the escape character
+    assert tickers(client, q="50% off_p") == ["PCT"]
+    assert tickers(client, q="%") == ["PCT"]
+    assert tickers(client, q="_") == ["PCT"]
+
+
 def test_company_pagination(client: TestClient) -> None:
     first = client.get("/companies", params={"limit": 2}).json()
     second = client.get("/companies", params={"limit": 2, "cursor": first["next_cursor"]}).json()

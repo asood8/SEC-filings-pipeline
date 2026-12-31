@@ -736,12 +736,10 @@ class OutboxEvent(Base):
 QUERY_CANCELED = "57014"
 
 
-def create_engine(
-    url: str, *, hide_parameters: bool = False, statement_timeout_seconds: float | None = None
-) -> sa.Engine:
-    """`hide_parameters` keeps bound values out of SQLAlchemy's error messages and logs, for
-    services whose queries carry user secrets (the API stores webhook URLs). Postgres's own error
-    details can still quote a row, e.g. the key in a unique violation.
+def create_engine(url: str, *, statement_timeout_seconds: float | None = None) -> sa.Engine:
+    """An engine whose error messages and logs never show the values bound to a statement: they
+    can be user secrets (webhook URLs, email addresses), and a crash prints its error. Postgres's
+    own error details can still quote a row, e.g. the key in a unique violation.
 
     `statement_timeout_seconds` makes Postgres cancel any statement that runs longer (SQLSTATE
     `QUERY_CANCELED`), for services that answer the public (the API), so a burst of slow queries
@@ -751,7 +749,7 @@ def create_engine(
         milliseconds = max(1, round(statement_timeout_seconds * 1000))
         connect_args["options"] = f"-c statement_timeout={milliseconds}"
     return sa.create_engine(
-        url, pool_pre_ping=True, hide_parameters=hide_parameters, connect_args=connect_args
+        url, pool_pre_ping=True, hide_parameters=True, connect_args=connect_args
     )
 
 

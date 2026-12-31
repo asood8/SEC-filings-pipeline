@@ -20,7 +20,7 @@ output "vm_image" {
 }
 
 output "vm_size" {
-  description = "The VM's OCPUs and memory in GB (scripts/retry-vm-capacity.sh grows a smaller one)."
+  description = "The VM's OCPUs and memory in GB."
   value       = module.oci.size
 }
 

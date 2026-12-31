@@ -83,8 +83,10 @@ def list_companies(
     if watchlist is not None:
         query = query.where(Company.on_watchlist.is_(watchlist))
     if q is not None:
-        pattern = f"%{q.replace('%', r'\%').replace('_', r'\_')}%"
-        query = query.where(Company.ticker.ilike(pattern) | Company.name.ilike(pattern))
+        query = query.where(
+            Company.ticker.icontains(q, autoescape=True)
+            | Company.name.icontains(q, autoescape=True)
+        )
     if cursor is not None:
         ticker, cik = decode_cursor(cursor, 2)
         if not isinstance(ticker, str) or not isinstance(cik, int):

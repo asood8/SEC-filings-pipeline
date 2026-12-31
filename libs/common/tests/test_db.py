@@ -111,17 +111,15 @@ def test_database_rejects_unknown_status(clean_db: Engine) -> None:
         )
 
 
-def test_engine_can_keep_parameters_out_of_errors(db_engine: Engine) -> None:
-    url = db_engine.url.render_as_string(hide_password=False)
+def test_errors_never_show_the_values_of_a_statement(db_engine: Engine) -> None:
+    engine = create_engine(db_engine.url.render_as_string(hide_password=False))
     failing = sa.text("SELECT CAST(:secret AS text), 1 / 0")  # the error itself echoes nothing
-    for hide, shown in [(False, True), (True, False)]:
-        engine = create_engine(url, hide_parameters=hide)
-        try:
-            with pytest.raises(sa.exc.DBAPIError) as excinfo, engine.connect() as conn:
-                conn.execute(failing, {"secret": "webhook-token"})
-        finally:
-            engine.dispose()
-        assert ("webhook-token" in str(excinfo.value)) is shown
+    try:
+        with pytest.raises(sa.exc.DBAPIError) as excinfo, engine.connect() as conn:
+            conn.execute(failing, {"secret": "webhook-token"})
+    finally:
+        engine.dispose()
+    assert "webhook-token" not in str(excinfo.value)
 
 
 def test_engine_can_cancel_slow_statements(db_engine: Engine) -> None:

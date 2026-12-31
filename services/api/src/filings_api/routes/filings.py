@@ -14,10 +14,9 @@ from filings_api.queries import (
     Until,
     UnusualFilter,
     check_dates,
+    filing_filters,
     filing_select,
-    marked_clause,
     reporting_owners_out,
-    reports_item,
     to_filing_out,
 )
 from filings_api.schemas import (
@@ -30,7 +29,6 @@ from filings_api.schemas import (
     Page,
     SummaryOut,
 )
-from filings_common.amendments import matching_forms
 from filings_common.db import (
     Filing,
     FilingExhibit,
@@ -42,7 +40,6 @@ from filings_common.db import (
 from filings_common.edgar import archive_url
 from filings_common.names import company_name
 from filings_common.summaries import FilingSummary
-from filings_common.unusual import unusual_clause
 
 router = APIRouter(tags=["filings"])
 
@@ -68,21 +65,21 @@ def list_filings(
     cursor: str | None = None,
 ) -> Page[FilingOut]:
     check_dates(since, until)
-    query = filing_select().order_by(Filing.filed_at.desc(), Filing.accession_no.desc())
-    if cik is not None:
-        query = query.where(Filing.cik == cik)
-    if form_type is not None:
-        query = query.where(Filing.form_type.in_(matching_forms(form_type)))
-    if item is not None:
-        query = query.where(reports_item(item))
-    if unusual:
-        query = query.where(unusual_clause())
-    if followed:
-        query = query.where(marked_clause())
-    if since is not None:
-        query = query.where(Filing.filed_at >= since)
-    if until is not None:
-        query = query.where(Filing.filed_at <= until)
+    query = (
+        filing_select()
+        .where(
+            *filing_filters(
+                cik=cik,
+                form_type=form_type,
+                item=item,
+                unusual=unusual,
+                followed=followed,
+                since=since,
+                until=until,
+            )
+        )
+        .order_by(Filing.filed_at.desc(), Filing.accession_no.desc())
+    )
     if cursor is not None:
         filed_at, accession_no = decode_cursor(cursor, 2)
         try:

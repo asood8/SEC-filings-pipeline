@@ -30,6 +30,7 @@ from torch.nn import functional
 from filings_timeline import features
 from filings_timeline.evaluate import insider_types
 from filings_timeline.inference import MIN_LOG_RATE, STRAY, Chunks, Config, make_chunks
+from filings_timeline.report import number
 from filings_timeline.timeline import Timeline, Window
 
 
@@ -430,7 +431,7 @@ def train(
         log(
             f"epoch {epoch}: train {result.train_nll:.4f}, validation "
             f"{result.validation_nll_nonroutine:.4f} per non-routine event "
-            f"(details {_num(result.validation_marks_nll)}), {result.seconds:.0f} s"
+            f"(details {number(result.validation_marks_nll)}), {result.seconds:.0f} s"
         )
         if best is None or result.validation_nll_nonroutine < best[0]:
             best = (
@@ -473,7 +474,3 @@ def default_config(timeline: Timeline, **settings: object) -> Config:
         marks=tuple(timeline.marks),
     )
     return replace(config, **settings)  # type: ignore[arg-type]
-
-
-def _num(value: float | None) -> str:
-    return "-" if value is None else f"{value:.4f}"

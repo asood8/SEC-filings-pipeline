@@ -18,17 +18,15 @@ from filings_api.queries import (
     ItemFilter,
     SessionDep,
     UnusualFilter,
+    filing_filters,
     filing_select,
-    marked_clause,
-    reports_item,
     timeline_score_out,
 )
-from filings_common.amendments import base_form, matching_forms
+from filings_common.amendments import base_form
 from filings_common.db import Company, Filing, Summary
 from filings_common.names import company_name
 from filings_common.parsed import EASTERN
 from filings_common.summaries import DISCLAIMER, FilingSummary
-from filings_common.unusual import unusual_clause
 
 router = APIRouter(tags=["feeds"])
 
@@ -115,19 +113,14 @@ def filings_feed(
         filing_select()
         .add_columns(current.c.summary, current.c.created_at)
         .join(current, sa.true())  # filings without a summary yet are left out
+        .where(
+            *filing_filters(
+                cik=cik, form_type=form_type, item=item, unusual=unusual, followed=followed
+            )
+        )
         .order_by(Filing.filed_at.desc(), Filing.accession_no.desc())
         .limit(FEED_SIZE)
     )
-    if cik is not None:
-        query = query.where(Filing.cik == cik)
-    if form_type is not None:
-        query = query.where(Filing.form_type.in_(matching_forms(form_type)))
-    if item is not None:
-        query = query.where(reports_item(item))
-    if unusual:
-        query = query.where(unusual_clause())
-    if followed:
-        query = query.where(marked_clause())
 
     entries = []
     for filing, ticker, name, _, score, items, summary_json, summarized_at in session.execute(

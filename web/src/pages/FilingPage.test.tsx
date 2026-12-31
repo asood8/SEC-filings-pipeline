@@ -233,7 +233,7 @@ describe('FilingPage', () => {
     })
     renderRoute('/filings/0000320193-26-000001')
     expect(await screen.findByText(/Check these numbers/)).toHaveTextContent(
-      '9.9 billion',
+      "Check these numbers against the original: 9.9 billion. They appear in the summary but weren't found in the filing's text.",
     )
     expect(screen.queryByText(/Check these names/)).not.toBeInTheDocument()
   })

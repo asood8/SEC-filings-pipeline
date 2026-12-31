@@ -1,6 +1,8 @@
 # ADR-0020: Starting on a smaller VM and growing it in place
 
-- **Status:** Accepted (2026-10-25)
+- **Status:** Accepted (2026-10-25); finished (2026-12-31): the VM came up at its full size, 2 OCPU
+  and 12 GB, so the script, the capacity-report configuration and the small-vm component described
+  here were removed. They are in git history (commit 8996362); the size variables stay.
 - **Date:** 2026-10-25
 
 ## Context

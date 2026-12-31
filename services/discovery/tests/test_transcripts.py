@@ -3,9 +3,11 @@
 Sites' pages and transcripts are written for these tests: their terms don't allow redistributing
 the real ones."""
 
+import gzip
 import re
 import socket
 import tomllib
+import tracemalloc
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -372,7 +374,9 @@ class FakeSite:
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(str(request.url))
         assert request.headers["user-agent"] == AGENT
-        return self.pages.get(str(request.url), httpx2.Response(404))
+        page = self.pages.get(str(request.url), httpx2.Response(404))
+        # As from a socket: the body streams, still compressed if the page is.
+        return httpx2.Response(page.status_code, headers=page.headers, content=iter([page.content]))
 
     def client(self) -> SiteClient:
         def sleep(seconds: float) -> None:
@@ -525,6 +529,84 @@ def test_server_errors_and_oversized_documents_fail_the_source() -> None:
             client.get("https://a.example/error")
         with pytest.raises(SourceError, match="larger than"):
             client.get("https://a.example/huge")
+
+
+def gzipped(body: bytes, *, cut: int | None = None) -> httpx2.Response:
+    """A page sent compressed (the response's content is the compressed bytes), up to `cut`."""
+    response = ok(gzip.compress(body)[:cut])
+    response.headers["content-encoding"] = "gzip"
+    return response
+
+
+def test_a_compressed_page_is_unpacked_no_further_than_the_limit() -> None:
+    unknown = ok(b"?")
+    unknown.headers["content-encoding"] = "br"
+    site = FakeSite(
+        {
+            "https://a.example/page": gzipped(b"a page"),
+            "https://a.example/bomb": gzipped(b"\0" * (200 * 1024 * 1024)),
+            "https://a.example/short": gzipped(b"half a page", cut=-12),
+            "https://a.example/unknown": unknown,
+        }
+    )
+    with site.client() as client:
+        page = client.get("https://a.example/page")
+        assert page is not None
+        assert page.body == b"a page"
+        tracemalloc.start()
+        with pytest.raises(SourceError, match="larger than"):
+            client.get("https://a.example/bomb")
+        _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        assert peak < 4 * MAX_BYTES  # not the 200 MB it holds
+        with pytest.raises(SourceError, match="ends early"):
+            client.get("https://a.example/short")
+        with pytest.raises(SourceError, match="unexpected encoding"):
+            client.get("https://a.example/unknown")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://[/call.pdf",  # not an address
+        "https://a.example:99999999/call.pdf",  # not a port
+        "https://" + "a" * 70 + ".example/call.pdf",  # a name DNS can't hold
+    ],
+)
+def test_a_malformed_address_fails_the_source(url: str) -> None:
+    site = FakeSite({"https://a.example/moved": httpx2.Response(302, headers={"location": url})})
+
+    def resolve(host: str) -> list[str]:
+        host.encode("idna")  # as the system's lookup does: UnicodeError for a name too long
+        return ["1.1.1.1"]
+
+    site.resolve = resolve  # type: ignore[method-assign]
+    with site.client() as client:
+        for address in (url, "https://a.example/moved"):
+            with pytest.raises(SourceError):
+                client.get(address)
+
+
+def test_links_that_arent_addresses_or_dates_are_skipped() -> None:
+    source = Source(
+        ticker="ACME",
+        listing="https://acme.example/earnings",
+        link=re.compile(r"/call-(?P<date>\d{4}-\d{2}-\d{2})\.pdf$"),
+    )
+    page = """<a href="http://[/call-2026-10-01.pdf">bad</a> <a href="/call-2026-02-30.pdf">bad</a>
+        <a href="/call-2026-10-02.pdf">good</a>"""
+    assert listing_candidates(page, "https://acme.example/earnings", source) == [
+        Candidate("https://acme.example/call-2026-10-02.pdf", date(2026, 10, 2))
+    ]
+
+
+def test_whatever_a_broken_pdf_raises_fails_the_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    def nested(*args: object) -> None:
+        raise RecursionError("nested too deep")
+
+    monkeypatch.setattr("filings_discovery.transcripts.PdfReader", nested)
+    with pytest.raises(SourceError, match="unreadable PDF"):
+        document_text(Document("https://a.example/x.pdf", "application/pdf", b"%PDF-1.4"), OTHER)
 
 
 def test_text_comes_from_pdfs_and_from_the_marked_part_of_a_page() -> None:
@@ -683,6 +765,33 @@ def test_unusable_documents_old_calls_and_broken_sources(
     assert report.failed == ["OTHR"]  # one broken site stops no other
     assert stored(clean_db) == []  # too short, no questions: not a transcript yet
     assert not any("2025q4" in url or "2026-03" in url for url in site.requests)
+
+
+@pytest.mark.integration
+def test_one_companys_pages_dont_stop_the_others(
+    clean_db: Engine, mongo_db: Database[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed(clean_db)
+    broken = Source(ticker="ACME", listing="https://acme.example/earnings", link=OTHER.link)
+    site = FakeSite(
+        {
+            "https://acme.example/earnings": ok("<html>"),
+            "https://other.example/earnings": ok('<a href="/q3-2026.pdf">Q3</a>'),
+            "https://other.example/q3-2026.pdf": ok(
+                pdf(call_lines("Other", "October 8, 2026")), "application/pdf"
+            ),
+        }
+    )
+    real = listing_candidates
+
+    def candidates(page: str, base_url: str, source: Source) -> list[Candidate]:
+        if source is broken:
+            raise RuntimeError("something no one thought of")
+        return real(page, base_url, source)
+
+    monkeypatch.setattr("filings_discovery.transcripts.listing_candidates", candidates)
+    report = run(clean_db, mongo_db, site, [broken, OTHER])
+    assert (report.stored, report.failed) == (["OTHR"], ["ACME"])
 
 
 @pytest.mark.integration

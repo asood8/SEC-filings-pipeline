@@ -182,6 +182,49 @@ def test_discovers_stores_and_announces_new_filings_exactly_once(
     assert not any("000114036126000202-index" in url for url in fake_sec.hits)  # Form 4: none
 
 
+def test_a_filing_that_cant_be_fetched_doesnt_hold_up_the_newer_ones(
+    clean_db: Engine,
+    make_submissions: SubmissionsFactory,
+    company_tickers: dict[str, Any],
+    tmp_path: Path,
+) -> None:
+    seed_companies(clean_db, company_tickers)
+    names = [f"0000320193-26-{n:06d}" for n in range(101, 108)]
+
+    def document(name: str) -> str:
+        return f"{ARCHIVE}/320193/{name.replace('-', '')}/form4.xml"
+
+    def sec(rows: list[str], available: list[str]) -> FakeSec:
+        listed = make_submissions(*((n, "4", "2026-09-28", "form4.xml") for n in rows))
+        xml = httpx2.Response(200, content=b"<x/>", headers={"Content-Type": "text/xml"})
+        return FakeSec(
+            {
+                "https://data.sec.gov/submissions/CIK0000320193.json": httpx2.Response(
+                    200, json=listed
+                )
+            }
+            | {document(n): xml for n in available}
+        )
+
+    def stored() -> list[str]:
+        with clean_db.connect() as conn:
+            return list(conn.scalars(sa.select(Filing.accession_no).order_by(Filing.accession_no)))
+
+    store = LocalObjectStore(tmp_path)
+    result = run(clean_db, sec(names[:3], available=names[1:3]), store)
+    assert stored() == names[1:3]
+    assert result.new_filings == 2
+    assert APPLE in result.failed_ciks  # the run still says something is wrong
+
+    result = run(clean_db, sec(names[:3], available=names[:3]), store)  # it is there now
+    assert stored() == names[:3]
+    assert (result.new_filings, APPLE in result.failed_ciks) == (1, False)
+
+    down = sec(names, available=[])  # SEC is down: a few tries, not the company's whole list
+    run(clean_db, down, store)
+    assert sum(down.hits[document(n)] for n in names) == 3
+
+
 def test_new_filings_are_counted_by_form_type_and_a_run_without_any_reports_zero(
     clean_db: Engine,
     fake_sec: FakeSec,

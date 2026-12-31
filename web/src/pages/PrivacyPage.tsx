@@ -87,8 +87,9 @@ export function PrivacyPage() {
         <Link to="/suggest">Suggest a company</Link> pages. &ldquo;Delete your
         account&rdquo; on the Alerts page removes your account, every alert,
         your alert history, and your suggestions at once. Backups made before
-        then are deleted within 30 days. Every alert email has an unsubscribe
-        link.
+        then are deleted within 30 days, and a count of the emails sent to the
+        account, without your address, within two days. Every alert email has an
+        unsubscribe link.
       </p>
 
       <h2>Children</h2>

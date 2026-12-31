@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -13,6 +13,7 @@ from filings_common.consumer import PermanentError, Received
 from filings_common.db import (
     Channel,
     Company,
+    EmailSend,
     Filing,
     FilingStatus,
     Form4Filing,
@@ -29,8 +30,20 @@ from filings_common.db import (
 from filings_common.events import FilingReady, Topic
 from filings_common.parsed import InvestorCall
 from filings_common.search import SearchDocument, upsert_document
-from filings_notifier.channels import Alert, DeliveryError, PermanentDeliveryError
-from filings_notifier.handler import NotificationHandler, PendingAlertsError
+from filings_notifier.channels import (
+    Alert,
+    DeliveryError,
+    PermanentDeliveryError,
+    UncertainDeliveryError,
+)
+from filings_notifier.handler import (
+    GIVE_UP_AFTER,
+    CallNotificationHandler,
+    EmailLimits,
+    NotificationHandler,
+    retry_delay,
+)
+from filings_notifier.retries import INTERVAL_SECONDS, AlertRetrier
 
 pytestmark = pytest.mark.integration
 
@@ -147,7 +160,8 @@ def world(clean_db: Engine) -> dict[str, int]:
         }
         session.add_all(subs.values())
         session.flush()
-        return {"summary_id": summary.id} | {name: s.id for name, s in subs.items()}
+        ids = {"summary_id": summary.id, "user": user.id, "other": other.id}
+        return ids | {name: s.id for name, s in subs.items()}
 
 
 def ready_event(summary_id: int) -> Received:
@@ -196,70 +210,121 @@ def test_alerts_each_matching_subscription_exactly_once(
     assert filing_status(clean_db) is FilingStatus.NOTIFIED
 
 
-def test_email_alerts_stop_at_the_daily_limit(clean_db: Engine, world: dict[str, int]) -> None:
-    # Email Delivery bills past its free 100 a day: past the limit (any 24 hours), an email alert
-    # fails with the reason instead, and the other channels' alerts still go out.
-    with session_factory(clean_db).begin() as session:
-        session.add(
-            Notification(
-                subscription_id=world["apple"],
-                accession_no=FORM4,
-                status=NotificationStatus.SENT,
-                sent_at=sa.func.now() - sa.text("interval '23 hours'"),
-            )
-        )
+def sent_before(engine: Engine, user_id: int, ago: str, count: int = 1) -> None:
+    with session_factory(engine).begin() as session:
+        sent_at = sa.func.now() - sa.text(f"interval '{ago}'")
+        session.add_all([EmailSend(user_id=user_id, sent_at=sent_at) for _ in range(count)])
+
+
+def notification(engine: Engine, subscription_id: int) -> Notification:
+    with session_factory(engine)() as session:
+        return session.scalars(
+            sa.select(Notification).where(Notification.subscription_id == subscription_id)
+        ).one()
+
+
+def emails_logged(engine: Engine) -> list[int]:
+    with session_factory(engine)() as session:
+        return list(session.scalars(sa.select(EmailSend.user_id).order_by(EmailSend.id)))
+
+
+@pytest.mark.parametrize(
+    ("limits", "reason"),
+    [
+        (EmailLimits(total=1, per_user=5), "the site's daily email limit (1) is reached"),
+        (EmailLimits(total=5, per_user=1), "your daily email limit (1) is reached"),
+    ],
+)
+def test_an_email_past_a_daily_limit_waits(
+    clean_db: Engine, world: dict[str, int], limits: EmailLimits, reason: str
+) -> None:
+    # Email Delivery bills past its free 100 a day. The email isn't lost: it waits its turn, and
+    # the other channels' alerts still go out.
+    sent_before(clean_db, world["user"], "23 hours")
     fakes = senders()
-    handler = NotificationHandler(session_factory(clean_db), fakes, email_daily_limit=1)
+    handler = NotificationHandler(session_factory(clean_db), fakes, email_limits=limits)
     handler(ready_event(world["summary_id"]))
 
     assert fakes[Channel.EMAIL].sent == []
     assert fakes[Channel.DISCORD].sent == [(DISCORD, FORM4)]
-    assert notifications(clean_db)[world["berkshire_email"]][0] is NotificationStatus.FAILED
-    with session_factory(clean_db)() as session:
-        failed = session.scalars(
-            sa.select(Notification.last_error).where(
-                Notification.subscription_id == world["berkshire_email"]
-            )
-        ).one()
-    assert failed == "the daily email limit (1) is reached"
+    held = notification(clean_db, world["berkshire_email"])
+    assert (held.status, held.attempts, held.last_error) == (NotificationStatus.PENDING, 0, reason)
+    assert held.retry_at is not None
+    assert filing_status(clean_db) is FilingStatus.NOTIFIED
 
 
-def test_emails_older_than_a_day_dont_count_toward_the_limit(
+def test_emails_older_than_a_day_dont_count_toward_the_limits(
     clean_db: Engine, world: dict[str, int]
 ) -> None:
-    with session_factory(clean_db).begin() as session:
-        session.add(
-            Notification(
-                subscription_id=world["apple"],
-                accession_no=FORM4,
-                status=NotificationStatus.SENT,
-                sent_at=sa.func.now() - sa.text("interval '25 hours'"),
-            )
-        )
+    sent_before(clean_db, world["user"], "25 hours", count=3)
     fakes = senders()
-    NotificationHandler(session_factory(clean_db), fakes, email_daily_limit=1)(
-        ready_event(world["summary_id"])
+    handler = NotificationHandler(
+        session_factory(clean_db), fakes, email_limits=EmailLimits(total=1, per_user=1)
     )
+    handler(ready_event(world["summary_id"]))
     assert fakes[Channel.EMAIL].sent == [("ops@example.com", FORM4)]
 
 
-def test_transient_failures_retry_only_what_is_pending(
+def test_one_accounts_emails_dont_use_up_another_accounts(
+    clean_db: Engine, world: dict[str, int]
+) -> None:
+    sent_before(clean_db, world["other"], "1 hour", count=20)
+    fakes = senders()
+    handler = NotificationHandler(
+        session_factory(clean_db), fakes, email_limits=EmailLimits(total=90, per_user=20)
+    )
+    handler(ready_event(world["summary_id"]))
+    assert fakes[Channel.EMAIL].sent == [("ops@example.com", FORM4)]
+
+
+def test_deleting_the_account_doesnt_reset_the_email_count(
+    clean_db: Engine, world: dict[str, int]
+) -> None:
+    fakes = senders()
+    handler = NotificationHandler(session_factory(clean_db), fakes)
+    handler(ready_event(world["summary_id"]))
+    assert emails_logged(clean_db) == [world["user"]]  # emails only, not the webhooks
+    with session_factory(clean_db).begin() as session:
+        session.execute(sa.delete(User).where(User.id == world["user"]))
+    assert emails_logged(clean_db) == [world["user"]]
+    with session_factory(clean_db)() as session:
+        limits = EmailLimits(total=1, per_user=1)
+        assert limits.reached(session, world["other"]) is not None  # the site's limit holds
+
+
+def test_a_transient_failure_waits_and_a_replay_sends_only_it(
     clean_db: Engine, world: dict[str, int]
 ) -> None:
     fakes = senders()
     fakes[Channel.SLACK].failures = [DeliveryError("Slack returned 503")]
     handler = NotificationHandler(session_factory(clean_db), fakes)
 
-    with pytest.raises(PendingAlertsError):
-        handler(ready_event(world["summary_id"]))
-    assert notifications(clean_db)[world["lennar_slack"]] == (NotificationStatus.PENDING, 1)
-    assert filing_status(clean_db) is FilingStatus.READY  # not every alert is settled yet
+    handler(ready_event(world["summary_id"]))  # done: the alert waits, not the event
+    waiting = notification(clean_db, world["lennar_slack"])
+    assert (waiting.status, waiting.attempts) == (NotificationStatus.PENDING, 1)
+    assert waiting.retry_at is not None
+    assert waiting.retry_at - waiting.created_at == timedelta(minutes=1)
+    assert filing_status(clean_db) is FilingStatus.NOTIFIED
 
-    handler(ready_event(world["summary_id"]))  # the consume loop's retry
+    handler(ready_event(world["summary_id"]))  # a replay delivers it early
     assert len(fakes[Channel.DISCORD].sent) == 1  # not resent
     assert fakes[Channel.SLACK].sent == [(SLACK, FORM4)]
-    assert notifications(clean_db)[world["lennar_slack"]] == (NotificationStatus.SENT, 2)
-    assert filing_status(clean_db) is FilingStatus.NOTIFIED
+    settled = notification(clean_db, world["lennar_slack"])
+    assert (settled.status, settled.attempts) == (NotificationStatus.SENT, 2)
+    assert (settled.retry_at, settled.last_error) == (None, None)
+
+
+def test_an_unexpected_error_doesnt_stop_the_other_alerts(
+    clean_db: Engine, world: dict[str, int]
+) -> None:
+    fakes = senders()
+    fakes[Channel.DISCORD].failures = [ValueError(f"bad {DISCORD}")]
+    NotificationHandler(session_factory(clean_db), fakes)(ready_event(world["summary_id"]))
+    assert fakes[Channel.SLACK].sent == [(SLACK, FORM4)]
+    assert fakes[Channel.EMAIL].sent == [("ops@example.com", FORM4)]
+    waiting = notification(clean_db, world["berkshire_discord"])
+    assert waiting.status is NotificationStatus.PENDING
+    assert waiting.last_error == "unexpected ValueError"  # the message could quote the target
 
 
 def test_permanent_failures_are_not_retried(clean_db: Engine, world: dict[str, int]) -> None:
@@ -311,9 +376,8 @@ def test_delivery_spans_name_the_channel_and_outcome_but_never_the_target(
     # A transient error whose message quotes the webhook URL, as an HTTP client's might.
     fakes[Channel.SLACK].failures = [DeliveryError(f"Slack unreachable: POST {SLACK}")]
     handler = NotificationHandler(session_factory(clean_db), fakes)
-    with pytest.raises(PendingAlertsError):
-        handler(ready_event(world["summary_id"]))
-    handler(ready_event(world["summary_id"]))  # the retry
+    handler(ready_event(world["summary_id"]))
+    handler(ready_event(world["summary_id"]))  # again: a replay
 
     deliveries = [s for s in spans.get_finished_spans() if s.name == "deliver alert"]
     assert [dict(s.attributes or {}) for s in deliveries] == [
@@ -342,9 +406,8 @@ def test_deliveries_are_counted_by_channel_and_outcome(
     handler = NotificationHandler(session_factory(clean_db), fakes)
     # Every channel and outcome starts at zero, so the first of each shows as an increase.
     assert len(measured.attribute_sets("filings.notifications")) == 9
-    with pytest.raises(PendingAlertsError):
-        handler(ready_event(world["summary_id"]))
-    handler(ready_event(world["summary_id"]))  # the retry; already settled alerts don't count
+    handler(ready_event(world["summary_id"]))
+    handler(ready_event(world["summary_id"]))  # a replay; already settled alerts don't count
 
     def counted(channel: str, outcome: str) -> float:
         attributes = {"filings.alert.channel": channel, "filings.outcome": outcome}
@@ -1004,3 +1067,162 @@ def test_without_a_secret_emails_have_no_unsubscribe_link(
         ready_event(world["summary_id"])
     )
     assert fakes[Channel.EMAIL].alerts[0].unsubscribe_url is None
+
+
+# --- Alerts that couldn't go out at first (filings_notifier.retries) ---
+
+LIMITS = EmailLimits(total=90, per_user=20)
+
+
+def notifier(
+    engine: Engine, fakes: dict[Channel, FakeSender], limits: EmailLimits = LIMITS
+) -> tuple[NotificationHandler, AlertRetrier]:
+    sessions = session_factory(engine)
+    filings = NotificationHandler(sessions, fakes, email_limits=limits)
+    calls = CallNotificationHandler(sessions, fakes, email_limits=limits)
+    return filings, AlertRetrier(sessions, filings, calls)
+
+
+def make_due(engine: Engine, age: timedelta = timedelta(0)) -> None:
+    """As if the pending alerts' next attempts were due, `age` after they were made."""
+    with session_factory(engine).begin() as session:
+        session.execute(
+            sa.update(Notification)
+            .where(Notification.status == NotificationStatus.PENDING)
+            .values(retry_at=sa.func.now(), created_at=sa.func.now() - age)
+        )
+
+
+def test_the_wait_doubles_up_to_an_hour() -> None:
+    minutes = [retry_delay(n).total_seconds() / 60 for n in (1, 2, 3, 6, 7, 500)]
+    assert minutes == [1, 2, 4, 32, 60, 60]
+
+
+def test_a_pending_alert_goes_out_once_it_is_due(clean_db: Engine, world: dict[str, int]) -> None:
+    fakes = senders()
+    fakes[Channel.SLACK].failures = [DeliveryError("down"), DeliveryError("down")]
+    handler, retrier = notifier(clean_db, fakes)
+    handler(ready_event(world["summary_id"]))
+
+    retrier.run()  # not due yet
+    assert notification(clean_db, world["lennar_slack"]).attempts == 1
+    make_due(clean_db)
+    retrier.run()  # still down
+    again = notification(clean_db, world["lennar_slack"])
+    assert (again.status, again.attempts) == (NotificationStatus.PENDING, 2)
+    make_due(clean_db)
+    retrier.run()
+    retrier.run()
+    assert fakes[Channel.SLACK].sent == [(SLACK, FORM4)]
+    assert len(fakes[Channel.DISCORD].sent) == 1  # the settled ones are left alone
+    assert notification(clean_db, world["lennar_slack"]).status is NotificationStatus.SENT
+    # The same alert as the first time, reason included.
+    assert fakes[Channel.SLACK].alerts[0].reason == "Your alert: LEN"
+    assert fakes[Channel.SLACK].alerts[0].headline == "Berkshire bought LEN shares"
+
+
+def test_an_old_alert_is_given_up(clean_db: Engine, world: dict[str, int]) -> None:
+    fakes = senders()
+    fakes[Channel.SLACK].failures = [DeliveryError("Slack returned 503")] * 2
+    handler, retrier = notifier(clean_db, fakes)
+    handler(ready_event(world["summary_id"]))
+    make_due(clean_db, age=GIVE_UP_AFTER)
+    retrier.run()
+    given_up = notification(clean_db, world["lennar_slack"])
+    assert given_up.status is NotificationStatus.FAILED
+    assert (given_up.retry_at, given_up.last_error) == (None, "Slack returned 503")
+
+
+def test_a_held_email_goes_out_when_the_limit_allows(
+    clean_db: Engine, world: dict[str, int]
+) -> None:
+    sent_before(clean_db, world["user"], "23 hours")
+    fakes = senders()
+    handler, retrier = notifier(clean_db, fakes, EmailLimits(total=90, per_user=1))
+    handler(ready_event(world["summary_id"]))
+    make_due(clean_db)
+    retrier.run()
+    assert fakes[Channel.EMAIL].sent == []
+    with session_factory(clean_db).begin() as session:  # the hour passes
+        session.execute(
+            sa.update(EmailSend).values(sent_at=sa.func.now() - sa.text("interval '25 hours'"))
+        )
+    make_due(clean_db)
+    retrier.run()
+    assert fakes[Channel.EMAIL].sent == [("ops@example.com", FORM4)]
+    assert notification(clean_db, world["berkshire_email"]).attempts == 1  # waiting isn't trying
+
+
+def test_an_email_that_may_have_gone_out_counts(clean_db: Engine, world: dict[str, int]) -> None:
+    fakes = senders()
+    fakes[Channel.EMAIL].failures = [UncertainDeliveryError("lost")]
+    handler, _ = notifier(clean_db, fakes, EmailLimits(total=90, per_user=1))
+    handler(ready_event(world["summary_id"]))
+    handler(ready_event(world["summary_id"]))
+    held = notification(clean_db, world["berkshire_email"])
+    assert held.last_error == "your daily email limit (1) is reached"
+
+
+def test_an_alert_that_cant_be_built_steps_aside(clean_db: Engine, world: dict[str, int]) -> None:
+    fakes = senders()
+    fakes[Channel.SLACK].failures = [DeliveryError("down")]
+    handler, retrier = notifier(clean_db, fakes)
+    handler(ready_event(world["summary_id"]))
+    with session_factory(clean_db).begin() as session:
+        session.execute(sa.delete(Summary))
+    make_due(clean_db)
+    retrier.run()
+    waiting = notification(clean_db, world["lennar_slack"])
+    assert waiting.status is NotificationStatus.PENDING
+    assert waiting.retry_at is not None
+    assert waiting.retry_at - waiting.created_at >= timedelta(minutes=59)
+    make_due(clean_db, age=GIVE_UP_AFTER)
+    retrier.run()
+    assert notification(clean_db, world["lennar_slack"]).status is NotificationStatus.FAILED
+
+
+def test_alerts_waiting_over_an_hour_are_measured(
+    clean_db: Engine, world: dict[str, int], measured: Any
+) -> None:
+    fakes = senders()
+    fakes[Channel.SLACK].failures = [DeliveryError("down")] * 3
+    handler, retrier = notifier(clean_db, fakes)
+    sent_before(clean_db, world["user"], "3 days")
+    handler(ready_event(world["summary_id"]))
+    retrier.run()
+    waiting = "filings.notifications.waiting"
+    assert measured.gauge(waiting) == {"discord": 0, "email": 0, "slack": 0}
+    make_due(clean_db, age=timedelta(hours=2))
+    retrier.run()
+    assert measured.gauge(waiting) == {"discord": 0, "email": 0, "slack": 1}
+    with session_factory(clean_db)() as session:  # and the email log's old rows are gone
+        assert session.scalar(sa.select(sa.func.count()).select_from(EmailSend)) == 1
+
+
+def test_a_deleted_alert_is_not_retried(clean_db: Engine, world: dict[str, int]) -> None:
+    fakes = senders()
+    fakes[Channel.DISCORD].failures = [DeliveryError("down")]
+    handler, retrier = notifier(clean_db, fakes)
+    handler(ready_event(world["summary_id"]))
+    with session_factory(clean_db).begin() as session:
+        session.execute(sa.delete(Subscription).where(Subscription.target == DISCORD))
+    make_due(clean_db)
+    retrier.run()
+    assert fakes[Channel.DISCORD].sent == []
+
+
+def test_a_pass_runs_at_intervals_and_survives_a_database_that_is_down() -> None:
+    now = [1000.0]
+    runs: list[float] = []
+
+    class Down(AlertRetrier):
+        def run(self) -> None:
+            runs.append(now[0])
+            raise sa.exc.OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+    retrier = Down(None, None, None, clock=lambda: now[0])  # type: ignore[arg-type]
+    retrier.run_if_due()
+    retrier.run_if_due()
+    now[0] += INTERVAL_SECONDS
+    retrier.run_if_due()
+    assert runs == [1000.0, 1000.0 + INTERVAL_SECONDS]

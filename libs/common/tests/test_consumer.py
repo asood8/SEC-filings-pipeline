@@ -133,7 +133,7 @@ def relay_headers() -> tuple[trace.Span, tuple[tuple[str, bytes], ...]]:
         return span, kafka_headers(span)
 
 
-def consume(source: FakeSource, handler: object, dlq: RecordingPublisher, **kwargs: float) -> None:
+def consume(source: FakeSource, handler: object, dlq: RecordingPublisher, **kwargs: object) -> None:
     run_consumer(source, TOPIC, handler, dlq, source.stop, backoff_seconds=0.001, **kwargs)  # type: ignore[arg-type]
 
 
@@ -208,6 +208,20 @@ def test_stopping_during_backoff_leaves_the_message_uncommitted() -> None:
     run_consumer(source, TOPIC, handler, RecordingPublisher(), stop, backoff_seconds=10)
     assert source.commits == []
     assert source.closed
+
+
+def test_timed_work_runs_between_messages() -> None:
+    stop = threading.Event()
+    order: list[str | None] = []
+    source = FakeSource(stop, message(0, "a"), message(1, "b"))
+    consume(
+        source,
+        lambda r: order.append(r.key),
+        RecordingPublisher(),
+        between_messages=lambda: order.append("-"),
+    )
+    assert order[:4] == ["-", "a", "-", "b"]
+    assert source.commits == [0, 1]
 
 
 def test_the_heartbeat_allows_each_attempt_its_limit_then_shrinks_back(tmp_path: Path) -> None:

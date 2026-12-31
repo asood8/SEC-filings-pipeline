@@ -152,6 +152,16 @@ NOTIFICATIONS = meter.create_counter(
     ),
 )
 NOTIFICATION_OUTCOMES = ("sent", "failed", "retry")
+NOTIFICATIONS_WAITING_VALUES = LatestValues()
+NOTIFICATIONS_WAITING = meter.create_observable_gauge(
+    "filings.notifications.waiting",
+    callbacks=[NOTIFICATIONS_WAITING_VALUES.observe],
+    unit="{notification}",
+    description=(
+        "Alerts still not delivered an hour after they were due, by channel: the service refuses "
+        "them for now (a rejected mail login, an outage), or a daily email limit holds them."
+    ),
+)
 
 # --- Kafka consumers (labelled with the semantic conventions' messaging.* attributes) -------------
 

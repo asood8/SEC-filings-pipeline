@@ -16,6 +16,7 @@ applying, reaching the cluster, Terraform state).
 - [Before you start](#before-you-start)
 - [Alert: No new filings in 24 hours](#alert-no-new-filings-in-24-hours)
 - [Alert: Dead-letter topic not empty](#alert-dead-letter-topic-not-empty)
+- [Alert: Alerts not going out](#alert-alerts-not-going-out)
 - [Alert: Consumer stalled](#alert-consumer-stalled)
 - [Alert: Pipeline service not reporting](#alert-pipeline-service-not-reporting)
 - [Alert: R2 free tier half used](#alert-r2-free-tier-half-used)
@@ -121,6 +122,29 @@ Warning, fires at once. A stage gave up on a message (its retries ran out, or th
 permanent) and moved it to `<topic>.dlq`. Nothing reads those topics, so the alert keeps firing
 until the topic is trimmed. Follow [Dead letters](#dead-letters-inspect-fix-replay-trim).
 
+## Alert: Alerts not going out
+
+Warning. Alerts to users on the named channel have been pending for over an hour. The notifier
+tries them again by itself, up to an hour apart, for three days, and then marks them failed; fix
+the cause within that time and nothing is lost.
+
+```
+kubectl -n filings logs deploy/notifier --since=2h | grep "not delivered yet\|waits"
+kubectl -n filings exec -i postgres-0 -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT s.channel, n.last_error, count(*), min(n.created_at) AS oldest
+FROM notifications n JOIN subscriptions s ON s.id = n.subscription_id
+WHERE n.status = 'pending' GROUP BY 1, 2 ORDER BY 3 DESC;
+SQL
+```
+
+- **email, "refused our login":** see [Email alerts](#email-alerts-delivery-and-the-daily-limit).
+- **email, "daily email limit":** more alerts matched than the limits allow; they go out as the
+  past day's emails age out.
+- **discord or slack, 429 or 5xx on every alert:** an outage at the service (its status page says).
+  On one alert only: that user's webhook; nothing to do.
+- **Don't wait for the next attempt:**
+  `UPDATE notifications SET retry_at = now() WHERE status = 'pending';`
+
 ## Alert: Consumer stalled
 
 Warning. A consumer group has had messages waiting for two hours and settled none of them
@@ -145,8 +169,8 @@ kubectl -n filings exec redpanda-0 -- rpk group describe <group>   # LAG per par
   of them; nothing is lost. An llm pod killed every few 8-Ks, with memory rising after each one,
   is keeping past prompts in RAM: check its arguments still include `--cache-ram 0` (ADR-0017).
 - **parser, notifier:** repeated retries in the log point at a dependency: MongoDB Atlas for the
-  parser (see the IP note under [Oracle](#oracle-idle-reclamation-and-capacity-errors)), webhook
-  or SMTP errors for the notifier.
+  parser (see the IP note under [Oracle](#oracle-idle-reclamation-and-capacity-errors)), Postgres
+  for the notifier (webhook and SMTP errors don't hold up its queue).
 - **A stuck consumer:** the relay and the consumers keep a heartbeat, and their liveness probe
   (`filings-healthcheck <process>`) restarts one whose loop stops beating (ADR-0017). A process
   that is alive but making no progress can still be restarted by hand, which is always safe
@@ -545,8 +569,9 @@ kubectl -n filings patch cronjob load-companies -p '{"spec":{"suspend":false}}'
 
 Email alerts go out through Oracle Cloud Email Delivery from `Filingwire <alerts@filingwire.app>`
 (replies go to contact@), signed with DKIM (ADR-0012). Two limits keep it inside the free 100 a
-day: the notifier sends at most `EMAIL_DAILY_LIMIT` (90) in any 24 hours and marks the rest
-failed ("the daily email limit (90) is reached"), and Oracle's quota stops at 95 a day.
+day: the notifier sends at most `EMAIL_DAILY_LIMIT` (90) in any 24 hours, and at most
+`EMAIL_DAILY_LIMIT_PER_USER` (20) to one account, and Oracle's quota stops at 95 a day. An email
+past a limit waits, up to three days.
 
 ```
 kubectl -n filings logs deploy/notifier --since=24h | grep -i "email\|smtp"
@@ -558,10 +583,11 @@ GROUP BY 1, 2;
 SQL
 ```
 
-- **The limit was reached:** someone's alerts match more than 90 filings a day (a keyword alert on
-  every company, in earnings season). Those emails are lost, not delayed; the Discord and Slack
-  ones still go. Raising the limit costs money past 100 a day, so narrow the alert instead.
-- **SMTP 535 (authentication):** the credentials were revoked or rotated. Make new ones for
+- **A limit was reached:** an account's alerts match more than 20 filings a day (a keyword alert on
+  every company, in earnings season), or everyone's more than 90. The emails go out later; the
+  Discord and Slack ones aren't held. Raising the total costs money past 100 a day.
+- **SMTP 535 (authentication):** the credentials were revoked or rotated. The emails wait for
+  three days ("Alerts not going out" fires after an hour). Make new ones for
   `filings-smtp` (infra/terraform/README.md, "Email alerts") and reseal the `smtp` Secret.
 - **Mail lands in spam:** check the console's Email Delivery, Email Domains page shows DKIM
   active, and that `dig TXT filingwire.app` has one SPF record including

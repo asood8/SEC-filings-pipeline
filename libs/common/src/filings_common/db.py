@@ -665,6 +665,9 @@ class Notification(Base):
         sa.UniqueConstraint("subscription_id", "accession_no"),
         sa.UniqueConstraint("subscription_id", "transcript_id"),
         sa.CheckConstraint("(accession_no IS NULL) <> (transcript_id IS NULL)", name="subject"),
+        sa.Index(
+            "ix_notifications_pending", "retry_at", postgresql_where=sa.text("status = 'pending'")
+        ),
     )
 
     id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(always=True), primary_key=True)
@@ -685,11 +688,26 @@ class Notification(Base):
     )
     attempts: Mapped[int] = mapped_column(default=0, server_default=sa.text("0"))
     last_error: Mapped[str | None]
+    # When a pending alert is due to be tried again (filings_notifier.retries); NULL once settled.
+    retry_at: Mapped[datetime | None]
     sent_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
     updated_at: Mapped[datetime] = mapped_column(
         server_default=sa.func.now(), onupdate=sa.func.now()
     )
+
+
+class EmailSend(Base):
+    """One alert email sent, for the daily limits (ADR-0012). Kept apart from `notifications`,
+    whose rows go when an alert or account is deleted: the emails were still sent. So `user_id`
+    has no foreign key, and no address is stored. The notifier deletes rows after two days."""
+
+    __tablename__ = "email_sends"
+    __table_args__ = (sa.Index("ix_email_sends_sent_at", "sent_at"),)
+
+    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(sa.BigInteger)
+    sent_at: Mapped[datetime] = mapped_column(server_default=sa.func.now())
 
 
 class OutboxEvent(Base):

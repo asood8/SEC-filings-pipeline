@@ -30,10 +30,9 @@ Sign-in and subscription management (the API side of Phase 4) are decided separa
   - **Permanent:** a 4xx from a webhook (deleted or invalid), a refused email recipient, an
     unexpected redirect, or an invalid target. The alert is marked `failed` and never retried.
   - **Transient:** a 429, a 5xx, network errors, or temporary SMTP errors. The alert stays
-    `pending`. After the event's other subscriptions are handled, the handler raises so the
-    consume loop retries, and only what's still pending gets sent. If retries run out, the event
-    goes to the DLQ, and a replay delivers the rest later.
-- **Status:** a filing moves `ready → notified` once every alert is settled.
+    `pending` and is tried again for three days (since 2026-12-31; "Retries and email limits",
+    below).
+- **Status:** a filing moves `ready → notified` once every alert is sent, failed, or waiting.
 - **Matching:** a subscription matches the filing's company or, for a Form 4, the issuer whose
   stock was traded (following Lennar catches Berkshire's Form 4 about buying Lennar). Its
   `form_types` must include the filing's form; empty means all.
@@ -222,9 +221,38 @@ volume.
 Turned on 2026-11-30. Oracle accepted the quota statement but reports no usage for
 `max-emails-day` (its resource-availability API returns nothing for that limit, while it does for
 the others), so its enforcement couldn't be checked. The notifier keeps its own limit too:
-`EMAIL_DAILY_LIMIT` (90) emails in any 24 hours, counted from the notifications table, past which
-an email alert fails with that reason (retrying would only dead-letter the event, and the other
-channels' alerts still go out).
+`EMAIL_DAILY_LIMIT` (90) emails in any 24 hours.
+
+### Retries and email limits (added 2026-12-31)
+
+Until now a delivery that failed was retried by the consume loop, which handled the whole event
+again: three attempts over three seconds, then the dead-letter topic. That covers a blip, not an
+outage. Now the notification row itself is what gets retried:
+
+- **A transient failure** sets `notifications.retry_at` (migration c3a7e15d9b20): one minute after
+  the first failure, doubling to an hour. Between messages, every 30 seconds, the consume loop
+  delivers what is due (`filings_notifier.retries`), through the same row lock, so an alert still
+  goes out once. After **three days** it is old news and marked failed. The event is done either
+  way, so one broken webhook can't hold up the topic.
+- **Errors on our side are transient:** a refused mail login or sender address, or an error no
+  channel expected. Only a target that refuses the alert fails it for good (a deleted webhook, a
+  5xx for that recipient or message).
+- **What still reaches the consume loop's retries** is the database being away; the notifier makes
+  seven attempts, a little over a minute, which outlasts Postgres restarting.
+- **Emails are counted in their own table**, `email_sends` (an account number and a time, no
+  address, deleted after two days), because deleting an alert or account deletes its
+  notifications but doesn't unsend the emails. An email cut off while it was sent counts too.
+- **A limit per account**, `EMAIL_DAILY_LIMIT_PER_USER` (20), sits under the site's 90. Past
+  either, the email **waits** like a failed one instead of being lost.
+- **"Alerts not going out"** fires when any alert has waited over an hour
+  (`filings.notifications.waiting`, by channel).
+
+A second thread or a CronJob could do the retries too. The hook between messages needs neither
+another container nor locking between the two, and a pass is short (20 alerts, none started after
+a minute) next to the five minutes the broker allows between polls.
+
+Alert text is untrusted, since filings are, so Discord's `[words](address)` links are broken up: they
+would show one thing and open another. Slack's text is cut to its 3,000-character limit.
 
 ### Unusual filings only (added 2026-12-18)
 

@@ -49,9 +49,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from filings_common import metrics, telemetry, unsubscribe
 from filings_common.alert_filters import (
     CALL_QA,
-    OPEN_MARKET_CODES,
     TradeLine,
     alert_reason,
+    trade_lines,
     wants_8k,
     wants_form4,
 )
@@ -67,7 +67,6 @@ from filings_common.db import (
     FilingSearch,
     FilingStatus,
     Form4Filing,
-    Form4Transaction,
     Form8KFiling,
     Notification,
     NotificationStatus,
@@ -315,7 +314,7 @@ class NotificationHandler:
         for row in rows:
             if row.form4_trades != "all" or row.form4_min_value is not None:
                 if lines is None:
-                    lines = _trade_lines(session, alert.accession_no)
+                    lines = trade_lines(session, [alert.accession_no])[alert.accession_no]
                 if not wants_form4(row.form4_trades, row.form4_min_value, lines):
                     continue
             wanted.append(row.id)
@@ -455,20 +454,6 @@ def _send(sender: Sender, target: str, alert: Alert) -> None:
 def _log_outcomes(subject: str, outcomes: list[DeliveryOutcome]) -> None:
     waiting = sum(outcome in ("retry", "over_limit") for outcome in outcomes)
     logger.info("%s: %d subscription(s) alerted, %d waiting", subject, len(outcomes), waiting)
-
-
-def _trade_lines(session: Session, accession_no: str) -> list[TradeLine]:
-    """A Form 4's open-market stock trades, the only lines the filters look at."""
-    rows = session.execute(
-        sa.select(
-            Form4Transaction.code, Form4Transaction.shares, Form4Transaction.price_per_share
-        ).where(
-            Form4Transaction.accession_no == accession_no,
-            Form4Transaction.is_derivative.is_(False),
-            Form4Transaction.code.in_(sorted(OPEN_MARKET_CODES)),
-        )
-    )
-    return [TradeLine(row.code, row.shares, row.price_per_share) for row in rows]
 
 
 class CallNotificationHandler(NotificationHandler):

@@ -1,14 +1,18 @@
+from datetime import date
 from typing import Any, get_args
 
 import pytest
+from sqlalchemy.engine import Engine
 
 from filings_common.alert_filters import (
     Form4Trades,
     TradeLine,
     alert_reason,
+    trade_lines,
     wants_8k,
     wants_form4,
 )
+from filings_common.db import Company, Filing, Form4Filing, Form4Transaction, session_factory
 
 SALE = TradeLine("S", 1_000, 250.0)  # $250,000
 PURCHASE = TradeLine("P", 100, 50.0)  # $5,000
@@ -47,6 +51,66 @@ def test_wants_form4(
     trades: str, min_value: int | None, lines: list[TradeLine], wanted: bool
 ) -> None:
     assert wants_form4(trades, min_value, lines) is wanted
+
+
+@pytest.mark.integration
+def test_trade_lines_are_each_filings_open_market_stock_trades(clean_db: Engine) -> None:
+    both, awards_only, other = (f"0000000001-26-00000{n}" for n in (1, 2, 3))
+    lines = [  # accession number, line, code, is a derivative, shares, price
+        (both, 1, "S", False, 1_000, 250.0),
+        (both, 2, "P", False, 100, None),
+        (both, 3, "F", False, 500, 240.0),  # withheld for taxes
+        (both, 4, "S", True, 10, 5.0),  # an option sold
+        (awards_only, 1, "A", False, 300, 0.0),
+        (other, 1, "P", False, 7, 7.0),  # not asked for
+    ]
+    sessions = session_factory(clean_db)
+    with sessions.begin() as session:
+        session.add(Company(cik=1, ticker="ACME", name="Acme Corp"))
+        session.flush()
+        for accession_no in (both, awards_only, other):
+            session.add(
+                Filing(
+                    accession_no=accession_no,
+                    cik=1,
+                    form_type="4",
+                    filed_at=date(2026, 10, 1),
+                    primary_doc_url="u",
+                    raw_object_key="k",
+                )
+            )
+            session.flush()
+            session.add(
+                Form4Filing(
+                    accession_no=accession_no,
+                    period_of_report=date(2026, 9, 30),
+                    issuer_cik=1,
+                    issuer_name="Acme Corp",
+                    reporting_owners=["DOE JANE"],
+                    transaction_codes=[],
+                )
+            )
+            session.flush()
+        session.add_all(
+            Form4Transaction(
+                accession_no=accession_no,
+                line=line,
+                security_title="Common Stock",
+                code=code,
+                is_derivative=derivative,
+                shares=shares,
+                price_per_share=price,
+            )
+            for accession_no, line, code, derivative, shares, price in lines
+        )
+    with sessions() as session:
+        found = trade_lines(session, [both, awards_only])
+        assert trade_lines(session, []) == {}
+    assert sorted(found[both], key=lambda line: line.code or "") == [
+        TradeLine("P", 100, None),
+        TradeLine("S", 1_000, 250.0),
+    ]
+    assert found == {both: found[both], awards_only: []}
 
 
 def test_the_choices_match_the_database_check() -> None:

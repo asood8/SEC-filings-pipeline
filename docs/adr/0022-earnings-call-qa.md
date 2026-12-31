@@ -78,7 +78,7 @@ transcript's own date still decides the call day; a link with no year anywhere i
 
 Three changes came with it: listing pages are also read for links in the JSON some sites embed
 for their document lists (Ford's); an analyst's firm may be written with initials ("J.P. Morgan"
-was cut to "J"; `SPLITTER_VERSION` 2); and a listed transcript whose link gives only its quarter
+was cut to "J"); and a listed transcript whose link gives only its quarter
 is checked against the 120-day lookback once its text gives the date (Ford's and Dell's spring
 calls were stored before; Nike's source had the same gap).
 
@@ -116,7 +116,7 @@ Three changes came with it:
   (`Transcript-FY27-Q1.pdf`, `ADP-Transcript-4QFY26.pdf`, `ADP-USQ_Transcript_2025-04-30.pdf`),
   and its page lists them by fiscal year and quarter, so the source matches any transcript PDF on
   its files host and the list dates it.
-- **The splitter reads three more introductions** (`SPLITTER_VERSION` 3), all from
+- **The splitter reads three more introductions**, all from
   Cleveland-Cliffs' call: a firm starting with one initial ("B. Riley Securities" was cut to
   "B"), a name with a lowercase particle ("Carlos de Alba" wasn't recognized, so his exchange ran
   into the one before), and a first question introduced after the queue instructions, 528

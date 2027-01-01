@@ -145,6 +145,42 @@ would come away with a wrong fact:
   model names were hidden for MiniCPM5 and SmolLM3 in the first run and for both models in the
   second, but not for Llama and Qwen in the first, and the models' habits are partly recognizable.
 
+## Test result for MiniCPM5 as published (2027-01-01)
+
+Step 1 left one published model that clearly beat today's on the development set, so it took the
+test that step 4 describes: MiniCPM5 2B and today's model each summarized the 150 test filings
+once. The rules for reading were written down before any summary existed.
+
+**MiniCPM5 did not pass.** It made fewer wrong claims, but the difference just misses the limit set
+in advance (p = 0.052, not below 0.05). Nothing is deployed.
+
+| | Llama 3.2 3B (today's) | MiniCPM5 2B | Condition |
+|---|---|---|---|
+| Summaries with a wrong claim | 26 of 150 (17%) | 15 of 150 (10%) | **Not met:** fewer, but p = 0.052 |
+| Listed facts stated | 623 of 750 (83%) | 653 of 750 (87%) | Met |
+| Summaries that break the schema | 0 | 0 | Met |
+| Summaries with a number the filing doesn't have | 6 | 4 | Met |
+| Median time, 4 x86 threads on Kaggle | 134 s | 100 s | Met there; the A1 isn't measured |
+| Peak memory of the server, same machine | 3.8 GiB | 2.6 GiB | The A1 isn't measured |
+| Earnings-call summaries | | | Not run |
+
+- **Filing by filing:** only today's model was wrong on 19, only MiniCPM5 on 8, both on 7. The
+  difference is 7 percentage points, with a 95% range of 1 to 14.
+- **The result doesn't hang on close calls.** Five summaries had been marked as borderline, and not
+  counted, before the names were revealed. With all five counted it would be 29 against 17, and p
+  would be 0.0501.
+- **The test was too small for this difference.** It was planned for a fall from 23% to 10%. Today's
+  model was wrong on 17% instead, and 150 filings show a fall from 17% to 10% only half of the
+  time. About 300 would show it 83% of the time.
+- **What goes wrong:** votes at shareholder meetings (item 5.07) and quarterly results (2.02) are
+  the most common places for both models. Typical errors are a figure given to the wrong person,
+  period or vote.
+- **Limits.** An AI assistant did the reading, with the names hidden. The re-reading of 30 summaries
+  by a person is still to be done. Two verdicts missing from the first saved batch were added before
+  the names were revealed.
+- The 150 filings are used up for these two models. Another try needs new filings, and its size
+  fixed in advance.
+
 ## Alternatives considered
 
 - **A bigger model on the A1.** Qwen3.5 4B is 2.55 GiB before its working memory, too close to the

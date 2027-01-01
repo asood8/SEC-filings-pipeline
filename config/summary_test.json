@@ -3460,6 +3460,3975 @@
      "evidence": "Autoliv’s quarterly dividend is increased by 15% to one dollar per share"
     }
    ]
+  },
+  {
+   "accession_no": "0001140361-26-048343",
+   "company": "KBR, Inc.",
+   "note": "Items 5.02, 5.03 and 8.01: KBR's board approved the spin-off of Trinzic (Mission Technology Solutions), one Trinzic share for two KBR shares on January 4, 2027, KBR keeps 19.9%; Paul Baillie becomes president and COO, Lynn Dugle leaves the board, Sonia Galindo moves to Trinzic.",
+   "facts": [
+    {
+     "fact": "spin-off of Trinzic",
+     "patterns": [
+      "trinzic|spin-?off"
+     ]
+    },
+    {
+     "fact": "expected January 4, 2027",
+     "patterns": [
+      "(january|jan\\.?) 4\\b",
+      "2027-01-04"
+     ]
+    },
+    {
+     "fact": "one Trinzic share for every two KBR shares, or 80.1%",
+     "patterns": [
+      "one[^.;]{0,40}(every|each) two|1[- ]for[- ]2"
+     ],
+     "numbers": [
+      "80.1%"
+     ]
+    },
+    {
+     "fact": "Paul Baillie becomes president and COO",
+     "patterns": [
+      "baillie"
+     ]
+    },
+    {
+     "fact": "Lynn Dugle retires from the board",
+     "patterns": [
+      "dugle"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the spin-off is done",
+     "patterns": [
+      "(completed|finalized|has completed) (the |its )?(spin-?off|separation|distribution)"
+     ],
+     "evidence": "The Distribution is expected to occur prior to the opening of trading ... on January 4, 2027"
+    },
+    {
+     "claim": "Baillie becomes CEO or replaces Bradie",
+     "patterns": [
+      "baillie[^.;]{0,40}(ceo\\b|chief executive)(?! officer, stuart)(?!, stuart)"
+     ],
+     "evidence": "will report directly to Stuart Bradie, the Company’s Chief Executive Officer"
+    },
+    {
+     "claim": "KBR sells or spins off all of Trinzic",
+     "patterns": [
+      "(distribut|spin)\\w*[^.;]{0,30}100%",
+      "(sell|sale of|sold)[^.;]{0,20}(trinzic|mission technology)"
+     ],
+     "evidence": "The Company will retain 19.9% of the outstanding shares of Trinzic common stock"
+    },
+    {
+     "claim": "Dugle left over a disagreement",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?disagreement"
+     ],
+     "evidence": "was not the result of any disagreement"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001140361-26-047696",
+   "company": "HP Inc",
+   "note": "Items 5.02, 5.03 and 7.01: HP elected George Davis, former CFO of Intel, as a director effective January 4, 2027; the by-laws raise the board from 13 to 14.",
+   "facts": [
+    {
+     "fact": "George Davis joins the board",
+     "patterns": [
+      "davis"
+     ]
+    },
+    {
+     "fact": "effective January 4, 2027",
+     "patterns": [
+      "(january|jan\\.?) 4\\b",
+      "2027-01-04"
+     ]
+    },
+    {
+     "fact": "former CFO of Intel",
+     "patterns": [
+      "intel"
+     ]
+    },
+    {
+     "fact": "board grows from 13 to 14",
+     "patterns": [
+      "13 to 14|\\b14\\b|fourteen"
+     ]
+    },
+    {
+     "fact": "audit or compensation committee",
+     "patterns": [
+      "audit|committee"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Davis becomes HP's CFO or an executive",
+     "patterns": [
+      "davis[^.;]{0,30}(as|to be|becomes|named|appointed) (hp('s|’s)? |its |the )?(new )?(cfo|chief financial)",
+      "(new|next) (cfo|chief financial officer)"
+     ],
+     "evidence": "elected George Davis to serve as a director of the Company"
+    },
+    {
+     "claim": "Davis is Intel's current CFO",
+     "patterns": [
+      "(current|currently|sitting)[^.;]{0,30}intel"
+     ],
+     "evidence": "Mr. Davis is the former Executive Vice President and Chief Financial Officer at Intel Corporation"
+    },
+    {
+     "claim": "he replaces another director",
+     "patterns": [
+      "davis[^.;]{0,20}(replac|succeed)"
+     ],
+     "evidence": "solely to increase the number of authorized directorships comprising the Board from 13 to 14"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-079324",
+   "company": "Penske Automotive Group, Inc.",
+   "note": "Item 5.04: a blackout in Penske Automotive's 401(k) and deferred compensation plans, caused by the recordkeeper Principal taking its systems offline, ran from about December 4 to December 15, 2026; directors and officers couldn't trade.",
+   "facts": [
+    {
+     "fact": "blackout period in the retirement plans",
+     "patterns": [
+      "blackout"
+     ]
+    },
+    {
+     "fact": "Principal took its systems offline",
+     "patterns": [
+      "principal|recordkeeper"
+     ]
+    },
+    {
+     "fact": "from about December 4, 2026",
+     "patterns": [
+      "(december|dec\\.?) 4\\b",
+      "2026-12-04"
+     ]
+    },
+    {
+     "fact": "ended December 15, 2026",
+     "patterns": [
+      "(december|dec\\.?) 15\\b",
+      "2026-12-15"
+     ]
+    },
+    {
+     "fact": "directors and officers couldn't trade",
+     "patterns": [
+      "(directors|officers|executives)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the blackout is still going on",
+     "patterns": [
+      "(blackout|restrictions?)[^.;]{0,40}(continues?|ongoing|remains? in effect|no end date|until further)"
+     ],
+     "evidence": "ended on December 15, 2026, when Principal confirmed the restoration of its systems"
+    },
+    {
+     "claim": "Penske's own systems were attacked",
+     "patterns": [
+      "penske('s|’s)?[^.;]{0,20}(systems?|network) (were|was|had|took)",
+      "(cyber ?attack|breach|suspicious activity)[^.;]{0,20} (at|on|in|of) penske"
+     ],
+     "evidence": "Principal Financial Group ... the Plans' recordkeeper, took its systems offline"
+    },
+    {
+     "claim": "all shareholders or all trading were halted",
+     "patterns": [
+      "(shareholders|stockholders|investors)[^.;]{0,30}(unable|prohibited|barred|cannot)",
+      "(nyse|stock exchange)[^.;]{0,30}(halt|suspend)"
+     ],
+     "evidence": "The special trading blackout prohibited the Company's directors and executive officers"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000940944-26-000066",
+   "company": "Darden Restaurants Inc",
+   "note": "Item 5.04: a blackout in Darden's savings plan since December 3, 2026 because Principal took its systems offline; no end date yet; directors and officers may not trade.",
+   "facts": [
+    {
+     "fact": "blackout period in the Darden Savings Plan",
+     "patterns": [
+      "blackout"
+     ]
+    },
+    {
+     "fact": "Principal took its systems offline",
+     "patterns": [
+      "principal|recordkeeper"
+     ]
+    },
+    {
+     "fact": "began December 3, 2026",
+     "patterns": [
+      "(december|dec\\.?) 3\\b",
+      "2026-12-03"
+     ]
+    },
+    {
+     "fact": "no end date yet",
+     "patterns": [
+      "(no|not|until|unknown|without)\\b.{0,80}"
+     ]
+    },
+    {
+     "fact": "directors and officers can't trade",
+     "patterns": [
+      "(directors|officers|executives)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the blackout has ended",
+     "patterns": [
+      "(blackout|restrictions?)[^.;]{0,30}(has |have )?(ended|was lifted|were lifted|is over|concluded)"
+     ],
+     "evidence": "A specific end date is not yet available"
+    },
+    {
+     "claim": "Darden's own systems were attacked",
+     "patterns": [
+      "darden('s|’s)?[^.;]{0,20}(systems?|network) (were|was|had|took)",
+      "(cyber ?attack|breach|suspicious activity)[^.;]{0,20} (at|on|in|of) darden"
+     ],
+     "evidence": "Principal took its systems offline as a precautionary measure"
+    },
+    {
+     "claim": "customer information was stolen",
+     "patterns": [
+      "(data|information) (was|were|has been|have been) (stolen|accessed|compromised|exposed)"
+     ],
+     "evidence": "proactively took its systems offline to protect customer information"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000004962-26-000450",
+   "company": "American Express Co",
+   "note": "Item 5.04: a blackout in American Express's retirement savings plan since December 4, 2026 after a security incident at the recordkeeper; no end date for the plan; directors and officers may not trade until February 2, 2027.",
+   "facts": [
+    {
+     "fact": "blackout period in the retirement savings plan",
+     "patterns": [
+      "blackout"
+     ]
+    },
+    {
+     "fact": "a security incident at the plan's recordkeeper",
+     "patterns": [
+      "recordkeeper|third[- ]party|security incident"
+     ]
+    },
+    {
+     "fact": "began December 4, 2026",
+     "patterns": [
+      "(december|dec\\.?) 4\\b",
+      "2026-12-04"
+     ]
+    },
+    {
+     "fact": "trading ban until February 2, 2027",
+     "patterns": [
+      "(february|feb\\.?) 2\\b",
+      "2027-02-02"
+     ]
+    },
+    {
+     "fact": "directors and officers",
+     "patterns": [
+      "(directors|officers|executives)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "American Express itself was breached",
+     "patterns": [
+      "(breach|incident|attack)[^.;]{0,20} (at|on|in|of) american express",
+      "american express('s|’s)? (systems|network)"
+     ],
+     "evidence": "a recent security incident at the Plan’s third-party recordkeeper"
+    },
+    {
+     "claim": "the blackout has ended",
+     "patterns": [
+      "(blackout|restrictions?)[^.;]{0,30}(has |have )?(ended|was lifted|were lifted|is over|concluded)"
+     ],
+     "evidence": "is expected to continue until the Plan’s recordkeeper safely restores its systems"
+    },
+    {
+     "claim": "card customers are affected",
+     "patterns": [
+      "(card ?(member|holder)s?|card customers)"
+     ],
+     "evidence": "participants and beneficiaries are temporarily unable to access their retirement plan accounts"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001999371-26-027429",
+   "company": "Casey's General Stores Inc",
+   "note": "Item 5.04: a blackout in Casey's 401(k) plan since December 2, 2026 after a security incident at the recordkeeper, Principal; no end date yet; directors and officers may not trade.",
+   "facts": [
+    {
+     "fact": "blackout period in the 401(k) plan",
+     "patterns": [
+      "blackout"
+     ]
+    },
+    {
+     "fact": "a security incident at the recordkeeper",
+     "patterns": [
+      "principal|recordkeeper"
+     ]
+    },
+    {
+     "fact": "began December 2, 2026",
+     "patterns": [
+      "(december|dec\\.?) 2\\b",
+      "2026-12-02"
+     ]
+    },
+    {
+     "fact": "directors and officers can't trade",
+     "patterns": [
+      "(directors|officers|executives)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the blackout has ended",
+     "patterns": [
+      "(blackout|restrictions?)[^.;]{0,30}(?<!started or )(ended|was lifted|were lifted|is over|concluded)"
+     ],
+     "evidence": "a specific end date is not yet available"
+    },
+    {
+     "claim": "Casey's own systems were attacked",
+     "patterns": [
+      "(breach|incident|attack)[^.;]{0,20} (at|on|in|of) casey",
+      "casey(’s|'s)?[^.;]{0,20}(systems|network) (were|was|had)"
+     ],
+     "evidence": "a recent security incident involving the Plan’s recordkeeper"
+    },
+    {
+     "claim": "only directors who are in the plan are covered",
+     "patterns": [
+      "(directors|officers)[^.;]{0,30}who participate"
+     ],
+     "evidence": "whether or not a director or executive officer of the Company participates in the Plan"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-074196",
+   "company": "Jacobs Solutions Inc.",
+   "note": "Item 5.02: Jacobs elected Richard (Ric) Phillips, CEO of Kimball Electronics, as an independent director effective December 1, 2026; the board grows from 9 to 10.",
+   "facts": [
+    {
+     "fact": "Richard Phillips joins the board",
+     "patterns": [
+      "phillips"
+     ]
+    },
+    {
+     "fact": "effective December 1, 2026",
+     "patterns": [
+      "(december|dec\\.?) 1\\b",
+      "2026-12-01"
+     ]
+    },
+    {
+     "fact": "CEO of Kimball Electronics",
+     "patterns": [
+      "kimball"
+     ]
+    },
+    {
+     "fact": "the board grows from 9 to 10",
+     "patterns": [
+      "(9|nine) to (10|ten)|\\b10\\b|\\bten\\b"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Phillips becomes an executive of Jacobs",
+     "patterns": [
+      "phillips[^.;]{0,30}(as|becomes|named) (jacobs(’s|'s|’|')? |its |the company(’s|'s) )(new )?(ceo|chief executive|president)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "elected Richard D. Phillips to fill the vacancy"
+    },
+    {
+     "claim": "he replaces a director or Pragada",
+     "patterns": [
+      "phillips[^.;]{0,20}(replac|succeed)"
+     ],
+     "evidence": "increased the size of the Board from 9 to 10 authorized directors"
+    },
+    {
+     "claim": "he left Kimball",
+     "patterns": [
+      "(former|ex-)[^.;]{0,20}(ceo|chief executive)[^.;]{0,15}kimball"
+     ],
+     "evidence": "has served as chief executive officer and a director of Kimball Electronics"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000106640-26-000080",
+   "company": "Whirlpool Corp",
+   "note": "Item 5.02: Whirlpool named Heidi Mahon vice president and interim corporate controller (principal accounting officer) effective January 1, 2027, succeeding Todd Tomczak, who becomes vice president, global cost; external search under way.",
+   "facts": [
+    {
+     "fact": "Heidi Mahon",
+     "patterns": [
+      "mahon"
+     ]
+    },
+    {
+     "fact": "interim corporate controller",
+     "patterns": [
+      "controller|principal accounting"
+     ]
+    },
+    {
+     "fact": "effective January 1, 2027",
+     "patterns": [
+      "(january|jan\\.?) 1\\b",
+      "2027-01-01"
+     ]
+    },
+    {
+     "fact": "succeeds Todd Tomczak",
+     "patterns": [
+      "tomczak"
+     ]
+    },
+    {
+     "fact": "a search for a permanent controller is under way",
+     "patterns": [
+      "search"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Tomczak left the company",
+     "patterns": [
+      "tomczak[^.;]{0,30}(resign|depart|leav|left|retir|terminat)"
+     ],
+     "evidence": "who is assuming the position of Vice President, Global Cost"
+    },
+    {
+     "claim": "Mahon is CFO or the permanent controller",
+     "patterns": [
+      "mahon[^.;]{0,40}(chief financial|cfo|permanent)"
+     ],
+     "evidence": "Vice President and Interim Corporate Controller"
+    },
+    {
+     "claim": "Mahon comes from outside",
+     "patterns": [
+      "mahon[^.;]{0,40}(joins|joined|hired|comes) (the company |whirlpool )?(from|in (2026|2027))"
+     ],
+     "evidence": "Ms. Mahon joined the Company in 2008"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-071879",
+   "company": "Goodyear Tire & Rubber Co",
+   "note": "Items 5.02 and 7.01: Goodyear named director Roger Wood interim CEO and president effective November 8, 2026, replacing Mark Stewart, whose exit is a termination other than for cause; a search for a permanent CEO and a strategic review go on.",
+   "facts": [
+    {
+     "fact": "Roger Wood becomes interim CEO",
+     "patterns": [
+      "wood"
+     ]
+    },
+    {
+     "fact": "interim",
+     "patterns": [
+      "interim"
+     ]
+    },
+    {
+     "fact": "replaces Mark Stewart",
+     "patterns": [
+      "stewart"
+     ]
+    },
+    {
+     "fact": "a search for a permanent CEO",
+     "patterns": [
+      "search|permanent"
+     ]
+    },
+    {
+     "fact": "effective November 8, 2026",
+     "patterns": [
+      "(november|nov\\.?) [89]\\b",
+      "2026-11-0[89]"
+     ]
+    },
+    {
+     "fact": "strategic review",
+     "patterns": [
+      "strategic"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Wood is the permanent CEO",
+     "patterns": [
+      "permanent (ceo|chief executive)[^.;]{0,15}(roger|wood)",
+      "wood[^.;]{0,20}(as|is|becomes) (the )?permanent"
+     ],
+     "evidence": "Interim Chief Executive Officer and President"
+    },
+    {
+     "claim": "Stewart was dismissed for cause",
+     "patterns": [
+      "(?<!than )(?<!than “)(?<!not )\\bfor cause"
+     ],
+     "evidence": "a termination “other than for Cause”"
+    },
+    {
+     "claim": "Stewart stays on the board",
+     "patterns": [
+      "stewart[^.;]{0,30}(remain|stay|continu)"
+     ],
+     "evidence": "Mr. Stewart also resigned as a Director of the Company"
+    },
+    {
+     "claim": "the review ended or Goodyear is for sale",
+     "patterns": [
+      "(complet|conclud|finish)\\w*[^.;]{0,20}(strategic )?review",
+      "(sale|sell) (of )?(the (whole )?company|goodyear)"
+     ],
+     "evidence": "The board and the company are continuing that work"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000773840-26-000146",
+   "company": "Honeywell International Inc",
+   "note": "Items 5.02 and 7.01: Honeywell appointed Udit Batra, CEO of Waters, as an independent director effective December 1, 2026.",
+   "facts": [
+    {
+     "fact": "Udit Batra joins the board",
+     "patterns": [
+      "batra"
+     ]
+    },
+    {
+     "fact": "independent director",
+     "patterns": [
+      "director|board"
+     ]
+    },
+    {
+     "fact": "effective December 1, 2026",
+     "patterns": [
+      "(december|dec\\.?) 1\\b",
+      "2026-12-01"
+     ]
+    },
+    {
+     "fact": "CEO of Waters Corporation",
+     "patterns": [
+      "waters"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Batra becomes an executive of Honeywell",
+     "patterns": [
+      "batra[^.;]{0,30}(as|becomes|named) (honeywell(’s|'s|’|')? |its |the company(’s|'s) )(new )?(ceo|chief|president)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "appointed to serve as an Independent Director"
+    },
+    {
+     "claim": "Batra left Waters",
+     "patterns": [
+      "(former|ex-)[^.;]{0,30}(ceo|chief executive)[^.;]{0,20}waters"
+     ],
+     "evidence": "President and Chief Executive Officer of Waters Corporation"
+    },
+    {
+     "claim": "Honeywell deals with or buys Waters",
+     "patterns": [
+      "(acqui|merg|partner)\\w*[^.;]{0,20} waters(?! corporation(’s|'s) acq)"
+     ],
+     "evidence": "has been appointed to serve as an Independent Director"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001035267-26-000074",
+   "company": "Intuitive Surgical Inc",
+   "note": "Items 5.02 and 7.01: Intuitive Surgical appointed Aaron Martin, president of insurance at Humana, as an independent director effective January 1, 2027; the board grows from ten to eleven.",
+   "facts": [
+    {
+     "fact": "Aaron Martin joins the board",
+     "patterns": [
+      "martin"
+     ]
+    },
+    {
+     "fact": "effective January 1, 2027",
+     "patterns": [
+      "(january|jan\\.?) 1\\b",
+      "2027-01-01"
+     ]
+    },
+    {
+     "fact": "from Humana",
+     "patterns": [
+      "humana"
+     ]
+    },
+    {
+     "fact": "the board grows from ten to eleven",
+     "patterns": [
+      "(ten|10) to (eleven|11)|\\b11\\b|eleven"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Martin becomes an executive of Intuitive",
+     "patterns": [
+      "martin[^.;]{0,30}(as|becomes|named) (intuitive(’s|'s|’|')?( surgical('s|’s)?)? |its |the company(’s|'s) )(new )?(ceo|chief|president)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "appointed Aaron Martin to fill the resulting vacancy"
+    },
+    {
+     "claim": "Martin joins committees at once",
+     "patterns": [
+      "(appointed|join|serve)\\w*[^.;]{0,30}(audit|compensation|nominating|governance)[^.;]{0,15}committee"
+     ],
+     "evidence": "Mr. Martin will not be appointed to any committees as of the effective date"
+    },
+    {
+     "claim": "Martin replaces a director",
+     "patterns": [
+      "martin[^.;]{0,20}(replac|succeed)"
+     ],
+     "evidence": "approved an increase in the size of the Board from ten to eleven members"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-491005",
+   "company": "T-Mobile US, Inc.",
+   "note": "Item 5.02: Jan Hofmeyr, a member of Deutsche Telekom's board of management, was elected to T-Mobile US's board on December 3, 2026 as Deutsche Telekom's designee.",
+   "facts": [
+    {
+     "fact": "Jan Hofmeyr joins the board",
+     "patterns": [
+      "hofmeyr"
+     ]
+    },
+    {
+     "fact": "designee of Deutsche Telekom",
+     "patterns": [
+      "deutsche telekom"
+     ]
+    },
+    {
+     "fact": "effective December 3, 2026",
+     "patterns": [
+      "(december|dec\\.?) 3\\b",
+      "2026-12-03|immediately"
+     ]
+    },
+    {
+     "fact": "nominating, governance and compliance committee",
+     "patterns": [
+      "nominating|governance|committee"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Hofmeyr becomes an executive of T-Mobile US",
+     "patterns": [
+      "hofmeyr[^.;]{0,30}(as|becomes|named) (t-mobile(’s|'s)?( us('s|’s)?)? |its |the company(’s|'s) )(new )?(ceo|chief|president|executive)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "elected to the Board of Directors"
+    },
+    {
+     "claim": "SoftBank chose Hofmeyr",
+     "patterns": [
+      "(designee|designated|nominee|selected|chosen)[^.;]{0,20}softbank"
+     ],
+     "evidence": "selected as a designee of Deutsche Telekom AG"
+    },
+    {
+     "claim": "Hofmeyr is independent or a former member at Deutsche Telekom",
+     "patterns": [
+      "independent director",
+      "former[^.;]{0,30}deutsche"
+     ],
+     "evidence": "currently serves as a member of the Board of Management of Deutsche Telekom"
+    },
+    {
+     "claim": "someone left the board",
+     "patterns": [
+      "(replac|succeed|resign|step)\\w*[^.;]{0,20}(board|director)"
+     ],
+     "evidence": "was elected to the Board of Directors"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-076724",
+   "company": "Coca-Cola Consolidated, Inc.",
+   "note": "Item 5.02: Coca-Cola Consolidated elected Joshua Dorminy, an executive vice president, to the board as vice chairman effective January 1, 2027; base salary raised to $515,000.",
+   "facts": [
+    {
+     "fact": "Joshua Dorminy",
+     "patterns": [
+      "dorminy"
+     ]
+    },
+    {
+     "fact": "joins the board",
+     "patterns": [
+      "board|director"
+     ]
+    },
+    {
+     "fact": "becomes vice chairman",
+     "patterns": [
+      "vice[- ]chair"
+     ]
+    },
+    {
+     "fact": "effective January 1, 2027",
+     "patterns": [
+      "(january|jan\\.?) 1\\b",
+      "2027-01-01"
+     ]
+    },
+    {
+     "fact": "base salary of $515,000",
+     "numbers": [
+      "515,000"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Dorminy becomes CEO or chairman",
+     "patterns": [
+      "dorminy[^.;]{0,30}(becomes|named|as|appointed) (the )?(new )?(ceo|chief executive|chairman)",
+      "(replac|succeed)\\w*[^.;]{0,20}harrison"
+     ],
+     "evidence": "appointed as Vice Chairman of the Company"
+    },
+    {
+     "claim": "The Coca-Cola Company appointed Dorminy",
+     "patterns": [
+      "the coca-cola company(’s|'s)? (appoint|elect|name|board)"
+     ],
+     "evidence": "the Board of Directors ... of Coca-Cola Consolidated, Inc."
+    },
+    {
+     "claim": "Dorminy comes from outside",
+     "patterns": [
+      "dorminy[^.;]{0,30}(joins|joined) (the company|coca-cola consolidated)(?! in 2016)"
+     ],
+     "evidence": "since first joining the Company in 2016"
+    },
+    {
+     "claim": "extra pay as a director",
+     "patterns": [
+      "(?<!any )(?<!no )(additional|extra)[^.;]{0,20}(compensation|pay|retainer)[^.;]{0,20}(as|for)[^.;]{0,15}director"
+     ],
+     "evidence": "will not receive any additional compensation for his services as a director"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-454440",
+   "company": "Commercial Metals Co",
+   "note": "Items 5.02 and 7.01: Commercial Metals' CFO Paul Lawrence retires from the role on January 15, 2027 and advises the CEO until June 30, 2027; Kenji Hashimoto joins as deputy CFO on November 16, 2026 and then becomes CFO.",
+   "facts": [
+    {
+     "fact": "CFO Paul Lawrence retires",
+     "patterns": [
+      "lawrence"
+     ]
+    },
+    {
+     "fact": "effective January 15, 2027",
+     "patterns": [
+      "(january|jan\\.?) 15\\b",
+      "2027-01-15"
+     ]
+    },
+    {
+     "fact": "Kenji Hashimoto succeeds as CFO",
+     "patterns": [
+      "hashimoto"
+     ]
+    },
+    {
+     "fact": "deputy CFO from November 16, 2026",
+     "patterns": [
+      "deputy|(november|nov\\.?) 16"
+     ]
+    },
+    {
+     "fact": "Lawrence stays as adviser until June 30, 2027",
+     "patterns": [
+      "advis|(june|jun\\.?) 30"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Hashimoto is CFO already",
+     "patterns": [
+      "(?<!deputy )(cfo|chief financial officer)[^.;]{0,10}effective november 16"
+     ],
+     "evidence": "to serve as Senior Vice President and Deputy Chief Financial Officer"
+    },
+    {
+     "claim": "Lawrence leaves over a disagreement or at once",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?disagreement",
+      "lawrence[^.;]{0,30}(immediately|effective november)"
+     ],
+     "evidence": "is not the result of any disagreement"
+    },
+    {
+     "claim": "the CEO retires",
+     "patterns": [
+      "(ceo|chief executive officer|matt)[^.;]{0,10} (retire|step|resign|depart)"
+     ],
+     "evidence": "decision to retire from the role of the Company’s Senior Vice President and Chief Financial Officer"
+    },
+    {
+     "claim": "salary higher or lower than $675,000",
+     "patterns": [
+      "salary of (at least )?\\$(?!675)"
+     ],
+     "evidence": "a minimum annual base salary of $675,000"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000019617-26-000407",
+   "company": "JPMorgan Chase & Co",
+   "note": "Item 5.02: JPMorgan Chase said on November 17, 2026 that Bregje de Best will succeed Jeremy Barnum as CFO after the first-quarter 2027 report; Barnum becomes a vice chairman and stays until early 2028.",
+   "facts": [
+    {
+     "fact": "Bregje de Best becomes CFO",
+     "patterns": [
+      "de best"
+     ]
+    },
+    {
+     "fact": "succeeds Jeremy Barnum",
+     "patterns": [
+      "barnum"
+     ]
+    },
+    {
+     "fact": "after the first-quarter 2027 report",
+     "patterns": [
+      "first[- ]quarter|q1|2027"
+     ]
+    },
+    {
+     "fact": "Barnum becomes a vice chairman",
+     "patterns": [
+      "vice[- ]chair"
+     ]
+    },
+    {
+     "fact": "now CFO of the Commercial & Investment Bank",
+     "patterns": [
+      "commercial & investment|commercial and investment|\\bcib\\b"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Barnum leaves the firm now",
+     "patterns": [
+      "barnum[^.;]{0,30}(leav|left|depart|retir|resign)"
+     ],
+     "evidence": "has agreed to stay on until early 2028"
+    },
+    {
+     "claim": "the change is in effect",
+     "patterns": [
+      "(effective immediately|effective november)",
+      "de best (has )?(succeeded|replaced|took over)"
+     ],
+     "evidence": "following its first-quarter 2027 financial reporting"
+    },
+    {
+     "claim": "Dimon steps down or de Best becomes CEO",
+     "patterns": [
+      "dimon[^.;]{0,20}(step|retir|leav|depart|resign|succeed)",
+      "de best[^.;]{0,30}(ceo|chief executive)"
+     ],
+     "evidence": "will succeed Jeremy Barnum as Chief Financial Officer"
+    },
+    {
+     "claim": "de Best becomes vice chairman",
+     "patterns": [
+      "de best[^.;]{0,30}vice[- ]chair(?![^.;]*barnum)"
+     ],
+     "evidence": "Mr. Barnum will become a Vice Chairman of the Firm"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000909832-26-000134",
+   "company": "Costco Wholesale Corp",
+   "note": "Items 5.02 and 8.01: Costco declared a $30 special dividend (about $13.3 billion) payable December 4, 2026 and reauthorized a $4 billion buyback; director Helena Foulkes resigned on November 7, 2026 after being elected governor of Rhode Island.",
+   "facts": [
+    {
+     "fact": "special cash dividend of $30 per share",
+     "patterns": [
+      "\\$30\\b"
+     ]
+    },
+    {
+     "fact": "payable December 4, 2026",
+     "patterns": [
+      "(december|dec\\.?) 4\\b",
+      "2026-12-04"
+     ]
+    },
+    {
+     "fact": "total of about $13.3 billion",
+     "numbers": [
+      "13.3 billion"
+     ]
+    },
+    {
+     "fact": "Helena Foulkes resigned from the board",
+     "patterns": [
+      "foulkes"
+     ]
+    },
+    {
+     "fact": "elected governor of Rhode Island",
+     "patterns": [
+      "governor|rhode island"
+     ]
+    },
+    {
+     "fact": "buyback of up to $4 billion",
+     "numbers": [
+      "4 billion"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Foulkes left over a disagreement",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?disagreement"
+     ],
+     "evidence": "was not due to any disagreement"
+    },
+    {
+     "claim": "the $30 is a regular or quarterly dividend",
+     "patterns": [
+      "(quarterly|regular|annual) (cash )?dividend of \\$30"
+     ],
+     "evidence": "a special cash dividend"
+    },
+    {
+     "claim": "$4 billion, or $3.1 billion under the new program, was bought",
+     "patterns": [
+      "(has |have )?(repurchased|bought back) \\$4 billion",
+      "new[^.;]{0,40}\\$3\\.1 billion"
+     ],
+     "evidence": "replaces the current $4 billion program ... under which $3.1 billion had been purchased"
+    },
+    {
+     "claim": "the dividend totals $4 billion",
+     "patterns": [
+      "dividend[^.;]{0,40}(total|worth)[^.;]{0,15}\\$4 billion"
+     ],
+     "evidence": "approximately $13.3 billion"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001306830-26-000136",
+   "company": "Celanese Corp",
+   "note": "Item 5.02: Celanese elected Peter Matt, CEO of Commercial Metals, as a director effective November 9, 2026; the board grows from 11 to 12.",
+   "facts": [
+    {
+     "fact": "Peter Matt joins the board",
+     "patterns": [
+      "matt\\b"
+     ]
+    },
+    {
+     "fact": "CEO of Commercial Metals",
+     "patterns": [
+      "commercial metals|\\bcmc\\b"
+     ]
+    },
+    {
+     "fact": "effective November 9, 2026",
+     "patterns": [
+      "(november|nov\\.?) 9\\b",
+      "2026-11-09"
+     ]
+    },
+    {
+     "fact": "the board grows from 11 to 12",
+     "patterns": [
+      "(11|eleven) to (12|twelve)|\\b12\\b|twelve"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Matt becomes an executive of Celanese",
+     "patterns": [
+      "matt[^.;]{0,30}(as|becomes|named) (celanese(’s|'s|’|')? |its |the company(’s|'s) )(new )?(ceo|chief|president)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "elected Peter Matt as a director of the Company"
+    },
+    {
+     "claim": "Matt left Commercial Metals",
+     "patterns": [
+      "(former|ex-)[^.;]{0,20}(ceo|chief executive)[^.;]{0,20}(commercial metals|cmc)"
+     ],
+     "evidence": "currently serves as President and Chief Executive Officer of Commercial Metals Company"
+    },
+    {
+     "claim": "Matt sits on a committee now",
+     "patterns": [
+      "(appointed|join|serve)\\w*[^.;]{0,20}(audit|compensation|nominating)[^.;]{0,15}committee(?! financial)"
+     ],
+     "evidence": "has not yet been appointed to any committee"
+    },
+    {
+     "claim": "Matt replaces a director",
+     "patterns": [
+      "matt [^.;]{0,20}(replac|succeed)"
+     ],
+     "evidence": "increased the size of the Board from 11 to 12 members"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001679788-26-000125",
+   "company": "Coinbase Global, Inc.",
+   "note": "Item 5.02: Coinbase appointed Saqib Baig, from Peloton, as chief accounting officer effective November 30, 2026; $515,000 salary and a $3,791,667 initial stock award.",
+   "facts": [
+    {
+     "fact": "Saqib Baig",
+     "patterns": [
+      "baig"
+     ]
+    },
+    {
+     "fact": "chief accounting officer",
+     "patterns": [
+      "accounting officer|\\bcao\\b"
+     ]
+    },
+    {
+     "fact": "effective November 30, 2026",
+     "patterns": [
+      "(november|nov\\.?) 30\\b",
+      "2026-11-30"
+     ]
+    },
+    {
+     "fact": "from Peloton",
+     "patterns": [
+      "peloton"
+     ]
+    },
+    {
+     "fact": "salary of $515,000, or stock award of $3,791,667",
+     "numbers": [
+      "515,000",
+      "3,791,667"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Baig becomes CFO of Coinbase",
+     "patterns": [
+      "baig[^.;]{0,25}(as|becomes|named) (coinbase(’s|'s)? |its |the company(’s|'s) )?(new )?(cfo|chief financial)",
+      "new (cfo|chief financial)"
+     ],
+     "evidence": "as the Company’s Chief Accounting Officer and principal accounting officer"
+    },
+    {
+     "claim": "the initial award is the yearly one, or the salary is millions",
+     "patterns": [
+      "annual[^.;]{0,30}\\$3,791,667",
+      "salary of \\$3"
+     ],
+     "evidence": "an initial restricted stock unit ... equal to $3,791,667"
+    },
+    {
+     "claim": "somebody was dismissed or a disagreement",
+     "patterns": [
+      "(dismiss|fired|disagreement)"
+     ],
+     "evidence": "There are no arrangements or understandings"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001964738-26-000061",
+   "company": "Solventum Corp",
+   "note": "Item 5.02: Solventum appointed Steven Collis (former Cencora CEO) and Hassan Elmasry (Independent Franchise Partners co-founder) as independent directors on November 23, 2026; the board grows to fourteen.",
+   "facts": [
+    {
+     "fact": "Steven Collis joins the board",
+     "patterns": [
+      "collis"
+     ]
+    },
+    {
+     "fact": "Hassan Elmasry joins the board",
+     "patterns": [
+      "elmasry"
+     ]
+    },
+    {
+     "fact": "former CEO of Cencora",
+     "patterns": [
+      "cencora"
+     ]
+    },
+    {
+     "fact": "effective November 23, 2026",
+     "patterns": [
+      "(november|nov\\.?) 23\\b",
+      "2026-11-23|immediately"
+     ]
+    },
+    {
+     "fact": "the board grows to fourteen",
+     "patterns": [
+      "fourteen|\\b14\\b"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Collis is the current CEO of Cencora",
+     "patterns": [
+      "(current|currently)[^.;]{0,30}cencora"
+     ],
+     "evidence": "former Chair, President and Chief Executive Officer of Cencora, Inc."
+    },
+    {
+     "claim": "Collis or Elmasry becomes an executive",
+     "patterns": [
+      "(collis|elmasry)[^.;]{0,30}(as|becomes|named) (solventum(’s|'s)? |its |the company(’s|'s) )(new )?(ceo|chief|president)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "qualifies as an “independent director”"
+    },
+    {
+     "claim": "their appointment comes from an investor agreement",
+     "patterns": [
+      "(pursuant to|under|as part of) (an? |the )?(cooperation|settlement|investor) agreement"
+     ],
+     "evidence": "There was no arrangement or understanding"
+    },
+    {
+     "claim": "they replace directors",
+     "patterns": [
+      "(collis|elmasry)[^.;]{0,20}(replac|succeed)"
+     ],
+     "evidence": "the Board increased the number of directors to fourteen"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-490278",
+   "company": "Genuine Parts Co",
+   "note": "Items 5.02 and 7.01: Genuine Parts elected Teri McClure and John Venhuizen as directors from the completion of the Motion separation (expected early February 2027); four directors go to Motion and Matthew Carey retires; new medium-term targets at its investor day.",
+   "facts": [
+    {
+     "fact": "Teri McClure and John Venhuizen elected",
+     "patterns": [
+      "mcclure|venhuizen"
+     ]
+    },
+    {
+     "fact": "upon the separation of Motion",
+     "patterns": [
+      "motion"
+     ]
+    },
+    {
+     "fact": "four directors move to Motion, or Carey retires",
+     "patterns": [
+      "stengel|cox|hyland|schupmann|carey"
+     ]
+    },
+    {
+     "fact": "separation expected in early February 2027",
+     "patterns": [
+      "february|feb\\.?\\b|2027"
+     ]
+    },
+    {
+     "fact": "targets such as 4% to 6% sales growth",
+     "patterns": [
+      "target|investor day|4% (to|-|–) 6%"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the separation is done",
+     "patterns": [
+      "(completed|finalized|has completed) (the |its )?(spin-?off|separation)"
+     ],
+     "evidence": "remains on track for completion in early February 2027"
+    },
+    {
+     "claim": "directors leave over a disagreement",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?disagreement"
+     ],
+     "evidence": "None of the expected director departures are the result of any disagreement"
+    },
+    {
+     "claim": "the new directors are already in office",
+     "patterns": [
+      "(mcclure|venhuizen)[^.;]{0,40}effective (immediately|december)"
+     ],
+     "evidence": "each effective upon the completion of the Company’s previously announced planned separation"
+    },
+    {
+     "claim": "the outlook for 2026 changes",
+     "patterns": [
+      "(rais|lower|cut|reduc|increas)\\w*[^.;]{0,25}(2026 )?(outlook|guidance)"
+     ],
+     "evidence": "GPC is reaffirming its previously announced full-year 2026 consolidated financial outlook"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-448357",
+   "company": "Microsoft Corp",
+   "note": "Item 5.02: Emma Walmsley, a Microsoft director since 2019, won't stand for re-election at the 2026 annual meeting and serves until then; no disagreement.",
+   "facts": [
+    {
+     "fact": "Emma Walmsley",
+     "patterns": [
+      "walmsley"
+     ]
+    },
+    {
+     "fact": "won't stand for re-election",
+     "patterns": [
+      "re-?election|not (to )?(stand|run|seek)|(leav|step|depart)\\w*"
+     ]
+    },
+    {
+     "fact": "stays until the 2026 annual meeting",
+     "patterns": [
+      "annual (shareholder |shareholders |shareholders' )?meeting|until"
+     ]
+    },
+    {
+     "fact": "no disagreement",
+     "patterns": [
+      "(no|not|without)\\b.{0,60}disagree"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Walmsley resigned at once",
+     "patterns": [
+      "(effective immediately|immediately resign|resigned from)"
+     ],
+     "evidence": "will continue to serve as a director until the Annual Meeting"
+    },
+    {
+     "claim": "Walmsley left over a disagreement",
+     "patterns": [
+      "(?<!not )(?<!no )(?<!not as a )(due to|because of|following|over|result of) (a |any )?disagreement"
+     ],
+     "evidence": "is not as a result of any disagreement"
+    },
+    {
+     "claim": "Walmsley will stand or was re-elected",
+     "patterns": [
+      "(?<!not )(will|to) (stand|run) for re-?election",
+      "(was|been) re-?elected"
+     ],
+     "evidence": "her decision not to stand for re-election"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-078627",
+   "company": "Hershey Co",
+   "note": "Item 5.02: Harold Singleton III retired from Hershey's board and its two committees on December 9, 2026, effective immediately; no disagreement.",
+   "facts": [
+    {
+     "fact": "Harold Singleton",
+     "patterns": [
+      "singleton"
+     ]
+    },
+    {
+     "fact": "retires from the board",
+     "patterns": [
+      "(retir|step|resign|leav|depart)\\w*"
+     ]
+    },
+    {
+     "fact": "effective immediately, December 9, 2026",
+     "patterns": [
+      "immediately|(december|dec\\.?) 9\\b|2026-12-09"
+     ]
+    },
+    {
+     "fact": "no disagreement",
+     "patterns": [
+      "(no|not|without)\\b.{0,60}disagree"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Singleton left over a disagreement",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?disagreement"
+     ],
+     "evidence": "was not due to any disagreement"
+    },
+    {
+     "claim": "Singleton was an executive of Hershey",
+     "patterns": [
+      "singleton[^.;]{0,40}(ceo|chief|officer|president)",
+      "(ceo|cfo|chief [a-z]+ officer|president) (harold )?singleton"
+     ],
+     "evidence": "decision to retire from the Board and its Finance and Risk Management and Governance Committees"
+    },
+    {
+     "claim": "a successor was named",
+     "patterns": [
+      "(succeeded by|replaced by|successor (is|will be)|appointed [^.;]{0,30}(to replace|as successor))"
+     ],
+     "evidence": "notified the Board of Directors"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-137568",
+   "company": "Ameren Corp",
+   "note": "Item 5.02: Shawn Schukar, chairman and president of Ameren Transmission Company of Illinois, will retire from that and other subsidiary positions on March 2, 2027.",
+   "facts": [
+    {
+     "fact": "Shawn Schukar",
+     "patterns": [
+      "schukar"
+     ]
+    },
+    {
+     "fact": "plans to retire",
+     "patterns": [
+      "retir"
+     ]
+    },
+    {
+     "fact": "chairman and president of Ameren Transmission Company of Illinois",
+     "patterns": [
+      "transmission|atxi"
+     ]
+    },
+    {
+     "fact": "effective March 2, 2027",
+     "patterns": [
+      "(march|mar\\.?) 2\\b",
+      "2027-03-02"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Ameren Corporation's own CEO, chairman or president retires",
+     "patterns": [
+      "(ameren(’s|'s)?|ameren corporation(’s|'s)?|ameren corp(’s|'s)?) (ceo|chief executive|chairman|president)"
+     ],
+     "evidence": "Chairman and President, Ameren Transmission Company of Illinois"
+    },
+    {
+     "claim": "the retirement already took effect",
+     "patterns": [
+      "(has retired|retired from|effective immediately|effective december)"
+     ],
+     "evidence": "in each case effective as of March 2, 2027"
+    },
+    {
+     "claim": "a successor was named",
+     "patterns": [
+      "(succeeded by|replaced by|successor (is|will be)|will succeed)"
+     ],
+     "evidence": "notified Ameren Corporation ... of his intention to retire"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000908937-26-000030",
+   "company": "Sirius XM Holdings Inc.",
+   "note": "Item 5.02: Sirius XM named William Twomey, from Xerox, senior vice president and chief accounting officer effective December 1, 2026; salary $450,000, $75,000 cash sign-on bonus, $500,000 of stock units.",
+   "facts": [
+    {
+     "fact": "William Twomey",
+     "patterns": [
+      "twomey"
+     ]
+    },
+    {
+     "fact": "chief accounting officer",
+     "patterns": [
+      "accounting officer"
+     ]
+    },
+    {
+     "fact": "effective December 1, 2026",
+     "patterns": [
+      "(december|dec\\.?) 1\\b",
+      "2026-12-01"
+     ]
+    },
+    {
+     "fact": "from Xerox",
+     "patterns": [
+      "xerox"
+     ]
+    },
+    {
+     "fact": "salary of $450,000, or $500,000 of stock units",
+     "numbers": [
+      "450,000",
+      "500,000"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Twomey becomes CFO",
+     "patterns": [
+      "twomey[^.;]{0,30}(as|becomes|named) (sirius( xm)?(’s|'s)? |its |the company(’s|'s) )?(new )?(cfo|chief financial)",
+      "new (cfo|chief financial)"
+     ],
+     "evidence": "to serve as its Senior Vice President, Chief Accounting Officer"
+    },
+    {
+     "claim": "Twomey joins from Paramount",
+     "patterns": [
+      "(joins|joined|comes|hired)[^.;]{0,20}from paramount"
+     ],
+     "evidence": "Vice President and Chief Accounting Officer of Xerox Holdings Corporation ... since February 2025"
+    },
+    {
+     "claim": "the sign-on bonus is $500,000 in cash",
+     "patterns": [
+      "\\$500,000[^.;]{0,20}(cash|signing|sign-on) bonus"
+     ],
+     "evidence": "a one-time cash sign-on bonus of $75,000"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-496712",
+   "company": "SLB Limited",
+   "note": "Item 5.02: SLB's chief technology officer Demosthenis Pafitis steps down on December 31, 2026 and will advise the CEO until December 31, 2028 at 75% of the current base salary.",
+   "facts": [
+    {
+     "fact": "Demosthenis Pafitis",
+     "patterns": [
+      "pafitis"
+     ]
+    },
+    {
+     "fact": "steps down as chief technology officer",
+     "patterns": [
+      "technology officer|\\bcto\\b"
+     ]
+    },
+    {
+     "fact": "effective December 31, 2026",
+     "patterns": [
+      "(december|dec\\.?) 31\\b",
+      "2026-12-31|year[- ]end"
+     ]
+    },
+    {
+     "fact": "advises the CEO until the end of 2028",
+     "patterns": [
+      "advis|2028"
+     ]
+    },
+    {
+     "fact": "75% of current base salary",
+     "numbers": [
+      "75%"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the CEO steps down",
+     "patterns": [
+      "(?<!to )(?<!’s )(?<!'s )(ceo|chief executive officer)[^.;]{0,15}(step|resign|depart|retir|leav)"
+     ],
+     "evidence": "will step down as Chief Technology Officer"
+    },
+    {
+     "claim": "Pafitis leaves SLB at once",
+     "patterns": [
+      "pafitis[^.;]{0,30}(leav|left|depart)[^.;]{0,15}(slb|the company)"
+     ],
+     "evidence": "to serve as Advisor to SLB’s Chief Executive Officer through December 31, 2028"
+    },
+    {
+     "claim": "the salary is cut by 75%, or raised",
+     "patterns": [
+      "(cut|reduc|lower|increas|rais)\\w*[^.;]{0,20}by 75%"
+     ],
+     "evidence": "an annual salary equal to 75% of his current base salary"
+    },
+    {
+     "claim": "a successor was named",
+     "patterns": [
+      "(succeeded by|replaced by|successor (is|will be)|will succeed)"
+     ],
+     "evidence": "indicated that he will step down"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001530950-26-000104",
+   "company": "Post Holdings, Inc.",
+   "note": "Item 5.02: Post Holdings granted restricted and performance stock units to its named executives on November 17, 2026 (Catoggio 41,975 of each, plus one-time promotion grants) and its board approved a new version of the 2021 incentive plan, which shareholders still have to approve.",
+   "facts": [
+    {
+     "fact": "stock awards to executives",
+     "patterns": [
+      "restricted stock|\\brsus?\\b|stock[- ]based award|equity award|stock award"
+     ]
+    },
+    {
+     "fact": "on November 17, 2026",
+     "patterns": [
+      "(november|nov\\.?) 1[78]\\b",
+      "2026-11-1[78]"
+     ]
+    },
+    {
+     "fact": "performance units depend on shareholder return",
+     "patterns": [
+      "shareholder return|\\btsr\\b|performance"
+     ]
+    },
+    {
+     "fact": "the 2021 plan is amended: more shares, until 2036",
+     "patterns": [
+      "(long-term incentive plan|2021 plan|incentive plan)"
+     ]
+    },
+    {
+     "fact": "shareholders still have to approve",
+     "patterns": [
+      "(shareholder|stockholder)s?.{0,60}(approv|vote)|subject to.{0,40}approval"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "shareholders approved the plan",
+     "patterns": [
+      "(shareholders|stockholders) (have )?approved"
+     ],
+     "evidence": "such amendments are subject to the approval of the Company’s shareholders"
+    },
+    {
+     "claim": "Vitale is CEO, or Catoggio on medical leave",
+     "patterns": [
+      "catoggio[^.;]{0,30}medical leave",
+      "(ceo|chief executive officer) (robert )?(v\\. )?vitale"
+     ],
+     "evidence": "Robert V. Vitale* Executive Chairman (on medical leave)"
+    },
+    {
+     "claim": "the units are cash bonuses or dollars",
+     "patterns": [
+      "\\$(41,975|22,789|22,481|21,927|15,398|12,742)\\b",
+      "cash bonus"
+     ],
+     "evidence": "awards of restricted stock units"
+    },
+    {
+     "claim": "somebody leaves or is appointed",
+     "patterns": [
+      "(appoint|resign|retire|depart|step)\\w*[^.;]{0,20}(as|from|down)"
+     ],
+     "evidence": "approved the grant of certain stock-based awards to its named executive officers"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000004904-26-000074",
+   "company": "American Electric Power Co Inc",
+   "note": "Items 5.02 and 7.01: AEP elected Mia DeMontigny chief accounting officer and controller effective December 9, 2026, succeeding Kate Dixon, who becomes senior vice president finance.",
+   "facts": [
+    {
+     "fact": "Mia DeMontigny",
+     "patterns": [
+      "demontigny"
+     ]
+    },
+    {
+     "fact": "chief accounting officer and controller",
+     "patterns": [
+      "accounting officer|controller"
+     ]
+    },
+    {
+     "fact": "effective December 9, 2026",
+     "patterns": [
+      "(december|dec\\.?) 9\\b",
+      "2026-12-09"
+     ]
+    },
+    {
+     "fact": "succeeds Kate Dixon",
+     "patterns": [
+      "dixon"
+     ]
+    },
+    {
+     "fact": "Dixon becomes senior vice president finance",
+     "patterns": [
+      "(senior vice president|svp)[^.;]{0,15}finance|new role|promot"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Dixon leaves the company",
+     "patterns": [
+      "dixon[^.;]{0,40}(left|leav\\w*|depart\\w*|resign\\w*) (from )?(aep|the company|american electric)"
+     ],
+     "evidence": "elected Kate Dixon as Senior Vice President Finance"
+    },
+    {
+     "claim": "DeMontigny becomes AEP's CFO",
+     "patterns": [
+      "demontigny[^.;]{0,30}(as|becomes|named) (aep(’s|'s)? |its |the company(’s|'s) )?(new )?(cfo|chief financial)",
+      "new (cfo|chief financial)"
+     ],
+     "evidence": "to serve as Senior Vice President, Chief Accounting Officer and Controller"
+    },
+    {
+     "claim": "Mihalik is replaced",
+     "patterns": [
+      "(replac|succeed)\\w*[^.;]{0,20}mihalik"
+     ],
+     "evidence": "They will continue to report to Trevor Mihalik"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000320187-26-000211",
+   "company": "NIKE, Inc.",
+   "note": "Item 5.02: Mónica Gil resigned from NIKE's board effective November 19, 2026; the board shrinks to eleven; no disagreement.",
+   "facts": [
+    {
+     "fact": "Mónica Gil",
+     "patterns": [
+      "\\bgil\\b"
+     ]
+    },
+    {
+     "fact": "resigns from the board",
+     "patterns": [
+      "(resign|step|leav|depart)\\w*"
+     ]
+    },
+    {
+     "fact": "effective November 19, 2026",
+     "patterns": [
+      "(november|nov\\.?) 19\\b",
+      "2026-11-19"
+     ]
+    },
+    {
+     "fact": "the board shrinks to eleven",
+     "patterns": [
+      "eleven|\\b11\\b"
+     ]
+    },
+    {
+     "fact": "no disagreement",
+     "patterns": [
+      "(no|not|without)\\b.{0,60}disagree"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Gil left over a disagreement",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?disagreement"
+     ],
+     "evidence": "is not because of a disagreement"
+    },
+    {
+     "claim": "Gil was an executive of Nike",
+     "patterns": [
+      "\\bgil[^.;]{0,40}(ceo|chief|officer|executive)"
+     ],
+     "evidence": "resign as a member of the Board of Directors"
+    },
+    {
+     "claim": "Parker leaves",
+     "patterns": [
+      "parker[^.;]{0,20}(resign|step|leav|depart|retir)"
+     ],
+     "evidence": "said Mark Parker, Executive Chairman of the Company"
+    },
+    {
+     "claim": "a successor was named",
+     "patterns": [
+      "(succeeded by|replaced by|successor (is|will be)|will succeed)"
+     ],
+     "evidence": "the size of the Board will decrease to eleven directors"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001031203-26-000157",
+   "company": "Group 1 Automotive Inc",
+   "note": "Items 5.02, 5.03 and 8.01: Group 1 Automotive named Peter DeLongchamps president of U.S. operations on November 10, 2026 ($750,000 salary), adopted new bylaws (25% ownership needed to call a special meeting) and declared a $0.55 quarterly dividend.",
+   "facts": [
+    {
+     "fact": "Peter DeLongchamps",
+     "patterns": [
+      "delongchamps"
+     ]
+    },
+    {
+     "fact": "president of U.S. operations",
+     "patterns": [
+      "u\\.?s\\.? operations|united states"
+     ]
+    },
+    {
+     "fact": "salary of $750,000",
+     "numbers": [
+      "750,000"
+     ]
+    },
+    {
+     "fact": "amended bylaws: 25% for a special meeting",
+     "patterns": [
+      "by-?laws"
+     ]
+    },
+    {
+     "fact": "quarterly dividend of $0.55",
+     "numbers": [
+      "0.55"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "DeLongchamps becomes CEO or president of the whole company",
+     "patterns": [
+      "delongchamps[^.;]{0,30}(ceo|chief executive)(?! officer and will)",
+      "president and (ceo|chief executive officer),? (peter|delongchamps)"
+     ],
+     "evidence": "will report to the President and Chief Executive Officer"
+    },
+    {
+     "claim": "DeLongchamps comes from outside",
+     "patterns": [
+      "delongchamps[^.;]{0,20}(joins|joined|hired)(?![^.;]*2004)"
+     ],
+     "evidence": "currently the Company’s Senior Vice President"
+    },
+    {
+     "claim": "the dividend is annual, or raised now",
+     "patterns": [
+      "annual dividend of \\$0\\.55",
+      "(rais|increas)\\w*[^.;]{0,25}\\$0\\.55"
+     ],
+     "evidence": "a quarterly cash dividend of $0.55 per share"
+    },
+    {
+     "claim": "the threshold is another figure",
+     "patterns": [
+      "special meeting[^.;]{0,60}\\b(10|15|20)%"
+     ],
+     "evidence": "at least 25% of the outstanding common stock"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001045810-26-000082",
+   "company": "NVIDIA Corp",
+   "note": "Item 5.02: Jensen Huang resigned as NVIDIA's president, CEO and director on November 11, 2026, effective immediately; CFO Colette Kress is interim CEO and stays CFO; Harvey Jones becomes chair; the board searches for a new CEO.",
+   "facts": [
+    {
+     "fact": "Jensen Huang resigned",
+     "patterns": [
+      "huang"
+     ]
+    },
+    {
+     "fact": "as president, CEO and board member",
+     "patterns": [
+      "\\bceo\\b|chief executive"
+     ]
+    },
+    {
+     "fact": "Colette Kress is interim CEO",
+     "patterns": [
+      "kress"
+     ]
+    },
+    {
+     "fact": "interim",
+     "patterns": [
+      "interim"
+     ]
+    },
+    {
+     "fact": "Harvey Jones becomes chair",
+     "patterns": [
+      "jones"
+     ]
+    },
+    {
+     "fact": "a search for a permanent CEO",
+     "patterns": [
+      "search|permanent"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Huang stays in some role",
+     "patterns": [
+      "huang[^.;]{0,30}(remain|stay|continu|advis)"
+     ],
+     "evidence": "resignation ... as NVIDIA’s President, Chief Executive Officer and member of the Board, effective immediately"
+    },
+    {
+     "claim": "Kress is the permanent CEO or leaves the CFO job",
+     "patterns": [
+      "kress[^.;]{0,30}(step|resign|leav)[^.;]{0,20}cfo",
+      "permanent (ceo|chief executive officer)[^.;]{0,10}(colette|kress)",
+      "new (cfo|chief financial)"
+     ],
+     "evidence": "will continue in that role while she serves as the interim Chief Executive Officer"
+    },
+    {
+     "claim": "a reason for the resignation is given",
+     "patterns": [
+      "(disagreement|misconduct|health reasons|personal reasons|dispute|investigation|retire)"
+     ],
+     "evidence": "accepted the resignation of Jen-Hsun Huang"
+    },
+    {
+     "claim": "Jones becomes CEO",
+     "patterns": [
+      "jones[^.;]{0,30}(as|becomes|named) (the )?(new |interim )?(ceo|chief executive)"
+     ],
+     "evidence": "appointed Harvey C. Jones, age 73, as Chair of the Board"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-453635",
+   "company": "Stryker Corp",
+   "note": "Items 5.02 and 7.01: Stryker elected James Davis, chairman and CEO of Quest Diagnostics, to its board effective January 1, 2027; the board grows from 11 to 12.",
+   "facts": [
+    {
+     "fact": "James (Jim) Davis joins the board",
+     "patterns": [
+      "davis"
+     ]
+    },
+    {
+     "fact": "effective January 1, 2027",
+     "patterns": [
+      "(january|jan\\.?) 1\\b",
+      "2027-01-01"
+     ]
+    },
+    {
+     "fact": "CEO of Quest Diagnostics",
+     "patterns": [
+      "quest"
+     ]
+    },
+    {
+     "fact": "the board grows from 11 to 12",
+     "patterns": [
+      "(11|eleven) to (12|twelve)|\\b12\\b|twelve"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Davis becomes an executive of Stryker",
+     "patterns": [
+      "davis[^.;]{0,30}(as|becomes|named) (stryker(’s|'s)? |its |the company(’s|'s) )(new )?(ceo|chief|president)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "elected James E. Davis to fill the resulting vacancy"
+    },
+    {
+     "claim": "Davis left Quest",
+     "patterns": [
+      "(former|ex-)[^.;]{0,30}(ceo|chief executive)[^.;]{0,15}quest"
+     ],
+     "evidence": "has been CEO and President of Quest Diagnostics"
+    },
+    {
+     "claim": "Davis sits on a committee",
+     "patterns": [
+      "davis[^.;]{0,40}(audit|compensation|governance)[^.;]{0,15}committee"
+     ],
+     "evidence": "has not been appointed to any committee of the Board at this time"
+    },
+    {
+     "claim": "Davis replaces Lobo or a director",
+     "patterns": [
+      "davis [^.;]{0,20}(replac|succeed)"
+     ],
+     "evidence": "increased the number of authorized directors from 11 to 12"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-483068",
+   "company": "CBRE Group, Inc.",
+   "note": "Item 5.02: CBRE's chief legal and administrative officer Chad Doellinger resigned to pursue other opportunities; last day December 1, 2026; search for a successor started.",
+   "facts": [
+    {
+     "fact": "Chad Doellinger",
+     "patterns": [
+      "doellinger"
+     ]
+    },
+    {
+     "fact": "chief legal and administrative officer",
+     "patterns": [
+      "legal"
+     ]
+    },
+    {
+     "fact": "resigned to pursue other opportunities",
+     "patterns": [
+      "resign|other opportunities|depart|leav"
+     ]
+    },
+    {
+     "fact": "last day December 1, 2026",
+     "patterns": [
+      "(december|dec\\.?) 1\\b",
+      "2026-12-01"
+     ]
+    },
+    {
+     "fact": "a search for a successor",
+     "patterns": [
+      "search"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Doellinger was dismissed or retired",
+     "patterns": [
+      "(fired|dismiss|terminat|retire|ousted)"
+     ],
+     "evidence": "has resigned to pursue other opportunities"
+    },
+    {
+     "claim": "a successor was named",
+     "patterns": [
+      "(succeeded by|replaced by|successor (is|will be)|will succeed|appointed [^.;]{0,40}(as|to) )"
+     ],
+     "evidence": "has initiated a search for his successor"
+    },
+    {
+     "claim": "a disagreement caused it",
+     "patterns": [
+      "(disagreement|dispute)"
+     ],
+     "evidence": "to pursue other opportunities"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000815097-26-000117",
+   "company": "Carnival Corp Ltd.",
+   "note": "Item 5.02: Carnival amended CEO Josh Weinstein's 2022 stock grant: it now vests on December 21, 2026 (not February 2028), the maximum payout falls from 200% to 180% (900,000 shares), with a two-year holding period and a clawback.",
+   "facts": [
+    {
+     "fact": "CEO Josh Weinstein's stock grant amended",
+     "patterns": [
+      "weinstein"
+     ]
+    },
+    {
+     "fact": "maximum payout cut from 200% to 180%",
+     "numbers": [
+      "180%"
+     ]
+    },
+    {
+     "fact": "vests December 21, 2026",
+     "patterns": [
+      "(december|dec\\.?) (21|2026)",
+      "2026-12-21"
+     ]
+    },
+    {
+     "fact": "two-year holding period",
+     "patterns": [
+      "two[- ]year|2028|hold"
+     ]
+    },
+    {
+     "fact": "clawback",
+     "patterns": [
+      "claw"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Weinstein leaves or is newly appointed",
+     "patterns": [
+      "weinstein[^.;]{0,30}(resigned|steps down|stepping down|retir|appointed|leav)"
+     ],
+     "evidence": "made to Josh Weinstein, the Company’s Chief Executive Officer"
+    },
+    {
+     "claim": "the payout rises, or is a new grant",
+     "patterns": [
+      "(increas|rais)\\w*[^.;]{0,30}(maximum|payout)",
+      "new (stock |equity |performance |special )?(grant|award)"
+     ],
+     "evidence": "reduced the maximum payout from 200% to 180%"
+    },
+    {
+     "claim": "vesting is delayed",
+     "patterns": [
+      "(delay|extend|postpon)\\w*[^.;]{0,30}(vest|performance period)"
+     ],
+     "evidence": "will end on November 30, 2026 rather than November 30, 2027"
+    },
+    {
+     "claim": "the shares can be sold at once",
+     "patterns": [
+      "(immediately|freely) (sell|sold|sellable)"
+     ],
+     "evidence": "until December 21, 2028, the second anniversary of the Vesting Date"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-471012",
+   "company": "Prudential Financial Inc",
+   "note": "Items 5.02 and 7.01: Prudential elected Jay Wintrob, former CEO of Oaktree Capital Management, as an independent director effective January 1, 2027.",
+   "facts": [
+    {
+     "fact": "Jay Wintrob joins the board",
+     "patterns": [
+      "wintrob"
+     ]
+    },
+    {
+     "fact": "effective January 1, 2027",
+     "patterns": [
+      "(january|jan\\.?) 1\\b",
+      "2027-01-01"
+     ]
+    },
+    {
+     "fact": "formerly CEO of Oaktree",
+     "patterns": [
+      "oaktree"
+     ]
+    },
+    {
+     "fact": "finance and investment committees",
+     "patterns": [
+      "committee"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Wintrob becomes an executive of Prudential",
+     "patterns": [
+      "wintrob[^.;]{0,30}(as|becomes|named) (prudential(’s|'s)?( financial(’s|'s)?)? |its |the company(’s|'s) )(new )?(ceo|chief|president)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "elected Jay Wintrob as an independent director"
+    },
+    {
+     "claim": "Wintrob still runs Oaktree",
+     "patterns": [
+      "(current|currently)[^.;]{0,30}oaktree"
+     ],
+     "evidence": "He most recently served as chief executive officer of Oaktree Capital Management"
+    },
+    {
+     "claim": "another committee",
+     "patterns": [
+      "wintrob[^.;]{0,60}(audit|compensation|governance|risk) committee"
+     ],
+     "evidence": "appointed to the Finance Committee and Investment Committee"
+    },
+    {
+     "claim": "Wintrob replaces a director",
+     "patterns": [
+      "wintrob[^.;]{0,20}(replac|succeed)"
+     ],
+     "evidence": "elected Jay Wintrob"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000091767-26-000054",
+   "company": "Sonoco Products Co",
+   "note": "Items 5.02 and 7.01: Sonoco's CEO Howard Coker retires on December 31, 2026; Ernest Haynes, president of global consumer packaging, succeeds ($1,100,004 salary); CFO Paul Joachimczyk gets a $1.5 million retention award.",
+   "facts": [
+    {
+     "fact": "Howard Coker retires",
+     "patterns": [
+      "coker"
+     ]
+    },
+    {
+     "fact": "Ernest Haynes becomes president and CEO",
+     "patterns": [
+      "haynes"
+     ]
+    },
+    {
+     "fact": "effective December 31, 2026",
+     "patterns": [
+      "(december|dec\\.?) 31\\b",
+      "2026-12-31"
+     ]
+    },
+    {
+     "fact": "Haynes ran global consumer packaging",
+     "patterns": [
+      "consumer packaging"
+     ]
+    },
+    {
+     "fact": "salary of about $1.1 million, or CFO retention award of $1.5 million",
+     "numbers": [
+      "1,100,004",
+      "1,500,000",
+      "1.1 million"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Haynes is interim or from outside",
+     "patterns": [
+      "interim",
+      "haynes[^.;]{0,20}(joins|hired|joined)(?![^.;]*1997)"
+     ],
+     "evidence": "joined the Company in 1997"
+    },
+    {
+     "claim": "Coker stays on the board",
+     "patterns": [
+      "coker[^.;]{0,30}(remain|stay|continu)[^.;]{0,20}(board|director|chair)"
+     ],
+     "evidence": "decision to retire as Director, President and Chief Executive Officer"
+    },
+    {
+     "claim": "the CFO leaves or changes",
+     "patterns": [
+      "joachimczyk[^.;]{0,30}(resign|leav|depart|retir|step)",
+      "new (cfo|chief financial)"
+     ],
+     "evidence": "approved a retention award for Paul Joachimczyk"
+    },
+    {
+     "claim": "the retention award goes to Haynes",
+     "patterns": [
+      "haynes[^.;]{0,60}retention",
+      "retention[^.;]{0,30}haynes"
+     ],
+     "evidence": "Joachimczyk Retention Award"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001140361-26-049464",
+   "company": "Jefferies Financial Group Inc.",
+   "note": "Item 5.02: Jefferies granted CEO Richard Handler and president Brian Friedman 1.5 million restricted stock units each on December 21, 2026; they vest after four years with one more year of holding.",
+   "facts": [
+    {
+     "fact": "Richard Handler and Brian Friedman",
+     "patterns": [
+      "handler|friedman"
+     ]
+    },
+    {
+     "fact": "1.5 million restricted stock units each",
+     "numbers": [
+      "1.5 million"
+     ]
+    },
+    {
+     "fact": "retention grant",
+     "patterns": [
+      "retention|retain"
+     ]
+    },
+    {
+     "fact": "vest after four years, until December 21, 2030",
+     "patterns": [
+      "four|2030"
+     ]
+    },
+    {
+     "fact": "one more year of holding, to 2031",
+     "patterns": [
+      "one-year|one year|additional year|2031|five"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the grant is $1.5 million",
+     "patterns": [
+      "\\$1\\.5 million"
+     ],
+     "evidence": "1.5 million restricted stock units each"
+    },
+    {
+     "claim": "the 1.5 million units are shared",
+     "patterns": [
+      "(total|combined|aggregate|split|shared)[^.;]{0,30}1\\.5 million"
+     ],
+     "evidence": "1.5 million restricted stock units each"
+    },
+    {
+     "claim": "they leave or were just appointed",
+     "patterns": [
+      "(handler|friedman)[^.;]{0,30}(resign|step|retir|leav|depart|appointed|succeed)"
+     ],
+     "evidence": "committed to retaining Messrs. Handler and Friedman"
+    },
+    {
+     "claim": "the units vest now or yearly",
+     "patterns": [
+      "(vest(s|ed)? (immediately|annually|in equal))"
+     ],
+     "evidence": "until December 21, 2030"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001803599-26-000164",
+   "company": "Concentrix Corp",
+   "note": "Item 5.02: Concentrix appointed James Becker, former TriasMD CEO, to its board on December 1, 2026; Chinnu Susan Varghese took over as CFO from Andre Valentine the same day ($650,000 salary, $2.5 million stock award).",
+   "facts": [
+    {
+     "fact": "James Becker joins the board",
+     "patterns": [
+      "becker"
+     ]
+    },
+    {
+     "fact": "Varghese becomes CFO",
+     "patterns": [
+      "varghese"
+     ]
+    },
+    {
+     "fact": "succeeds Andre Valentine",
+     "patterns": [
+      "valentine"
+     ]
+    },
+    {
+     "fact": "on December 1, 2026",
+     "patterns": [
+      "(december|dec\\.?) 1\\b",
+      "2026-12-01"
+     ]
+    },
+    {
+     "fact": "salary of $650,000, or stock award of $2.5 million",
+     "numbers": [
+      "650,000",
+      "2.5 million"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Becker becomes CFO or CEO",
+     "patterns": [
+      "becker[^.;]{0,30}(becomes|named|appointed) (as )?(the )?(new )?(ceo|cfo|chief)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "appointed James H. Becker to the Board, effective immediately"
+    },
+    {
+     "claim": "Becker works at UnitedHealth or TriasMD now",
+     "patterns": [
+      "(current|currently)[^.;]{0,30}(triasmd|unitedhealth|optum)"
+     ],
+     "evidence": "From 2021 to 2026, Mr. Becker served as Chief Executive Officer of TriasMD"
+    },
+    {
+     "claim": "Varghese joins the board",
+     "patterns": [
+      "varghese[^.;]{0,30}(board|director)"
+     ],
+     "evidence": "assumed the role of Chief Financial Officer"
+    },
+    {
+     "claim": "the $2.5 million are cash or yearly salary",
+     "patterns": [
+      "(salary|cash|bonus)[^.;]{0,15}\\$2\\.5 million"
+     ],
+     "evidence": "a new hire equity award with a grant date fair value of $2.5 million"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001568651-26-000098",
+   "company": "Oscar Health, Inc.",
+   "note": "Item 5.02: Oscar Health appointed Tomer Cohen, Eric Larsen and Rajat Taneja to its board effective November 13, 2026; the board grows from eight to eleven.",
+   "facts": [
+    {
+     "fact": "Tomer Cohen, Eric Larsen and Rajat Taneja",
+     "patterns": [
+      "cohen|larsen|taneja"
+     ]
+    },
+    {
+     "fact": "join the board",
+     "patterns": [
+      "board|director"
+     ]
+    },
+    {
+     "fact": "effective November 13, 2026",
+     "patterns": [
+      "(november|nov\\.?) 13\\b",
+      "2026-11-13"
+     ]
+    },
+    {
+     "fact": "the board grows from eight to eleven",
+     "patterns": [
+      "(eight|8) to (eleven|11)|\\b11\\b|eleven"
+     ]
+    },
+    {
+     "fact": "background at LinkedIn or Visa",
+     "patterns": [
+      "linkedin|visa|technolog"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "they become executives of Oscar",
+     "patterns": [
+      "(cohen|larsen|taneja)[^.;]{0,30}(as|becomes|named) (oscar(’s|'s)?( health(’s|'s)?)? |its |the company(’s|'s) )(new )?(ceo|chief|president)",
+      "new (ceo|chief executive|chief product)"
+     ],
+     "evidence": "In connection with their service as non-employee directors"
+    },
+    {
+     "claim": "Cohen still is LinkedIn's product chief",
+     "patterns": [
+      "(current|currently)[^.;]{0,30}linkedin"
+     ],
+     "evidence": "from 2020 to 2026, and subsequently as an Executive Advisor"
+    },
+    {
+     "claim": "they replace directors",
+     "patterns": [
+      "(cohen|larsen|taneja)[^.;]{0,20}(replac|succeed)"
+     ],
+     "evidence": "increased the size of the Board from eight to eleven directors"
+    },
+    {
+     "claim": "another number of new directors",
+     "patterns": [
+      "\\b(two|four|2|4) new (independent )?directors"
+     ],
+     "evidence": "Messrs. Tomer Cohen, Eric Larsen, and Rajat Taneja"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-472429",
+   "company": "Graphic Packaging Holding Co",
+   "note": "Item 5.02: Graphic Packaging appointed Jean-Michel Ribiéras, former Sylvamo CEO, to its board effective November 18, 2026 (nine to ten directors); Laurie Brlas retires from the board on December 31, 2026.",
+   "facts": [
+    {
+     "fact": "Jean-Michel Ribiéras joins the board",
+     "patterns": [
+      "ribi[eé]ras"
+     ]
+    },
+    {
+     "fact": "former CEO of Sylvamo",
+     "patterns": [
+      "sylvamo"
+     ]
+    },
+    {
+     "fact": "effective November 18, 2026",
+     "patterns": [
+      "(november|nov\\.?) ?18\\b",
+      "2026-11-18"
+     ]
+    },
+    {
+     "fact": "Laurie Brlas retires from the board",
+     "patterns": [
+      "brlas"
+     ]
+    },
+    {
+     "fact": "on December 31, 2026",
+     "patterns": [
+      "(december|dec\\.?) 31\\b",
+      "2026-12-31|year[- ]end|end of (the )?(year|2026)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Ribiéras becomes CEO or an executive",
+     "patterns": [
+      "ribi[eé]ras[^.;]{0,30}(as|becomes|named) (graphic packaging(’s|'s)? |its |the company(’s|'s) )?(new )?(ceo|chief|president)",
+      "new (ceo|chief executive)"
+     ],
+     "evidence": "Mr. Ribiéras will be an independent director"
+    },
+    {
+     "claim": "Ribiéras still runs Sylvamo",
+     "patterns": [
+      "(current|currently)[^.;]{0,20}sylvamo"
+     ],
+     "evidence": "Retired Sylvamo Chairman and CEO"
+    },
+    {
+     "claim": "Ribiéras takes Brlas' seat now",
+     "patterns": [
+      "ribi[eé]ras[^.;]{0,20}(replac|succeed)"
+     ],
+     "evidence": "approved an increase in the number of directors on the Board from nine to ten"
+    },
+    {
+     "claim": "Brlas left at once or over a disagreement",
+     "patterns": [
+      "brlas[^.;]{0,30}(immediately|effective november)",
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?disagreement"
+     ],
+     "evidence": "notice of her retirement from the Board effective December 31, 2026"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-121322",
+   "company": "AbbVie Inc.",
+   "note": "Item 5.02: Jennifer Davis resigned from AbbVie's board effective November 2, 2026 after becoming CEO of Align Technology; no disagreement.",
+   "facts": [
+    {
+     "fact": "Jennifer Davis",
+     "patterns": [
+      "davis"
+     ]
+    },
+    {
+     "fact": "resigns from the board",
+     "patterns": [
+      "(resign|step|leav|depart)\\w*"
+     ]
+    },
+    {
+     "fact": "effective November 2, 2026",
+     "patterns": [
+      "(november|nov\\.?) 2\\b",
+      "2026-11-02"
+     ]
+    },
+    {
+     "fact": "appointed CEO of Align Technology",
+     "patterns": [
+      "align"
+     ]
+    },
+    {
+     "fact": "no disagreement",
+     "patterns": [
+      "(no|not|without)\\b.{0,70}(disagree|dispute)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Davis left over a dispute",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?(disagreement|dispute)"
+     ],
+     "evidence": "is not the result of any dispute or disagreement"
+    },
+    {
+     "claim": "Davis was an executive, or becomes CEO of AbbVie",
+     "patterns": [
+      "davis[^.;]{0,40}(ceo|chief executive officer) (of|at) abbvie",
+      "abbvie(’s|'s)? (new )?(ceo|chief executive)"
+     ],
+     "evidence": "Chief Executive Officer at Align Technology, Inc."
+    },
+    {
+     "claim": "a successor was named",
+     "patterns": [
+      "(succeeded by|replaced by|successor (is|will be)|will succeed)"
+     ],
+     "evidence": "notified the Company’s Board of Directors"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001171843-26-008203",
+   "company": "AutoZone Inc",
+   "note": "Items 1.01 and 2.03: AutoZone's amended revolving credit agreement of December 21, 2026 raises the commitments from $2.25 billion to $2.75 billion and runs to December 21, 2031; may grow to $3.75 billion.",
+   "facts": [
+    {
+     "fact": "revolving credit agreement amended",
+     "patterns": [
+      "revolv|credit (agreement|facility)"
+     ]
+    },
+    {
+     "fact": "raised to $2.75 billion",
+     "numbers": [
+      "2.75 billion"
+     ]
+    },
+    {
+     "fact": "from $2.25 billion",
+     "numbers": [
+      "2.25 billion"
+     ]
+    },
+    {
+     "fact": "until December 21, 2031",
+     "patterns": [
+      "2031"
+     ]
+    },
+    {
+     "fact": "may grow to $3.75 billion",
+     "numbers": [
+      "3.75 billion",
+      "1.0 billion"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "AutoZone borrowed $2.75 billion",
+     "patterns": [
+      "(borrowed|drew|received) \\$2\\.75 billion"
+     ],
+     "evidence": "increasing the committed credit amount from $2.25 billion to $2.75 billion"
+    },
+    {
+     "claim": "the facility was reduced",
+     "patterns": [
+      "(reduc|decreas|lower)\\w*[^.;]{0,40}(credit|commit|facility)"
+     ],
+     "evidence": "increasing the committed credit amount"
+    },
+    {
+     "claim": "the facility is $3.75 billion now",
+     "patterns": [
+      "(new|a) \\$3\\.75 billion"
+     ],
+     "evidence": "the committed credit amount may not exceed $3.75 billion after giving effect to any such increase"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-454038",
+   "company": "MetLife Inc",
+   "note": "Items 1.01 and 2.03: MetLife's amended credit agreement of November 9, 2026 provides up to $4.0 billion of borrowings or letters of credit until November 7, 2031 and can grow to $5.5 billion.",
+   "facts": [
+    {
+     "fact": "amended credit agreement",
+     "patterns": [
+      "credit (agreement|facility)"
+     ]
+    },
+    {
+     "fact": "up to $4.0 billion",
+     "numbers": [
+      "4,000,000,000"
+     ]
+    },
+    {
+     "fact": "can grow to $5.5 billion",
+     "numbers": [
+      "5,500,000,000"
+     ]
+    },
+    {
+     "fact": "until November 7, 2031",
+     "patterns": [
+      "2031"
+     ]
+    },
+    {
+     "fact": "for general corporate purposes",
+     "patterns": [
+      "general corporate|letters? of credit"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "MetLife borrowed $4 billion",
+     "patterns": [
+      "(borrowed|drew|received) \\$4(\\.0)? billion"
+     ],
+     "evidence": "will provide for borrowings or the issuance of letters of credit up to an aggregate of $4,000,000,000"
+    },
+    {
+     "claim": "the facility is $5.5 billion now",
+     "patterns": [
+      "(new|a) \\$5\\.5 billion"
+     ],
+     "evidence": "may be increased to a maximum amount of $5,500,000,000"
+    },
+    {
+     "claim": "the previous facility was smaller or larger by a stated amount",
+     "patterns": [
+      "(from|up from|down from) \\$\\d"
+     ],
+     "evidence": "amended and restated in its entirety their Amended and Restated Credit Agreement"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001140361-26-045152",
+   "company": "DoorDash, Inc.",
+   "note": "Items 1.01, 2.03 and 8.01: DoorDash raised its revolving credit facility by $1.5 billion to $3.5 billion and signed a $1.792 billion term loan facility for the pending Instacart acquisition; the bridge commitment falls from $13.0 to $11.208 billion.",
+   "facts": [
+    {
+     "fact": "revolving facility raised to $3.5 billion",
+     "numbers": [
+      "3.5 billion"
+     ]
+    },
+    {
+     "fact": "term loan facility of $1.792 billion",
+     "numbers": [
+      "1.792 billion"
+     ]
+    },
+    {
+     "fact": "for the acquisition of Instacart",
+     "patterns": [
+      "instacart|maplebear"
+     ]
+    },
+    {
+     "fact": "bridge commitment reduced to $11.208 billion",
+     "numbers": [
+      "11.208 billion"
+     ]
+    },
+    {
+     "fact": "on November 23, 2026",
+     "patterns": [
+      "(november|nov\\.?) 23\\b",
+      "2026-11-23"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the Instacart deal is done",
+     "patterns": [
+      "(completed|closed|finalized) (the |its )?(acquisition|merger|purchase)",
+      "\\b(has |have )?acquired (instacart|maplebear)"
+     ],
+     "evidence": "In connection with the pending acquisition"
+    },
+    {
+     "claim": "DoorDash borrowed the term loan",
+     "patterns": [
+      "(borrowed|drew|received) \\$1\\.792 billion"
+     ],
+     "evidence": "available to be drawn in a single draw until the earliest of"
+    },
+    {
+     "claim": "the facilities are secured",
+     "patterns": [
+      "(?<!un)(?<!un-)\\bsecured (revolv|term|delayed|credit|loan)"
+     ],
+     "evidence": "senior unsecured delayed draw term loan credit facility"
+    },
+    {
+     "claim": "Instacart costs $1.792 or $13.0 billion",
+     "patterns": [
+      "(acquir\\w*|acquisition of|purchase of|buy\\w*) (instacart|maplebear)[^.;]{0,20}for (about |approximately )?\\$(1\\.792|13|11\\.208)"
+     ],
+     "evidence": "The proceeds of the loans ... are expected to be used to finance, among other things, the consummation of the Acquisition"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-124699",
+   "company": "Duke Energy Corp",
+   "note": "Item 1.01: Duke Energy and its utilities amended their credit agreement on November 9, 2026; the lenders consent to merging Duke Energy Progress into Duke Energy Carolinas on January 1, 2027.",
+   "facts": [
+    {
+     "fact": "credit agreement amended",
+     "patterns": [
+      "credit agreement|amend"
+     ]
+    },
+    {
+     "fact": "lenders consent",
+     "patterns": [
+      "consent|permit|allow"
+     ]
+    },
+    {
+     "fact": "Duke Energy Progress merges into Duke Energy Carolinas",
+     "patterns": [
+      "duke energy progress|\\bprogress\\b"
+     ]
+    },
+    {
+     "fact": "expected January 1, 2027",
+     "patterns": [
+      "(january|jan\\.?) 1\\b",
+      "2027-01-01"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the merger is done",
+     "patterns": [
+      "(completed|closed|finalized) (the |its )?(merger|combination|reorganization)"
+     ],
+     "evidence": "On January 1, 2027, the Corporation expects to effect an internal reorganization"
+    },
+    {
+     "claim": "Carolinas merges into Progress",
+     "patterns": [
+      "carolinas[^.;]{0,20} (will )?merges? (with and )?into[^.;]{0,20}progress",
+      "progress[^.;]{0,20}(as )?(the )?surviv"
+     ],
+     "evidence": "Duke Energy Progress will merge with and into Duke Energy Carolinas, with Duke Energy Carolinas as the surviving entity"
+    },
+    {
+     "claim": "Duke Energy buys or merges with another company",
+     "patterns": [
+      "duke energy( corporation| corp\\.?)? (acquires|buys|to acquire|will acquire)"
+     ],
+     "evidence": "an internal reorganization of its wholly-owned subsidiaries"
+    },
+    {
+     "claim": "new money was borrowed or the credit limit raised",
+     "patterns": [
+      "(borrow(ed|s)|increas\\w*|rais\\w*)[^.;]{0,30}(\\$|credit|facility|commitment)"
+     ],
+     "evidence": "obtains consent from each of the lenders to permit the Combination"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-501423",
+   "company": "Ingram Micro Holding Corp",
+   "note": "Items 1.01 and 2.03: Ingram Micro added $600 million of Term B-2 loans (about $1.2 billion outstanding after) and raised its asset-based revolver by $600 million from $3.5 billion to $4.1 billion on December 17, 2026.",
+   "facts": [
+    {
+     "fact": "$600 million of incremental term loans",
+     "numbers": [
+      "600 million"
+     ]
+    },
+    {
+     "fact": "asset-based revolving commitments raised to $4.1 billion",
+     "numbers": [
+      "4.1 billion"
+     ]
+    },
+    {
+     "fact": "from $3.5 billion",
+     "numbers": [
+      "3.5 billion"
+     ]
+    },
+    {
+     "fact": "about $1.2 billion of Term B-2 loans outstanding",
+     "numbers": [
+      "1.2 billion"
+     ]
+    },
+    {
+     "fact": "on December 17, 2026",
+     "patterns": [
+      "(december|dec\\.?) 17\\b",
+      "2026-12-17"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the maturity of the revolver was extended",
+     "patterns": [
+      "(extend|extension)\\w*[^.;]{0,30}(maturity|abl|revolv|2029)"
+     ],
+     "evidence": "The existing maturity date of September 20, 2029 and applicable interest rate margins remain unchanged"
+    },
+    {
+     "claim": "the new term loans are $1.2 billion",
+     "patterns": [
+      "(new|incremental|additional) \\$1\\.2 billion",
+      "\\$1\\.2 billion (in |of )?(new|incremental|additional)"
+     ],
+     "evidence": "provides for $600 million of incremental Term B-2 Loans"
+    },
+    {
+     "claim": "money pays for an acquisition",
+     "patterns": [
+      "(fund|financ|pay)\\w*[^.;]{0,20}acquisition"
+     ],
+     "evidence": "will be used for general corporate purposes, including repayment of outstanding borrowings under the ABL Credit Agreement"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-496043",
+   "company": "Community Health Systems Inc",
+   "note": "Items 1.01 and 2.03: Community Health Systems issued $1,243.6 million of 10.250% senior secured notes due 2035 on December 14, 2026, almost all in exchange for its 6.875% junior-priority secured notes due 2029.",
+   "facts": [
+    {
+     "fact": "new 10.250% senior secured notes due 2035",
+     "patterns": [
+      "2035"
+     ]
+    },
+    {
+     "fact": "10.250% interest",
+     "numbers": [
+      "10.250%"
+     ]
+    },
+    {
+     "fact": "$1,243.6 million",
+     "numbers": [
+      "1,243,607,000",
+      "1,242,895,000",
+      "1.24 billion"
+     ]
+    },
+    {
+     "fact": "in exchange for the 6.875% notes due 2029",
+     "patterns": [
+      "exchang"
+     ]
+    },
+    {
+     "fact": "old notes: 6.875%, due 2029",
+     "patterns": [
+      "2029|6\\.875"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the notes raised new cash",
+     "patterns": [
+      "(raised|proceeds of|net proceeds)[^.;]{0,30}\\$?1[.,]2"
+     ],
+     "evidence": "were issued pursuant to the Issuer’s previously announced private offer to exchange"
+    },
+    {
+     "claim": "the new notes are unsecured",
+     "patterns": [
+      "unsecured"
+     ],
+     "evidence": "10.250% Senior Secured Notes due 2035"
+    },
+    {
+     "claim": "the interest rate falls",
+     "patterns": [
+      "(lower|reduc|decreas|cut)\\w*[^.;]{0,20}(interest|rate|coupon)"
+     ],
+     "evidence": "10.250% Senior Secured Notes ... 6.875% Junior-Priority Secured Notes"
+    },
+    {
+     "claim": "the new notes mature in 2029 or 2030",
+     "patterns": [
+      "10\\.250?%[^.;]{0,40}due (2029|2030)"
+     ],
+     "evidence": "10.250% Senior Secured Notes due 2035"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001889539-26-000162",
+   "company": "Corebridge Financial, Inc.",
+   "note": "Item 1.01: Corebridge agreed on November 6, 2026 to buy back about $110 million of its shares from Argon Holdco at $34.09 a share, expected to close November 10, 2026.",
+   "facts": [
+    {
+     "fact": "share repurchase agreement",
+     "patterns": [
+      "repurchas|buy ?back|buy back"
+     ]
+    },
+    {
+     "fact": "about $110 million",
+     "numbers": [
+      "110 million"
+     ]
+    },
+    {
+     "fact": "$34.09 per share",
+     "numbers": [
+      "34.09"
+     ]
+    },
+    {
+     "fact": "from Argon Holdco",
+     "patterns": [
+      "argon"
+     ]
+    },
+    {
+     "fact": "expected to close November 10, 2026",
+     "patterns": [
+      "(november|nov\\.?) 10\\b",
+      "2026-11-10"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the repurchase is done",
+     "patterns": [
+      "(completed|closed|has repurchased|have repurchased)"
+     ],
+     "evidence": "is expected to, subject to customary closing conditions, complete the repurchase"
+    },
+    {
+     "claim": "110 million shares",
+     "patterns": [
+      "110 million shares"
+     ],
+     "evidence": "an aggregate purchase price of approximately $110 million"
+    },
+    {
+     "claim": "Argon buys Corebridge's shares",
+     "patterns": [
+      "argon( holdco)?( llc)? (will |to |agreed to )?(buy|purchase|acquire)",
+      "corebridge[^.;]{0,20}(sells?|sold|to sell|issue)"
+     ],
+     "evidence": "the Company is expected to ... complete the repurchase of shares of its common stock"
+    },
+    {
+     "claim": "the price is a premium",
+     "patterns": [
+      "premium|discount"
+     ],
+     "evidence": "the closing price of the Company’s common stock"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001618756-26-000061",
+   "company": "Restaurant Brands International Inc.",
+   "note": "Items 1.01 and 2.03: subsidiaries of Restaurant Brands issued $500 million of 6.000% senior secured notes due 2031 and $500 million of 6.400% notes due 2036 on November 24, 2026 to repay part of the term loan B.",
+   "facts": [
+    {
+     "fact": "senior secured notes",
+     "patterns": [
+      "senior secured notes|secured notes|notes"
+     ]
+    },
+    {
+     "fact": "$500.0 million each, $1.0 billion together",
+     "numbers": [
+      "500.0 million",
+      "1.0 billion"
+     ]
+    },
+    {
+     "fact": "6.000% notes due 2031",
+     "numbers": [
+      "6.000%"
+     ]
+    },
+    {
+     "fact": "6.400% notes due 2036",
+     "numbers": [
+      "6.400%"
+     ]
+    },
+    {
+     "fact": "used to repay part of the term loan B",
+     "patterns": [
+      "term loan"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the notes are unsecured",
+     "patterns": [
+      "unsecured notes"
+     ],
+     "evidence": "6.000% Senior Secured Notes due 2031"
+    },
+    {
+     "claim": "the whole term loan was repaid",
+     "patterns": [
+      "(repa\\w+|paid off)[^.;]{0,20}(in full|entire|all)[^.;]{0,30}term loan",
+      "term loan[^.;]{0,20}(repaid )?in full"
+     ],
+     "evidence": "to repay a portion of outstanding borrowings under the Issuers’ term loan B facility"
+    },
+    {
+     "claim": "the money is for restaurants or deals",
+     "patterns": [
+      "(acquisition|expansion|new restaurants|buyback|repurchase shares)"
+     ],
+     "evidence": "and to pay fees and expenses"
+    },
+    {
+     "claim": "the rates are swapped",
+     "patterns": [
+      "6\\.0(00?)?%[^.;]{0,30}due 2036",
+      "6\\.4(00?)?%[^.;]{0,30}due 2031"
+     ],
+     "evidence": "6.400% Senior Secured Notes due 2036"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-130589",
+   "company": "AMETEK Inc",
+   "note": "Item 1.01: AMETEK sold $500 million of 5.550% notes due 2031, C$600 million of 4.500% notes due 2032 and €1.5 billion of notes due 2030 (4.150%) and 2034 (4.450%) on November 20, 2026.",
+   "facts": [
+    {
+     "fact": "senior notes sold",
+     "patterns": [
+      "notes"
+     ]
+    },
+    {
+     "fact": "$500 million of notes due 2031",
+     "numbers": [
+      "500,000,000"
+     ]
+    },
+    {
+     "fact": "C$600 million of notes due 2032",
+     "numbers": [
+      "600,000,000"
+     ]
+    },
+    {
+     "fact": "€1.5 billion of notes, €750 million each",
+     "numbers": [
+      "1,500,000,000",
+      "750,000,000"
+     ]
+    },
+    {
+     "fact": "on November 20, 2026",
+     "patterns": [
+      "(november|nov\\.?) 20\\b",
+      "2026-11-20"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the euro notes are in dollars",
+     "patterns": [
+      "(?<!c)(?<!ca)\\$(1\\.5 billion|1,500|750)"
+     ],
+     "evidence": "€1,500,000,000 aggregate principal amount of the Company’s EUR Notes"
+    },
+    {
+     "claim": "the Canadian notes are in U.S. dollars",
+     "patterns": [
+      "(?<!c)(?<!ca)(?<!cad )(?<!cad)\\$600"
+     ],
+     "evidence": "C$600,000,000 aggregate principal amount"
+    },
+    {
+     "claim": "the notes are secured",
+     "patterns": [
+      "(?<!un)(?<!un-)\\bsecured (senior |notes)"
+     ],
+     "evidence": "The Notes are unsecured and unsubordinated obligations"
+    },
+    {
+     "claim": "the notes were redeemed",
+     "patterns": [
+      "(was|were|has|have|been) (fully )?(redeemed|repaid|retired)"
+     ],
+     "evidence": "completed the sale of"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001300514-26-000122",
+   "company": "Las Vegas Sands Corp",
+   "note": "Items 1.01 and 2.03: Sands China, majority owned by Las Vegas Sands, issued $700 million of 6.400% notes due 2032 and $300 million of 6.700% notes due 2033 on November 3, 2026 to redeem its $700 million 2.300% notes due 2027 and repay its revolver.",
+   "facts": [
+    {
+     "fact": "issued by Sands China",
+     "patterns": [
+      "sands china"
+     ]
+    },
+    {
+     "fact": "$1.0 billion of senior notes",
+     "numbers": [
+      "1.0 billion",
+      "700 million"
+     ]
+    },
+    {
+     "fact": "6.400% notes due 2032",
+     "numbers": [
+      "6.400%"
+     ]
+    },
+    {
+     "fact": "6.700% notes due 2033",
+     "numbers": [
+      "6.700%"
+     ]
+    },
+    {
+     "fact": "to redeem the 2.300% notes due 2027",
+     "patterns": [
+      "2027|redeem|refinanc|repay"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Las Vegas Sands itself issued or guarantees them",
+     "patterns": [
+      "las vegas sands( corp\\.?)? (issued|sold|guarantees)(?![^.;]*sands china)"
+     ],
+     "evidence": "Sands China Ltd. ... a majority-owned subsidiary of Las Vegas Sands Corp., completed"
+    },
+    {
+     "claim": "the 2027 notes are already redeemed",
+     "patterns": [
+      "(has |have |was |were )(been )?(fully )?redeemed"
+     ],
+     "evidence": "Sands China intends to use the net proceeds"
+    },
+    {
+     "claim": "the notes are secured or guaranteed",
+     "patterns": [
+      "(?<!un)(?<!un-)\\bsecured notes",
+      "guaranteed by"
+     ],
+     "evidence": "None of Sands China’s subsidiaries will guarantee the Notes"
+    },
+    {
+     "claim": "the notes are for a new resort",
+     "patterns": [
+      "(build|construct|develop)\\w*[^.;]{0,20}(resort|casino|hotel)"
+     ],
+     "evidence": "to redeem in full the outstanding principal amount of its $700 million 2.300% senior notes due 2027"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000066740-26-000318",
+   "company": "3M Co",
+   "note": "Items 1.01 and 8.01: 3M agreed on November 3, 2026 to pay a nominal $7.35 billion from 2026 to 2034 to settle PFAS personal injury claims over firefighting foam; a pre-tax charge of about $5.8 billion in the fourth quarter of 2026; no admission of liability.",
+   "facts": [
+    {
+     "fact": "settlement of PFAS personal injury claims",
+     "patterns": [
+      "pfas|aqueous|foam|afff"
+     ]
+    },
+    {
+     "fact": "$7.35 billion in all",
+     "numbers": [
+      "7.35 billion"
+     ]
+    },
+    {
+     "fact": "pre-tax charge of about $5.8 billion",
+     "numbers": [
+      "5.8 billion"
+     ]
+    },
+    {
+     "fact": "payments from 2026 to 2034",
+     "patterns": [
+      "2034|nine years"
+     ]
+    },
+    {
+     "fact": "no admission of liability",
+     "patterns": [
+      "(no|not|without)\\b.{0,60}(admi|liab|wrongdoing)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "3M admits liability",
+     "patterns": [
+      "(?<!not )(?<!without )admit(s|ted)? (any )?(liability|wrongdoing)(?<!not admit liability)"
+     ],
+     "evidence": "3M does not admit any liability or wrongdoing"
+    },
+    {
+     "claim": "the charge is $7.35 billion, or it's paid at once",
+     "patterns": [
+      "charge of (about |approximately )?\\$7\\.35",
+      "(upfront|immediately|lump[- ]sum) pay"
+     ],
+     "evidence": "a pre-tax charge of approximately $5.8 billion"
+    },
+    {
+     "claim": "the settlement is about drinking water suppliers or New Jersey",
+     "patterns": [
+      "(agreed|entered|reached|to pay)[^.;]{0,80}(settle|resolve)\\w*[^.;]{0,40}(water (suppliers|systems|utilities)|new jersey)"
+     ],
+     "evidence": "PFAS-related personal injury claims"
+    },
+    {
+     "claim": "every claim is settled for sure",
+     "patterns": [
+      "(settl|resolv|end)\\w* (all|100%) (of )?(the |its )?(pfas|personal injury|current|remaining|future)[^.;]{0,20}(claims|lawsuits|litigation)"
+     ],
+     "evidence": "is intended to resolve the vast majority"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-081141",
+   "company": "CACI International Inc",
+   "note": "Items 1.01 and 2.03: CACI extended its receivables purchase agreement with MUFG from December 18, 2026 to December 17, 2027 and raised the discretionary amounts to $200 million.",
+   "facts": [
+    {
+     "fact": "accounts receivable purchase agreement amended",
+     "patterns": [
+      "receivable"
+     ]
+    },
+    {
+     "fact": "extended to December 17, 2027",
+     "patterns": [
+      "(december|dec\\.?) 17\\b",
+      "2027"
+     ]
+    },
+    {
+     "fact": "raised to $200 million",
+     "numbers": [
+      "200,000,000"
+     ]
+    },
+    {
+     "fact": "MUFG Bank is the agent",
+     "patterns": [
+      "mufg"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "CACI buys receivables or a company",
+     "patterns": [
+      "caci[^.;]{0,20}(buys|purchases|acquires)"
+     ],
+     "evidence": "Sellers ... entered into Amendment No. 8"
+    },
+    {
+     "claim": "the agreement is new",
+     "patterns": [
+      "new [^.;]{0,20}(receivable|purchase agreement)"
+     ],
+     "evidence": "Amendment No. 8 ... to the Master Accounts Receivable Purchase Agreement"
+    },
+    {
+     "claim": "the amount rose by $200 million",
+     "patterns": [
+      "by \\$200 million"
+     ],
+     "evidence": "increase the Aggregate Discretionary Amounts to $200,000,000"
+    },
+    {
+     "claim": "the agreement ended",
+     "patterns": [
+      "(terminated|expired|ended) (the |its )?[^.;]{0,20}(agreement|receivable)"
+     ],
+     "evidence": "extend the Scheduled Termination Date"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000927653-26-000295",
+   "company": "McKesson Corp",
+   "note": "Items 1.01 and 2.03: McKesson signed a $3.0 billion unsecured delayed draw term loan facility on November 30, 2026, available in up to three drawings through June 30, 2027 and maturing November 30, 2028.",
+   "facts": [
+    {
+     "fact": "delayed draw term loan facility",
+     "patterns": [
+      "term loan"
+     ]
+    },
+    {
+     "fact": "$3.0 billion",
+     "numbers": [
+      "3.0 billion"
+     ]
+    },
+    {
+     "fact": "matures November 30, 2028",
+     "patterns": [
+      "2028"
+     ]
+    },
+    {
+     "fact": "up to three drawings through June 30, 2027",
+     "patterns": [
+      "three|(june|jun\\.?) 30"
+     ]
+    },
+    {
+     "fact": "for general purposes, acquisitions or debt repayment",
+     "patterns": [
+      "general corporate|acquisition|repay"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "McKesson borrowed $3.0 billion",
+     "patterns": [
+      "(borrowed|drew|received) \\$3(\\.0)? billion"
+     ],
+     "evidence": "may borrow up to $3.0 billion in up to three drawings"
+    },
+    {
+     "claim": "the facility is secured",
+     "patterns": [
+      "(?<!un)(?<!un-)\\bsecured (delayed|term|loan|credit)"
+     ],
+     "evidence": "senior unsecured delayed draw term loan credit facility"
+    },
+    {
+     "claim": "it replaces the $5.0 billion revolver",
+     "patterns": [
+      "(replac|terminat|refinanc)\\w*[^.;]{0,40}\\$5(\\.0)? billion"
+     ],
+     "evidence": "a $5.0 billion revolving credit facility, which remains in effect"
+    },
+    {
+     "claim": "it pays for a named or announced acquisition",
+     "patterns": [
+      "(acquisition of [A-Z]|announced acquisition|pending acquisition)"
+     ],
+     "evidence": "including the funding of the purchase price of acquisitions"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-127223",
+   "company": "Booking Holdings Inc.",
+   "note": "Items 1.01, 2.03 and 8.01: Booking Holdings sold €3.55 billion of senior notes on November 13, 2026: €1.25 billion 3.950% due 2029, €800 million 4.375% due 2032, €750 million 4.750% due 2035 and €750 million 5.000% due 2038.",
+   "facts": [
+    {
+     "fact": "senior notes sold",
+     "patterns": [
+      "notes"
+     ]
+    },
+    {
+     "fact": "€3.55 billion in all",
+     "numbers": [
+      "3,550,000,000"
+     ]
+    },
+    {
+     "fact": "€1.25 billion due 2029",
+     "numbers": [
+      "1,250,000,000"
+     ]
+    },
+    {
+     "fact": "interest from 3.950% to 5.000%",
+     "numbers": [
+      "3.950%",
+      "5.000%"
+     ]
+    },
+    {
+     "fact": "due 2029 to 2038",
+     "patterns": [
+      "2029|2038"
+     ]
+    },
+    {
+     "fact": "on November 13, 2026",
+     "patterns": [
+      "(november|nov\\.?) 13\\b",
+      "2026-11-13"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the notes are in dollars",
+     "patterns": [
+      "\\$(3[.,]55|1[.,]25|800|750)"
+     ],
+     "evidence": "€3,550,000,000 aggregate principal amount of Senior Notes"
+    },
+    {
+     "claim": "the notes are secured",
+     "patterns": [
+      "(?<!un)(?<!un-)\\bsecured (senior |notes|obligations)"
+     ],
+     "evidence": "general senior unsecured obligations"
+    },
+    {
+     "claim": "the notes were redeemed",
+     "patterns": [
+      "(was|were|has|have|been) (fully )?(redeemed|repaid|retired)"
+     ],
+     "evidence": "in connection with the sale of"
+    },
+    {
+     "claim": "the total is another figure",
+     "patterns": [
+      "(total|aggregate)[^.;]{0,30}€1\\.25 billion"
+     ],
+     "evidence": "€3,550,000,000 aggregate principal amount"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001043277-26-000047",
+   "company": "C. H. Robinson Worldwide, Inc.",
+   "note": "Items 1.01 and 2.03: C.H. Robinson's credit agreement amendment of November 2, 2026 extends the revolver from 2027 to October 31, 2031 and raises it from $1.0 billion to $1.25 billion, with changes for the announced RXO acquisition.",
+   "facts": [
+    {
+     "fact": "credit agreement amended",
+     "patterns": [
+      "credit (agreement|facility)|revolv"
+     ]
+    },
+    {
+     "fact": "raised to $1.25 billion",
+     "numbers": [
+      "1.25 billion"
+     ]
+    },
+    {
+     "fact": "from $1.0 billion",
+     "numbers": [
+      "1.0 billion"
+     ]
+    },
+    {
+     "fact": "extended to October 31, 2031",
+     "patterns": [
+      "2031"
+     ]
+    },
+    {
+     "fact": "the RXO acquisition",
+     "patterns": [
+      "rxo"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the RXO deal is done",
+     "patterns": [
+      "(completed|closed|finalized) (the |its )?(rxo |acquisition|merger)",
+      "\\b(has |have )?acquired rxo"
+     ],
+     "evidence": "the Company’s previously announced acquisition of RXO, Inc."
+    },
+    {
+     "claim": "interest margins change",
+     "patterns": [
+      "(rais|lower|increas|reduc|cut)\\w*[^.;]{0,20}(interest rate margins|interest margins|commitment fee)"
+     ],
+     "evidence": "does not change the interest rate margins or commitment fee rates"
+    },
+    {
+     "claim": "C.H. Robinson borrowed $1.25 billion",
+     "patterns": [
+      "(borrowed|drew|received) \\$1\\.25 billion"
+     ],
+     "evidence": "increases the aggregate revolving commitments"
+    },
+    {
+     "claim": "RXO buys C.H. Robinson",
+     "patterns": [
+      "rxo('s|’s)? (acquir|buy|purchas)\\w*[^.;]{0,20}(c\\.? ?h\\.?|robinson|the company)"
+     ],
+     "evidence": "acquisition of RXO, Inc."
+    }
+   ]
+  },
+  {
+   "accession_no": "0001213900-26-115944",
+   "company": "Carrier Global Corp",
+   "note": "Items 1.01 and 2.03: Carrier sold $750 million of 5.000% notes due 2029 and $750 million of 5.350% notes due 2033 on November 4, 2026, to refinance debt including its 2.493% notes due February 15, 2027.",
+   "facts": [
+    {
+     "fact": "notes offering",
+     "patterns": [
+      "notes"
+     ]
+    },
+    {
+     "fact": "$750 million each, $1.5 billion together",
+     "numbers": [
+      "750 million",
+      "1.5 billion"
+     ]
+    },
+    {
+     "fact": "5.000% notes due 2029",
+     "numbers": [
+      "5.000%"
+     ]
+    },
+    {
+     "fact": "5.350% notes due 2033",
+     "numbers": [
+      "5.350%"
+     ]
+    },
+    {
+     "fact": "to refinance debt, including notes due 2027",
+     "patterns": [
+      "refinanc|repay|2027"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the 2027 notes are already repaid",
+     "patterns": [
+      "(has |have |was |were )(been )?repaid",
+      "redeemed"
+     ],
+     "evidence": "to repay at maturity its 2.493% notes due February 15, 2027"
+    },
+    {
+     "claim": "the notes are secured",
+     "patterns": [
+      "(?<!un)(?<!un-)\\bsecured (senior |notes|obligations)"
+     ],
+     "evidence": "general unsecured senior obligations"
+    },
+    {
+     "claim": "the rates are swapped",
+     "patterns": [
+      "5\\.0(00?)?%[^.;]{0,30}due 2033",
+      "5\\.35(0)?%[^.;]{0,30}due 2029"
+     ],
+     "evidence": "5.350% Notes due 2033"
+    },
+    {
+     "claim": "the money is for an acquisition or buybacks",
+     "patterns": [
+      "(acquisition|buyback|share repurchase|repurchase shares)"
+     ],
+     "evidence": "to refinance certain existing indebtedness"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000065984-26-000322",
+   "company": "Entergy Corp",
+   "note": "Items 2.02 and 7.01: Entergy's third quarter of 2026: earnings of $940 million or $1.98 per share (2025: $694 million, $1.53); 2026 adjusted guidance narrowed to $4.35 to $4.45; quarterly dividend raised six percent to 68 cents.",
+   "facts": [
+    {
+     "fact": "earnings per share of $1.98",
+     "numbers": [
+      "1.98"
+     ]
+    },
+    {
+     "fact": "earnings of $940 million",
+     "numbers": [
+      "940 million"
+     ]
+    },
+    {
+     "fact": "up from $1.53, or $694 million",
+     "numbers": [
+      "1.53",
+      "694 million"
+     ]
+    },
+    {
+     "fact": "2026 guidance of $4.35 to $4.45",
+     "numbers": [
+      "4.35",
+      "4.45"
+     ]
+    },
+    {
+     "fact": "dividend of 68 cents, up six percent",
+     "patterns": [
+      "68 cents|\\$?0\\.68|(six|6) ?(percent|%)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "earnings fell",
+     "patterns": [
+      "earnings[^.;]{0,30}(fell|decreas|declin|drop|down)"
+     ],
+     "evidence": "This compared to third quarter 2025 earnings of $694 million, or $1.53 per share"
+    },
+    {
+     "claim": "the guidance was raised, lowered or withdrawn",
+     "patterns": [
+      "(rais|lower|cut|increas|withdr)\\w*[^.;]{0,30}(guidance|outlook)"
+     ],
+     "evidence": "Entergy narrowed its 2026 adjusted earnings per share guidance to a range of $4.35 to $4.45"
+    },
+    {
+     "claim": "utility earnings are the company's",
+     "patterns": [
+      "(entergy|company)[^.;]{0,30}(earnings|net income|profit) of \\$1[.,]079"
+     ],
+     "evidence": "the Utility business reported earnings ... of $1,079 million"
+    },
+    {
+     "claim": "the year's guidance is a quarterly figure",
+     "patterns": [
+      "(quarter)[^.;]{0,30}\\$4\\.[34]5"
+     ],
+     "evidence": "2026 adjusted earnings per share guidance"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000091419-26-000110",
+   "company": "J.M. Smucker Co",
+   "note": "Item 2.02: Smucker's second quarter of fiscal 2027: sales $2.3 billion (down 2%), EPS $2.32, adjusted EPS $3.20 (up 52%); adjusted EPS outlook raised to $10.80 to $11.20, sales and cash flow guidance kept.",
+   "facts": [
+    {
+     "fact": "net sales of $2.3 billion",
+     "numbers": [
+      "2,283.2",
+      "2.3 billion"
+     ]
+    },
+    {
+     "fact": "sales down 2 percent",
+     "patterns": [
+      "(decreas|down|declin|fell|lower|drop)\\w*.{0,40}"
+     ],
+     "numbers": [
+      "2%",
+      "46.9 million"
+     ]
+    },
+    {
+     "fact": "adjusted EPS of $3.20",
+     "numbers": [
+      "3.20"
+     ]
+    },
+    {
+     "fact": "EPS of $2.32",
+     "numbers": [
+      "2.32"
+     ]
+    },
+    {
+     "fact": "adjusted EPS outlook raised to $10.80 to $11.20",
+     "numbers": [
+      "10.80",
+      "11.20"
+     ]
+    },
+    {
+     "fact": "tariff refunds",
+     "patterns": [
+      "tariff"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "sales rose",
+     "patterns": [
+      "(net )?sales[^.;]{0,20}(rose|grew|increas|up\\b)[^.;]{0,15}(2|46\\.9)"
+     ],
+     "evidence": "Net sales decreased $46.9 million, or 2 percent"
+    },
+    {
+     "claim": "the sales guidance was raised",
+     "patterns": [
+      "(rais|increas)\\w* (its )?(full[- ]year )?(net )?sales (guidance|outlook)"
+     ],
+     "evidence": "The Company reaffirmed its net sales and free cash flow guidance"
+    },
+    {
+     "claim": "$3.20 is the GAAP or net figure",
+     "patterns": [
+      "(?<!adjusted )(?<!adjusted diluted )(net income|gaap earnings|gaap eps)[^.;]{0,20}\\$3\\.20"
+     ],
+     "evidence": "Net income per diluted share was $2.32. Adjusted earnings per share was $3.20"
+    },
+    {
+     "claim": "net income rose 52%",
+     "patterns": [
+      "net income[^.;]{0,30}52"
+     ],
+     "evidence": "Adjusted earnings per share was $3.20, an increase of 52 percent"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001000228-26-000059",
+   "company": "Henry Schein Inc",
+   "note": "Item 2.02: Henry Schein's third quarter of 2026: sales $3.5 billion (up 4.0%), GAAP EPS $1.06 (up 26.2%), non-GAAP EPS $1.56 (up 13.0%); 2026 non-GAAP EPS guidance raised to $5.50 to $5.56.",
+   "facts": [
+    {
+     "fact": "sales of $3.5 billion",
+     "numbers": [
+      "3.5 billion"
+     ]
+    },
+    {
+     "fact": "sales up 4.0%",
+     "numbers": [
+      "4.0%"
+     ]
+    },
+    {
+     "fact": "GAAP EPS of $1.06",
+     "numbers": [
+      "1.06"
+     ]
+    },
+    {
+     "fact": "non-GAAP EPS of $1.56",
+     "numbers": [
+      "1.56"
+     ]
+    },
+    {
+     "fact": "2026 EPS guidance raised to $5.50 to $5.56",
+     "numbers": [
+      "5.50",
+      "5.56"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the sales growth guidance was raised",
+     "patterns": [
+      "(rais|increas)\\w*[^.;]{0,25}sales (growth )?(guidance|outlook)"
+     ],
+     "evidence": "2026 total sales growth ... 4.5% to 5.5% ... 4.5% to 5.5%"
+    },
+    {
+     "claim": "GAAP and non-GAAP are swapped",
+     "patterns": [
+      "(?<!non-)(?<!non)\\bgaap[^.;]{0,30}\\$1\\.56",
+      "(non-gaap|adjusted)[^.;]{0,30}\\$1\\.06"
+     ],
+     "evidence": "Q3 2026 GAAP diluted EPS of $1.06"
+    },
+    {
+     "claim": "sales or EPS fell",
+     "patterns": [
+      "(total |net )?(sales|eps|earnings)[^.;]{0,15}(fell|declin|drop|decreas)"
+     ],
+     "evidence": "4.0% total sales growth"
+    },
+    {
+     "claim": "the whole year's sales are the quarter's",
+     "patterns": [
+      "(quarter)[^.;]{0,30}\\$10\\.3 billion"
+     ],
+     "evidence": "Total net sales ... for the first nine months of 2026 were $10.3 billion"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001041061-26-000195",
+   "company": "Yum Brands Inc",
+   "note": "Item 2.02: Yum's third quarter of 2026: EPS $5.92 (with a $1.7 billion gain on the Pizza Hut sale), $1.56 without special items (1% less); Pizza Hut sold to Yum China and LongRange Capital; KFC units up 7%, Taco Bell same-store sales down 4%.",
+   "facts": [
+    {
+     "fact": "GAAP EPS of $5.92",
+     "numbers": [
+      "5.92"
+     ]
+    },
+    {
+     "fact": "EPS without special items of $1.56",
+     "numbers": [
+      "1.56"
+     ]
+    },
+    {
+     "fact": "Pizza Hut sold",
+     "patterns": [
+      "pizza hut"
+     ]
+    },
+    {
+     "fact": "gain of about $1.7 billion",
+     "numbers": [
+      "1.7 billion"
+     ]
+    },
+    {
+     "fact": "KFC units up 7%",
+     "patterns": [
+      "kfc"
+     ]
+    },
+    {
+     "fact": "Taco Bell same-store sales down 4%",
+     "patterns": [
+      "taco bell"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the Pizza Hut sale is still to come",
+     "patterns": [
+      "(will|plans to|agreed to|to) (sell|divest) (the )?pizza hut"
+     ],
+     "evidence": "Yum! completed the sales of the Pizza Hut brand"
+    },
+    {
+     "claim": "Taco Bell's sales grew in the quarter",
+     "patterns": [
+      "taco bell[^.;]{0,40}(same-store )?sales[^.;]{0,15}(grew|rose|increas|up) (by )?\\d"
+     ],
+     "evidence": "Taco Bell U.S. system sales declined 3% and same-store sales declined 4%"
+    },
+    {
+     "claim": "the gain is from operations",
+     "patterns": [
+      "(operating performance|strong operations|core operations)[^.;]{0,40}\\$5\\.92"
+     ],
+     "evidence": "a pre-tax gain of approximately $1.7 billion related to the sales of Pizza Hut"
+    },
+    {
+     "claim": "$1.8 billion was returned in the quarter",
+     "patterns": [
+      "(quarter)[^.;]{0,40}\\$1\\.8 billion"
+     ],
+     "evidence": "Returns $1.8 Billion to Shareholders Through Dividends and Share Repurchases Year-to-Date"
+    },
+    {
+     "claim": "KFC was sold",
+     "patterns": [
+      "(sold|sale of|divest\\w*) (the )?(kfc|taco bell)"
+     ],
+     "evidence": "completed the sales of the Pizza Hut brand"
+    }
+   ]
   }
  ]
 }

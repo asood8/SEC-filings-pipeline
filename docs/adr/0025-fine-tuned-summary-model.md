@@ -119,6 +119,32 @@ timeline model; the four candidates are all under GitHub's 2 GiB limit per file.
 the new URL, hash and name. Every summary already records its model, so old and new can be told
 apart, and rolling back means reverting one commit. The About page's list of models is updated.
 
+## Step 1 result (2027-01-01)
+
+All four models summarized the 29 development filings with today's prompt, on llama.cpp build
+b11434 (production's). Each summary was read against its filing, and counted as wrong if a reader
+would come away with a wrong fact:
+
+| | Summaries with a wrong claim | Listed facts stated |
+|---|---|---|
+| Llama 3.2 3B (today's) | 8 of 29 | 88% |
+| Qwen3.5 2B | 11 of 29 | 91% |
+| **MiniCPM5 2B** | **3 of 29** | **93%** |
+| SmolLM3 3B | 15 of 29 | 82% |
+| Second run: Llama 3.2 3B | 9 of 29 | 94% |
+| Second run: **MiniCPM5 2B** | **3 of 29** | **92%** |
+
+- Over both runs MiniCPM5 did better than today's model on 10 filings and worse on 2 (sign test,
+  p = 0.04).
+- In the second run, on the same kind of Kaggle machine (4 x86 threads), it was faster on all 29
+  filings (median 73 seconds against 98), and the server's peak memory was 2.6 GiB against 3.8.
+  These numbers only compare the two models: the A1 hasn't been measured.
+- **The automatic score misses most wrong claims.** It knows only the ones listed in advance: in
+  the second run it found 4 of Llama's 9 and none of MiniCPM5's 3. Step 4 has to rest on reading.
+- **Limits.** 29 filings is few. An AI assistant did the reading, and no person has checked it. The
+  model names were hidden for MiniCPM5 and SmolLM3 in the first run and for both models in the
+  second, but not for Llama and Qwen in the first, and the models' habits are partly recognizable.
+
 ## Alternatives considered
 
 - **A bigger model on the A1.** Qwen3.5 4B is 2.55 GiB before its working memory, too close to the

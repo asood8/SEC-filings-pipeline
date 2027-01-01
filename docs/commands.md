@@ -28,13 +28,14 @@
 | `make loadtest` | Load-test a running API with k6 (`make api-loadtest` runs the API with rate limits raised) |
 | `make backup-drill` | Dump the local database, restore it into a throwaway database, and check every table matches |
 | `make audit` | Check the locked Python and website dependencies for known vulnerabilities |
-| `uv run filings-benchmark --model <name>` | Compare 8-K summarization across models: latency, failures, fact recall and forbidden claims (labeled 8-Ks), grounding |
+| `uv run filings-benchmark --model <name>` | Compare 8-K summarization across models: latency, failures, fact recall and forbidden claims (labeled 8-Ks), grounding. `--cases file.jsonl` reads the 8-Ks from a file instead of the databases |
 | `uv run filings-search-eval` | Score keyword, semantic, and hybrid search against labeled queries (`config/search_eval.json`) |
 | `uv run filings-replay discovered --accession <no>` | Reprocess one filing (also `--form-type`, `--status`, or `parsed`) |
 | `uv run filings-rebuild-key-fields --form-type 4` | Rewrite parsed filings' Postgres key fields (Form 4 owner CIKs and transaction lines too) from their MongoDB payloads, after a key-field change; no SEC calls, no events |
 | `uv run python scripts/synthetic_data.py --create --database-url <throwaway>` | Fill a throwaway database with years of synthetic, production-shaped data (resumes if interrupted; `--drop` deletes it) |
 | `uv run python scripts/measure_queries.py --database-url <throwaway>` | Time and explain every regular query on it, flagging sequential scans of large tables |
 | `uv run python scripts/rank_companies.py [--count 100] [--cache DIR]` | Rank the US companies not on the watchlist by 2025 revenue from their own SEC filings (XBRL frames, through the shared EDGAR client), listing the ones it leaves out and why |
+| `uv run python scripts/summary_test_filings.py choose --out f.json` / `fetch f.json --out cases.jsonl` | Draw test filings for the summaries from the public API, then download and parse them through the shared EDGAR client (needs Valkey) |
 | `uv run filings-timeline download` / `build` / `stats` | The timeline model's dataset (ADR-0024): fetch SEC's bulk files (the submissions archive and the quarterly insider data sets, about 2.4 GB, through the shared EDGAR client), build every company's filing timeline since 2006 from them, and write a report on it; everything under `~/.cache/filings/timeline` |
 | `uv run filings-timeline baselines [--sample N] [--rescore]` | Fit the timeline model's classical baselines (rate, calendar, Hawkes) on 2006-2021 and score them on 2022-2023 and 2024 on (`models/baselines.md`, about 45 minutes): the bar the neural model has to clear; `--rescore` scores the saved models again without fitting |
 | `uv run filings-timeline train [--sample N] [--validation-sample N] [--epochs N] [--device cpu\|cuda]` | Train the timeline model's neural network (ADR-0024, phase 2; needs the `ml` dependency group, which `make sync` installs) and score it on 2022-2023 with the baselines' code (`models/neural/neural.md`); the test years are left for the gate |

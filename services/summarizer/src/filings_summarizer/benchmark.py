@@ -8,7 +8,8 @@ production prompt and schema, and reports per model:
   how often it makes a claim the filing contradicts;
 - how often a summary contains numbers the filing doesn't (the grounding check).
 Every summary, with what it missed and any forbidden claim, is written to a JSON file, so the
-scores can be checked by reading them side by side.
+scores can be checked by reading them side by side. With `--cases`, the 8-Ks come from a file
+written by `scripts/summary_test_filings.py` instead, and no database is needed.
 
 Models are served by the OpenAI-compatible endpoint in LLM_BASE_URL (Ollama locally, llama.cpp on
 the production VM), so the same command compares models on either machine. `--gemini` adds the
@@ -24,6 +25,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +34,7 @@ import sqlalchemy as sa
 from pydantic import ValidationError
 from pymongo import MongoClient
 
-from filings_common.amendments import with_amendments
+from filings_common.amendments import is_amendment, with_amendments
 from filings_common.config import (
     DatabaseSettings,
     GeminiSettings,
@@ -47,7 +49,7 @@ from filings_common.parsed import Form8K
 from filings_common.ratelimit import RedisTokenBucket
 from filings_common.summaries import FilingSummary
 from filings_summarizer import form8k_prompt
-from filings_summarizer.form8k_prompt import FilingContext
+from filings_summarizer.form8k_prompt import Amended, FilingContext
 from filings_summarizer.grounding import ungrounded_numbers
 from filings_summarizer.handler import amended_context
 from filings_summarizer.llm import (
@@ -273,6 +275,35 @@ def load_cases(limit: int | None, accessions: Sequence[str] = ()) -> list[Case]:
     return cases
 
 
+def read_cases(path: Path, limit: int | None, accessions: Sequence[str] = ()) -> list[Case]:
+    """The 8-Ks in a file with one JSON object per line: the parsed payload, and what the prompt
+    says about the filing."""
+    cases = []
+    with path.open(encoding="utf-8") as lines:
+        for line in lines:
+            row = json.loads(line)
+            if accessions and row["accession_no"] not in accessions:
+                continue
+            amends = None
+            if is_amendment(row["form_type"]):
+                original = row["amends_filed_at"]
+                amends = Amended(date.fromisoformat(original) if original else None)
+            cases.append(
+                Case(
+                    Form8K.model_validate(row["parsed"]),
+                    FilingContext(
+                        accession_no=row["accession_no"],
+                        form_type=row["form_type"],
+                        company_name=company_name(row["company_name"]),
+                        ticker=row["ticker"],
+                        filed_at=date.fromisoformat(row["filed_at"]),
+                        amends=amends,
+                    ),
+                )
+            )
+    return cases[:limit]
+
+
 def rescore(saved: dict[str, Any], labels: Mapping[str, FilingLabels]) -> list[ModelResult]:
     """Results saved with --out, scored again against `labels` without calling any model, so a
     change to the labels doesn't mean summarizing everything again. Timing, failures, and
@@ -376,6 +407,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--accession", action="append", default=[], help="only this 8-K (repeat for several)"
     )
     parser.add_argument(
+        "--cases",
+        type=Path,
+        default=None,
+        metavar="FILINGS",
+        help="read the 8-Ks from this file (scripts/summary_test_filings.py fetch) instead of the"
+        " databases",
+    )
+    parser.add_argument(
         "--labels",
         type=Path,
         default=None,
@@ -421,7 +460,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         prompt_version = saved.get("prompt_version")
     else:
         providers = _providers(parser, args)
-        cases = load_cases(args.limit, args.accession)
+        if args.cases is not None:
+            cases = read_cases(args.cases, args.limit, args.accession)
+        else:
+            cases = load_cases(args.limit, args.accession)
         if not cases:
             print("no parsed 8-Ks found; run the pipeline first", file=sys.stderr)
             return 1

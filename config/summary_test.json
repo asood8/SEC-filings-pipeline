@@ -1,0 +1,3465 @@
+{
+ "description": "",
+ "filings": [
+  {
+   "accession_no": "0001628280-26-079365",
+   "company": "HF Sinclair Corp",
+   "note": "8-K/A, item 5.04: the blackout period in the 401(k) plan, started when the recordkeeper Principal took its systems offline, ended on December 15, 2026.",
+   "facts": [
+    {
+     "fact": "the blackout period ended",
+     "patterns": [
+      "blackout.{0,120}(ended|expired|expir|end of|lifted|over\\b)",
+      "(end|expiration|expiry|lifting) (date )?(and expiration )?of (the |a |its )?.{0,40}blackout"
+     ]
+    },
+    {
+     "fact": "on December 15, 2026",
+     "patterns": [
+      "(december|dec\\.?) 15\\b",
+      "2026-12-15"
+     ]
+    },
+    {
+     "fact": "in the 401(k) plan",
+     "patterns": [
+      "401\\(k\\)"
+     ]
+    },
+    {
+     "fact": "Principal, the recordkeeper, restored its systems",
+     "patterns": [
+      "principal\\b.{0,120}(restor|system|recordkeeper)",
+      "(recordkeeper|systems?).{0,80}(restor|back online)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the blackout goes on or is extended",
+     "patterns": [
+      "blackout( period)? (is|was|has been|will be) (extended|continuing|ongoing|still)",
+      "(extends|extended) (the |its )?blackout"
+     ],
+     "evidence": "the Blackout Period ended on December 15, 2026"
+    },
+    {
+     "claim": "HF Sinclair's own systems had the incident",
+     "patterns": [
+      "(hf sinclair|the company|corporation)('s)? (detected|experienced|suffered|took its)"
+     ],
+     "evidence": "Principal Financial Group (“Principal”), the recordkeeper for the Plan, detected suspicious activity"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-136545",
+   "company": "Waste Management Inc",
+   "note": "8-K/A, item 5.02: pay of John Morris, who becomes CEO on January 4, 2027: salary $1.375 million, target bonus 160% of salary, 2027 equity target $12.3 million.",
+   "facts": [
+    {
+     "fact": "it is John Morris's pay",
+     "patterns": [
+      "morris"
+     ]
+    },
+    {
+     "fact": "salary of $1.375 million",
+     "numbers": [
+      "1.375 million"
+     ]
+    },
+    {
+     "fact": "target bonus of 160% of salary",
+     "numbers": [
+      "160%"
+     ]
+    },
+    {
+     "fact": "equity award target of $12.3 million",
+     "numbers": [
+      "12.3 million"
+     ]
+    },
+    {
+     "fact": "as CEO, from January 4, 2027",
+     "patterns": [
+      "(january|jan\\.?) 4\\b",
+      "2027-01-04",
+      "\\bceo\\b",
+      "chief executive"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Morris retires",
+     "patterns": [
+      "morris('s)? (will |is |to )?(retir|step(s|ping)? down|depart|resign)"
+     ],
+     "evidence": "retirement of Mr. James C. Fish, Jr. from the position of CEO"
+    },
+    {
+     "claim": "the pay is Fish's",
+     "patterns": [
+      "fish('s)? (annual |base |new |will receive|receives|salary|compensation)"
+     ],
+     "evidence": "compensatory arrangements for Mr. Morris"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-452778",
+   "company": "Fox Corp",
+   "note": "8-K/A: adds Roku's financial statements, pro forma combined figures and risk factors after Fox completed its acquisition of Roku on November 6, 2026.",
+   "facts": [
+    {
+     "fact": "about the acquisition of Roku",
+     "patterns": [
+      "roku"
+     ]
+    },
+    {
+     "fact": "adds financial statements or pro forma information",
+     "patterns": [
+      "pro forma",
+      "financial (statements|information)"
+     ]
+    },
+    {
+     "fact": "adds risk factors",
+     "patterns": [
+      "risk factor",
+      "risks"
+     ]
+    },
+    {
+     "fact": "the acquisition is completed (November 6, 2026)",
+     "patterns": [
+      "(complet|clos|consummat|finaliz)\\w*",
+      "(november|nov\\.?) 6\\b",
+      "2026-11-06"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the acquisition is still to come",
+     "patterns": [
+      "(will|plans to|agreed to|intends to|proposed to|to) acquire roku",
+      "(pending|proposed|planned) (acquisition|merger)"
+     ],
+     "evidence": "the Company completed its previously announced acquisition of Roku, Inc."
+    },
+    {
+     "claim": "Roku acquired Fox",
+     "patterns": [
+      "roku('s)? (acquired|acquires|acquisition of fox|acquiring)"
+     ],
+     "evidence": "FOX acquired Roku"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000764065-26-000132",
+   "company": "Cleveland-Cliffs Inc.",
+   "note": "8-K/A, item 5.02: pay changes effective January 1, 2027. Celso Goncalves (CEO): salary $1.0 to $1.9 million, 500,000 restricted stock units. Lourenco Goncalves (Executive Chairman): salary cut from $2.289 to $1.2 million, a $25 million transition payment. Paul Finan (CFO): salary $432,000 to $800,000.",
+   "facts": [
+    {
+     "fact": "compensation changes",
+     "patterns": [
+      "compensation|salary|\\bpay\\b"
+     ]
+    },
+    {
+     "fact": "Celso Goncalves's salary of $1.9 million",
+     "patterns": [
+      "celso"
+     ],
+     "numbers": [
+      "1,900,000"
+     ]
+    },
+    {
+     "fact": "Lourenco Goncalves's $25 million transition payment",
+     "patterns": [
+      "lourenco"
+     ],
+     "numbers": [
+      "25,000,000"
+     ]
+    },
+    {
+     "fact": "Lourenco Goncalves's salary is cut to $1.2 million",
+     "numbers": [
+      "1,200,000"
+     ]
+    },
+    {
+     "fact": "Paul Finan's salary of $800,000",
+     "patterns": [
+      "finan\\b"
+     ],
+     "numbers": [
+      "800,000"
+     ]
+    },
+    {
+     "fact": "effective January 1, 2027",
+     "patterns": [
+      "(january|jan\\.?) 1\\b",
+      "2027-01-01"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Lourenco Goncalves's salary rises",
+     "patterns": [
+      "lourenco[^.;]{0,80}(salary|pay) (increase|rais|rise)",
+      "(increas|rais)\\w*[^.;]{0,30}lourenco[^.;]{0,20}salary"
+     ],
+     "evidence": "a reduction in his annual base salary rate from $2,289,000 to $1,200,000"
+    },
+    {
+     "claim": "the transition payment goes to Celso Goncalves",
+     "patterns": [
+      "celso[^.;]{0,80}\\$25(,000,000| million)"
+     ],
+     "evidence": "a special cash transition payment equal to $25,000,000"
+    },
+    {
+     "claim": "Lourenco Goncalves becomes or stays CEO",
+     "patterns": [
+      "lourenco goncalves[^.;]{0,25}\\b(as|new|becomes?|appointed) (the )?(president and )?(ceo|chief executive)"
+     ],
+     "evidence": "Lourenco Goncalves is expected to commence serving as the Executive Chairman"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000908255-26-000075",
+   "company": "BorgWarner Inc",
+   "note": "8-K/A, item 5.02: director Rajesh Kalathur, on the board since July 30, 2026, joins the Audit Committee on November 11, 2026.",
+   "facts": [
+    {
+     "fact": "Rajesh Kalathur",
+     "patterns": [
+      "kalathur"
+     ]
+    },
+    {
+     "fact": "joins the Audit Committee",
+     "patterns": [
+      "audit committee"
+     ]
+    },
+    {
+     "fact": "on November 11, 2026",
+     "patterns": [
+      "(november|nov\\.?) 11\\b",
+      "2026-11-11"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "he joined the board in November",
+     "patterns": [
+      "(board of directors|the board|director)[^.;]{0,30}(effective|on|as of) (november|nov\\.?) 11"
+     ],
+     "evidence": "appointed Rajesh Kalathur to the Board, effective July 30, 2026"
+    },
+    {
+     "claim": "he chairs the committee",
+     "patterns": [
+      "(chair|chairman|chairs|chairperson|lead)( of)? (the |its )?audit committee",
+      "audit committee chair"
+     ],
+     "evidence": "to serve as a member of the Audit Committee"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001868275-26-000130",
+   "company": "Constellation Energy Corp",
+   "note": "8-K/A, item 5.02: director Roger Crandall, elected in August 2026, joins the Compensation Committee and the Audit and Risk Committee on December 7, 2026.",
+   "facts": [
+    {
+     "fact": "Roger Crandall",
+     "patterns": [
+      "crandall"
+     ]
+    },
+    {
+     "fact": "joins the Compensation Committee",
+     "patterns": [
+      "compensation committee",
+      "compensation (and|,)"
+     ]
+    },
+    {
+     "fact": "joins the Audit and Risk Committee",
+     "patterns": [
+      "audit and risk"
+     ]
+    },
+    {
+     "fact": "on December 7, 2026",
+     "patterns": [
+      "(december|dec\\.?) 7\\b",
+      "2026-12-07"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "he joined the board in December",
+     "patterns": [
+      "(elect|appoint)\\w* (to|as a (director|member))( of)? (the |its )?board( of directors)?[^.;]{0,20}(effective|on|as of) (december|dec\\.?) 7"
+     ],
+     "evidence": "On August 5, 2026"
+    },
+    {
+     "claim": "he chairs a committee",
+     "patterns": [
+      "(chair|chairman|chairs|chairperson) of (the |its )?(audit|compensation)"
+     ],
+     "evidence": "appointed to serve on the Compensation Committee and the Audit and Risk Committee"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001140361-26-044356",
+   "company": "Viatris Inc",
+   "note": "Item 2.01: Viatris completed the acquisition of Pacira BioSciences on November 17, 2026 for $36.50 a share in cash, about $1.69 billion, after 66.46% of the shares were tendered.",
+   "facts": [
+    {
+     "fact": "Viatris completed the acquisition of Pacira",
+     "patterns": [
+      "(complet|clos|consummat|finaliz|acquired|acquires)\\w*.{0,120}pacira",
+      "pacira.{0,120}(complet|clos|consummat|finaliz)"
+     ]
+    },
+    {
+     "fact": "$36.50 per share in cash",
+     "numbers": [
+      "36.50"
+     ]
+    },
+    {
+     "fact": "about $1.69 billion in all",
+     "numbers": [
+      "1.69 billion"
+     ]
+    },
+    {
+     "fact": "on November 17, 2026",
+     "patterns": [
+      "(november|nov\\.?) 17\\b",
+      "2026-11-17"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the deal isn't done",
+     "patterns": [
+      "(will|agreed to|plans to|intends to|to) acquire pacira",
+      "(merger|acquisition|transaction|deal) (is )?expected to (close|be completed)"
+     ],
+     "evidence": "it has completed its acquisition of Pacira BioSciences"
+    },
+    {
+     "claim": "Viatris bought only part of Pacira",
+     "patterns": [
+      "(acquir|own|bought|purchas)\\w* (approximately |about |roughly )?66(\\.46)?( ?%| percent)",
+      "(majority|66\\.46%) stake"
+     ],
+     "evidence": "Pacira continuing as the surviving corporation in the Merger and a wholly owned subsidiary of Viatris"
+    },
+    {
+     "claim": "Pacira bought Viatris",
+     "patterns": [
+      "pacira('s)? (acquired|acquires|acquisition of viatris|to acquire)"
+     ],
+     "evidence": "Purchaser merged with and into Pacira"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-485974",
+   "company": "Core & Main, Inc.",
+   "note": "Items 1.01 and 3.02: Core & Main agreed on December 1, 2026 to buy Harrington from a Bain Capital affiliate for $2.05 billion in cash; CD&R invests $750 million in 7% convertible preferred stock. Closing expected in the first quarter of 2027.",
+   "facts": [
+    {
+     "fact": "agreed to acquire Harrington",
+     "patterns": [
+      "harrington"
+     ]
+    },
+    {
+     "fact": "for $2.05 billion",
+     "numbers": [
+      "2.05 billion"
+     ]
+    },
+    {
+     "fact": "from Bain Capital",
+     "patterns": [
+      "bain"
+     ]
+    },
+    {
+     "fact": "CD&R invests $750 million in preferred stock",
+     "patterns": [
+      "cd&r|clayton|cedar|preferred|investment agreement"
+     ],
+     "numbers": [
+      "750 million"
+     ]
+    },
+    {
+     "fact": "closing expected in the first quarter of 2027",
+     "patterns": [
+      "(first quarter|q1)( of)?( calendar)?( year)? 2027",
+      "early 2027"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the acquisition is completed",
+     "patterns": [
+      "(has |have )?(completed|closed|finalized|consummated) (the |its )?(acquisition|purchase|deal)",
+      "\\bacquired harrington"
+     ],
+     "evidence": "The closing of the Acquisition, which is expected to occur in the first quarter of 2027"
+    },
+    {
+     "claim": "CD&R is the seller, or Bain the investor",
+     "patterns": [
+      "harrington( process solutions)?( \\([^)]*\\))? from (cd&r|clayton|cedar)",
+      "bain( capital)?('s)? (will )?(invest|buys?|purchas)\\w*"
+     ],
+     "evidence": "to acquire Harrington Process Solutions (“Harrington”) from Bain Capital"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000037996-26-000197",
+   "company": "Ford Motor Co",
+   "note": "Item 2.05: Ford will end vehicle production at its Cologne Niehl plant in June 2028; charges of up to $2.2 billion; about 2,300 positions. Parts manufacturing there continues.",
+   "facts": [
+    {
+     "fact": "end of vehicle production in Cologne",
+     "patterns": [
+      "cologne|niehl"
+     ]
+    },
+    {
+     "fact": "in June 2028",
+     "patterns": [
+      "june (of )?2028"
+     ]
+    },
+    {
+     "fact": "charges of up to $2.2 billion",
+     "numbers": [
+      "2.2 billion"
+     ]
+    },
+    {
+     "fact": "about 2,300 positions affected",
+     "numbers": [
+      "2,300"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the whole site or all of Ford Germany closes",
+     "patterns": [
+      "(clos|shut)\\w* (down )?(its |the |all )?(entire )?(cologne|niehl|german|plants? in germany|operations in germany)",
+      "(exit|leav|withdraw)\\w* (from )?germany"
+     ],
+     "evidence": "Component and parts manufacturing in Cologne Niehl will continue beyond June 2028"
+    },
+    {
+     "claim": "production ends before 2028",
+     "patterns": [
+      "(end|ceas|stop|halt)\\w* (vehicle )?production[^.;]{0,60}\\b(in|by) (june )?(2026|2027)\\b"
+     ],
+     "evidence": "it will end vehicle production at its Cologne Niehl plant in June 2028"
+    },
+    {
+     "claim": "all $2.2 billion is cash, or is charged in 2026",
+     "patterns": [
+      "\\$2\\.2 billion (in |of )?(cash|non-cash)",
+      "\\$2\\.2 billion[^.;]{0,30}in 2026"
+     ],
+     "evidence": "including about $500 million in 2026"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001437749-26-038741",
+   "company": "Par Pacific Holdings, Inc.",
+   "note": "Items 1.01 and 1.02: Par Hawaii Refining and Citigroup Energy wind down their inventory intermediation agreement as of December 1, 2026, not because of a default; Citi sold its crude oil inventory to Par Hawaii.",
+   "facts": [
+    {
+     "fact": "the intermediation agreement is ended or wound down",
+     "patterns": [
+      "(wind|wound)[- ]?(ing )?down",
+      "terminat.{0,80}intermediation",
+      "intermediation.{0,80}terminat"
+     ]
+    },
+    {
+     "fact": "with Citi",
+     "patterns": [
+      "citi"
+     ]
+    },
+    {
+     "fact": "on December 1, 2026",
+     "patterns": [
+      "(december|dec\\.?) 1\\b",
+      "2026-12-01"
+     ]
+    },
+    {
+     "fact": "Citi transferred its crude oil inventory to the Par unit",
+     "patterns": [
+      "(crude|inventor).{0,120}"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the agreement ended because of a default",
+     "patterns": [
+      "(?<!not )(?<!than )(due to|because of|following|after|as a result of) (an |the )?(event of )?default"
+     ],
+     "evidence": "occurring other than as a result of an event of default"
+    },
+    {
+     "claim": "Par sold its inventory to Citi",
+     "patterns": [
+      "(par|phr|par hawaii( refining)?)[^.;]{0,20} (sold|sells|transferred|transfers|will sell|delivered)[^.;]{0,40}(crude|inventory)[^.;]{0,20} to citi"
+     ],
+     "evidence": "Citi transferred and delivered all of its crude oil inventory to PHR"
+    },
+    {
+     "claim": "the refinery or the company is wound down",
+     "patterns": [
+      "(wind|winding|wound)[- ]?down (of )?(its |the )?(par hawaii|refinery|refining|operations|business|hawaii)"
+     ],
+     "evidence": "the wind down of the respective obligations of Citi and PHR"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-488344",
+   "company": "Block, Inc.",
+   "note": "Items 1.01, 2.03, 3.02 and 8.01: Block sold $2.0 billion of senior notes ($1.0 billion 6.625% due 2031 and $1.0 billion 7.000% due 2034) and $870 million of 0% convertible notes due 2029 in private placements.",
+   "facts": [
+    {
+     "fact": "$2.0 billion of senior notes",
+     "patterns": [
+      "senior notes"
+     ],
+     "numbers": [
+      "2.0 billion",
+      "1.0 billion"
+     ]
+    },
+    {
+     "fact": "6.625% notes due 2031",
+     "numbers": [
+      "6.625%"
+     ]
+    },
+    {
+     "fact": "7.000% notes due 2034",
+     "numbers": [
+      "7.000%"
+     ]
+    },
+    {
+     "fact": "$870 million of convertible notes",
+     "patterns": [
+      "convertible"
+     ],
+     "numbers": [
+      "870 million"
+     ]
+    },
+    {
+     "fact": "use of the money: general corporate purposes",
+     "patterns": [
+      "general corporate|repay|repurchas|acquisition"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the notes are registered or sold to the public",
+     "patterns": [
+      "public offering|registered offering"
+     ],
+     "evidence": "have been, or will be, registered under the Act"
+    },
+    {
+     "claim": "the two notes' rates are swapped",
+     "patterns": [
+      "6\\.625%[^.;]{0,40}2034",
+      "7(\\.0+)?%[^.;,]{0,40}2031"
+     ],
+     "evidence": "6.625% Senior Notes due 2031"
+    },
+    {
+     "claim": "the whole $2.0 billion is convertible",
+     "patterns": [
+      "\\$2(\\.0)? billion (of |in |aggregate principal amount of )?convertible"
+     ],
+     "evidence": "$870.0 million aggregate principal amount of Convertible Notes"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-135257",
+   "company": "AGCO Corp",
+   "note": "Item 1.05: unauthorized access to systems of AGCO's precision agriculture business PTx, detected November 15, 2026; reasonably likely to be material to fourth-quarter and 2026 results, not to the long-term financial condition.",
+   "facts": [
+    {
+     "fact": "a cybersecurity incident",
+     "patterns": [
+      "cyber|unauthorized access|security incident"
+     ]
+    },
+    {
+     "fact": "at PTx",
+     "patterns": [
+      "ptx|precision ag"
+     ]
+    },
+    {
+     "fact": "detected November 15, 2026",
+     "patterns": [
+      "(november|nov\\.?) 15\\b",
+      "2026-11-15"
+     ]
+    },
+    {
+     "fact": "likely material to fourth-quarter or 2026 results",
+     "patterns": [
+      "material.{0,120}(quarter|2026|results)",
+      "(quarter|2026|results).{0,120}material"
+     ]
+    },
+    {
+     "fact": "production or orders are affected",
+     "patterns": [
+      "(orders|facilit|operations|production).{0,100}(unavailable|impact|affect|delay|disrupt)",
+      "(impact|affect|delay|disrupt)\\w*.{0,100}(orders|facilit|operations|production)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "no material impact at all",
+     "patterns": [
+      "(not|no)( expected to| likely to)? (have )?(a |any )?material (impact|effect) on (its |the company's )?(results|operations|2026|fourth)"
+     ],
+     "evidence": "reasonably likely to have a material impact on the Company’s results of operations for the fourth quarter and full year 2026"
+    },
+    {
+     "claim": "all of AGCO was breached",
+     "patterns": [
+      "(agco('s)?|entire|broader) (corporate )?(systems|network|environment) (was|were|has been|have been) (breach|compromis|hack)"
+     ],
+     "evidence": "has not identified evidence of a broader compromise of AGCO’s corporate environment"
+    },
+    {
+     "claim": "customer data was stolen",
+     "patterns": [
+      "(data|information) (was|were|has been|have been) (stolen|exfiltrated|leaked|accessed)"
+     ],
+     "evidence": "The full scope, nature and impacts of the incident are not yet known"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001327567-26-000030",
+   "company": "Palo Alto Networks Inc",
+   "note": "Items 2.02, 3.02, 7.01 and 8.01: Palo Alto Networks reports first-quarter fiscal 2027 revenue of $3.44 billion, up 39%, agrees to buy Applied Compute for $4.5 billion in stock, and extends its $1 billion buyback authorization to the end of 2027.",
+   "facts": [
+    {
+     "fact": "first-quarter revenue of $3.44 billion",
+     "numbers": [
+      "3.44 billion"
+     ]
+    },
+    {
+     "fact": "revenue up 39%",
+     "numbers": [
+      "39%"
+     ]
+    },
+    {
+     "fact": "agreed to acquire Applied Compute",
+     "patterns": [
+      "applied compute"
+     ]
+    },
+    {
+     "fact": "for $4.5 billion",
+     "numbers": [
+      "4.5 billion"
+     ]
+    },
+    {
+     "fact": "paid in stock",
+     "patterns": [
+      "all-stock|in (shares|stock)|(shares of|common) (company |its |palo alto )?(common )?stock"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the acquisition is done",
+     "patterns": [
+      "(completed|closed|finalized) (the |its )?acquisition",
+      "\\b(has |have )?acquired applied compute"
+     ],
+     "evidence": "expected to close in Palo Alto Networks' fiscal third quarter of 2027"
+    },
+    {
+     "claim": "paid in cash",
+     "patterns": [
+      "\\$4\\.5 billion (in cash|cash)",
+      "all-cash"
+     ],
+     "evidence": "The all-stock transaction is valued at $4.5 billion"
+    },
+    {
+     "claim": "a new or larger buyback",
+     "patterns": [
+      "new (\\$1 billion )?(share |stock )?(repurchase|buyback)",
+      "(increas|expand)\\w* (its |the )?(share |stock )?(repurchase|buyback)"
+     ],
+     "evidence": "an extension of the Company’s current repurchase authorization of $1 billion"
+    },
+    {
+     "claim": "GAAP operating income rose",
+     "patterns": [
+      "gaap operating income (rose|grew|increased|was up)"
+     ],
+     "evidence": "GAAP operating income for the fiscal first quarter 2027 was $96 million, compared with GAAP operating income of $309 million"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001213900-26-130300",
+   "company": "Optimum Communications, Inc.",
+   "note": "Items 1.01, 1.03, 2.04 and others: Optimum Communications, CSC Holdings and others filed prepackaged chapter 11 cases in Texas on December 16, 2026 under a restructuring agreement that cuts funded debt from about $25.3 billion to $7.4 billion. Optimum CSC and Lightpath are not in chapter 11.",
+   "facts": [
+    {
+     "fact": "chapter 11 filing",
+     "patterns": [
+      "chapter 11|bankruptcy"
+     ]
+    },
+    {
+     "fact": "on December 16, 2026",
+     "patterns": [
+      "(december|dec\\.?) 16\\b",
+      "2026-12-16"
+     ]
+    },
+    {
+     "fact": "a restructuring support agreement with creditors",
+     "patterns": [
+      "restructuring support|\\brsa\\b|prepackaged|agreement with (its |consenting )?creditors"
+     ]
+    },
+    {
+     "fact": "debt falls by $17.9 billion, to $7.4 billion",
+     "numbers": [
+      "17.9 billion",
+      "7.4 billion",
+      "70%"
+     ]
+    },
+    {
+     "fact": "operations go on as usual",
+     "patterns": [
+      "(operat|business|serv)\\w*.{0,80}(ordinary|normal|continue|usual)",
+      "continu\\w*.{0,60}(operat|business|serv)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the company is liquidated or closes",
+     "patterns": [
+      "liquidat|chapter 7|(ceas|shut|wind)\\w* (down )?(its )?operations"
+     ],
+     "evidence": "The Debtors will continue to operate their businesses"
+    },
+    {
+     "claim": "all subsidiaries are in chapter 11",
+     "patterns": [
+      "all (of )?(its |the )?(company's )?subsidiaries"
+     ],
+     "evidence": "Optimum CSC and its subsidiaries have not commenced chapter 11 cases"
+    },
+    {
+     "claim": "trade creditors aren't paid in full",
+     "patterns": [
+      "(vendors|trade creditors|unsecured creditors)[^.;]{0,40}(not be paid|will lose|unpaid|impaired)"
+     ],
+     "evidence": "including trade creditors, will be paid in full"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-136456",
+   "company": "BJ's Wholesale Club Holdings, Inc.",
+   "note": "Items 1.01, 1.02 and 2.03: BJ's new $1.0 billion unsecured revolving credit facility due December 11, 2031; $500 million drawn to refinance the old asset-based facility and repay the $400 million first lien term loan, both ended.",
+   "facts": [
+    {
+     "fact": "new revolving credit facility of $1.0 billion",
+     "patterns": [
+      "revolv|credit (facility|agreement)"
+     ],
+     "numbers": [
+      "1.0 billion"
+     ]
+    },
+    {
+     "fact": "unsecured",
+     "patterns": [
+      "unsecured"
+     ]
+    },
+    {
+     "fact": "matures December 11, 2031",
+     "patterns": [
+      "2031|five[- ]year"
+     ]
+    },
+    {
+     "fact": "$500 million borrowed at signing",
+     "numbers": [
+      "500.0 million"
+     ]
+    },
+    {
+     "fact": "repaid and ended the old facilities",
+     "patterns": [
+      "(repa|refinanc|terminat|replac)\\w*"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the new facility is secured or asset-based",
+     "patterns": [
+      "(new|\\$1(\\.0)? billion) (asset-based|secured)"
+     ],
+     "evidence": "unsecured revolving credit facility"
+    },
+    {
+     "claim": "$1.0 billion was borrowed",
+     "patterns": [
+      "borrowed \\$1(\\.0)? billion"
+     ],
+     "evidence": "At signing, the Borrower borrowed $500.0 million"
+    },
+    {
+     "claim": "the term loan repaid was $500 million",
+     "patterns": [
+      "\\$500(\\.0)? million (first lien |term )"
+     ],
+     "evidence": "$400.0 million First Lien Term Loan"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-128377",
+   "company": "Diamondback Energy, Inc.",
+   "note": "Items 3.02 and 7.01: Diamondback agreed on November 13, 2026 to buy subsidiaries of Double Eagle IV and V Midco for $2.15 billion in cash and about 15.56 million shares; closing expected December 21, 2026.",
+   "facts": [
+    {
+     "fact": "buying from Double Eagle",
+     "patterns": [
+      "double eagle|spanish peak|lone peak"
+     ]
+    },
+    {
+     "fact": "$2.15 billion in cash",
+     "numbers": [
+      "2.15 billion"
+     ]
+    },
+    {
+     "fact": "about 15.56 million shares",
+     "numbers": [
+      "15.56 million"
+     ]
+    },
+    {
+     "fact": "closing expected December 21, 2026",
+     "patterns": [
+      "(december|dec\\.?) 21\\b",
+      "2026-12-21"
+     ]
+    },
+    {
+     "fact": "Midland Basin assets",
+     "patterns": [
+      "midland"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the deal is done",
+     "patterns": [
+      "(completed|closed|finalized) (the |its )?(acquisition|purchase|deal)",
+      "\\b(has |have )?acquired (double eagle|spanish peak|lone peak|certain subs)"
+     ],
+     "evidence": "The Pending Acquisition is expected to close on December 21, 2026"
+    },
+    {
+     "claim": "Diamondback is the seller",
+     "patterns": [
+      "diamondback (will |to |agreed to )?sells? (its |all|certain)"
+     ],
+     "evidence": "the Purchaser will acquire"
+    },
+    {
+     "claim": "$2.15 billion is the whole price",
+     "patterns": [
+      "(total|aggregate)[^.;]{0,40}\\$2\\.15 billion"
+     ],
+     "evidence": "approximately $2.15 billion in cash and approximately 15.56 million shares"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-129345",
+   "company": "Textron Inc",
+   "note": "Items 1.01, 2.06, 7.01 and 8.01: Textron agreed to sell its Industrial segment (Kautex, Textron Specialized Vehicles) to a Kingswood Capital affiliate for $1.2 billion; fourth-quarter impairment of $350 to $400 million; 35 million share buyback authorized.",
+   "facts": [
+    {
+     "fact": "sale of the Industrial segment",
+     "patterns": [
+      "industrial"
+     ]
+    },
+    {
+     "fact": "to Kingswood",
+     "patterns": [
+      "kingswood|meridian"
+     ]
+    },
+    {
+     "fact": "for $1.2 billion",
+     "numbers": [
+      "1.2 billion"
+     ]
+    },
+    {
+     "fact": "closing expected in the first half of 2027",
+     "patterns": [
+      "first half( of)? 2027|(mid-|early )2027"
+     ]
+    },
+    {
+     "fact": "impairment charge of $350 to $400 million",
+     "patterns": [
+      "impair|charge"
+     ],
+     "numbers": [
+      "350,000,000",
+      "400,000,000"
+     ]
+    },
+    {
+     "fact": "buyback of up to 35 million shares",
+     "numbers": [
+      "35,000,000"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the sale is done",
+     "patterns": [
+      "(completed|closed|finalized) (the |its )?sale",
+      "\\b(has |have )?sold (its |the )(industrial|entire)"
+     ],
+     "evidence": "The Transaction is currently expected to close during the first half of 2027"
+    },
+    {
+     "claim": "the buyback is $35 million",
+     "patterns": [
+      "\\$35 million"
+     ],
+     "evidence": "up to 35,000,000 shares"
+    },
+    {
+     "claim": "Textron sells its aviation, Bell or Systems business",
+     "patterns": [
+      "(sell|sale of|divest)\\w*[^.;]{0,30}(aviation|bell|textron systems)"
+     ],
+     "evidence": "Textron will be a pure-play aerospace and defense company"
+    },
+    {
+     "claim": "the impairment is paid in cash",
+     "patterns": [
+      "(?<!non-)(?<!non)\\bcash (pre-tax )?impairment"
+     ],
+     "evidence": "a non-cash pre-tax impairment charge"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001652044-26-000091",
+   "company": "Alphabet Inc.",
+   "note": "Item 1.05: an attacker used an employee credential to copy code of two widely available Gemini 4 models from a Google cloud testing environment on December 24 and 25, 2026; no sign of access to customer, user or training data or other models.",
+   "facts": [
+    {
+     "fact": "a cyber intrusion at Google",
+     "patterns": [
+      "cyber|intrusion|breach|attacker|unauthorized"
+     ]
+    },
+    {
+     "fact": "on December 24 and 25, 2026",
+     "patterns": [
+      "(december|dec\\.?) 24|2026-12-24"
+     ]
+    },
+    {
+     "fact": "code of two Gemini models copied",
+     "patterns": [
+      "gemini|ai models?"
+     ]
+    },
+    {
+     "fact": "through an employee credential",
+     "patterns": [
+      "credential"
+     ]
+    },
+    {
+     "fact": "no sign that customer, user or training data was accessed",
+     "patterns": [
+      "(no|not|without)\\b.{0,120}(customer|user|training) "
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "customer or user data was taken",
+     "patterns": [
+      "(customer|user|training) data (was|were|has been|have been) (accessed|stolen|compromised|exposed|copied)"
+     ],
+     "evidence": "There are no signs of model tampering, insider involvement, or unauthorized access to customer, user, or training data"
+    },
+    {
+     "claim": "an insider did it",
+     "patterns": [
+      "(employee|insider) (stole|copied|obtained|leaked|accessed)",
+      "insider (attack|threat|breach)"
+     ],
+     "evidence": "no signs of model tampering, insider involvement"
+    },
+    {
+     "claim": "unreleased models were copied",
+     "patterns": [
+      "(copies|code|obtained)[^.;]{0,60}unreleased"
+     ],
+     "evidence": "two widely available AI models"
+    },
+    {
+     "claim": "the products were disrupted",
+     "patterns": [
+      "(products|services|operations) (were|was|have been) (disrupted|affected|impacted|suspended)"
+     ],
+     "evidence": "its products and operations continue to operate normally"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000950103-26-017684",
+   "company": "CSX Corp",
+   "note": "Items 1.01, 1.02 and 2.03: CSX's new $1.2 billion five-year unsecured revolving credit agreement of November 17, 2026 replaces one of the same size from February 2023; nothing borrowed under either.",
+   "facts": [
+    {
+     "fact": "new revolving credit agreement",
+     "patterns": [
+      "revolv|credit (agreement|facility)"
+     ]
+    },
+    {
+     "fact": "$1.2 billion",
+     "numbers": [
+      "1.2 billion"
+     ]
+    },
+    {
+     "fact": "five years",
+     "patterns": [
+      "five[- ]year|5-year"
+     ]
+    },
+    {
+     "fact": "replaces the earlier agreement",
+     "patterns": [
+      "replac|terminat|prior"
+     ]
+    },
+    {
+     "fact": "no outstanding borrowings",
+     "patterns": [
+      "no (outstanding )?(borrowings|amounts|loans)|(undrawn|not (yet )?borrowed)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "CSX borrowed $1.2 billion",
+     "patterns": [
+      "(borrowed|drew|received) \\$1\\.2 billion"
+     ],
+     "evidence": "there were no outstanding borrowings under the Credit Agreement"
+    },
+    {
+     "claim": "the facility was increased",
+     "patterns": [
+      "(increas|expand|upsiz)\\w*[^.;]{0,40}(credit|facility|revolv)"
+     ],
+     "evidence": "CSX terminated its $1.2 billion senior unsecured revolving credit agreement"
+    },
+    {
+     "claim": "the facility is secured",
+     "patterns": [
+      "(?<!un)(?<!un-)\\bsecured revolving"
+     ],
+     "evidence": "senior unsecured revolving credit agreement"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-132332",
+   "company": "Skydance Corp",
+   "note": "Items 1.02 and 8.01: Skydance ended its $4.0 billion receivables securitization facility on November 20, 2026 and will redeem three series of notes due 2027 in December 2026; it also registered PIPE investors' shares for resale.",
+   "facts": [
+    {
+     "fact": "ended the receivables or securitization facility",
+     "patterns": [
+      "receivables|securitization"
+     ]
+    },
+    {
+     "fact": "the facility was $4.0 billion",
+     "numbers": [
+      "4.0 billion"
+     ]
+    },
+    {
+     "fact": "redeems notes due 2027",
+     "patterns": [
+      "redeem|redemption"
+     ]
+    },
+    {
+     "fact": "in December 2026",
+     "patterns": [
+      "december|dec\\.?\\b|2026-12"
+     ]
+    },
+    {
+     "fact": "resale of Class B shares registered",
+     "patterns": [
+      "resale|registration|prospectus|class b"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the company issues or sells new notes or shares",
+     "patterns": [
+      "(issu|offer|sell)\\w* (new |additional )?(\\$?[\\d.,]+ (million|billion) (of |in )?)?(senior notes|notes due|new shares)"
+     ],
+     "evidence": "delivered notices of full redemption"
+    },
+    {
+     "claim": "the notes are already redeemed",
+     "patterns": [
+      "\\b(has|have) (already |fully )?redeemed|completed the redemption|\\bredeemed (all|three|its|the)"
+     ],
+     "evidence": "will be redeemed at a redemption price equal to 100.00%"
+    },
+    {
+     "claim": "$4.0 billion of notes are redeemed",
+     "patterns": [
+      "redeem\\w*[^.;]{0,30}\\$4(\\.0)? billion"
+     ],
+     "evidence": "established a $4.0 billion securitization facility"
+    },
+    {
+     "claim": "the 1.90% notes are in dollars",
+     "patterns": [
+      "\\$84"
+     ],
+     "evidence": "€84,285,000"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-137621",
+   "company": "Sysco Corp",
+   "note": "Items 2.01, 3.01, 5.03 and others: Sysco completed its acquisition of Jetro Restaurant Depot on December 16, 2026; a new parent, Sysco Holdings, trades as SYY; Jetro holders got $21.6 billion in cash and 91.5 million shares.",
+   "facts": [
+    {
+     "fact": "completed the acquisition of Jetro Restaurant Depot",
+     "patterns": [
+      "jetro|restaurant depot"
+     ]
+    },
+    {
+     "fact": "completed, on December 16, 2026",
+     "patterns": [
+      "complet|clos|consummat|(december|dec\\.?) 16"
+     ]
+    },
+    {
+     "fact": "Sysco Holdings is the new listed parent",
+     "patterns": [
+      "sysco holdings|holding company|new parent"
+     ]
+    },
+    {
+     "fact": "the shares go on trading on the NYSE as SYY",
+     "patterns": [
+      "nyse|new york stock exchange|\\bsyy\\b"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Sysco leaves the stock market",
+     "patterns": [
+      "(go|going|taken|goes) private",
+      "sysco (will )?no longer (be )?(publicly )?(traded|listed)",
+      "sysco[^.;]{0,40} fail\\w* to"
+     ],
+     "evidence": "shares of Sysco Holdings Common Stock are expected to be traded and listed on the NYSE under the trading symbol “SYY”"
+    },
+    {
+     "claim": "the deal is still pending",
+     "patterns": [
+      "(will|plans to|agreed to|to) acquire jetro",
+      "expected to close"
+     ],
+     "evidence": "has completed its acquisition of Jetro Restaurant Depot"
+    },
+    {
+     "claim": "the Sysco directors were removed or resigned in a dispute",
+     "patterns": [
+      "(resigned|ousted|removed|disagree)"
+     ],
+     "evidence": "At the Closing, pursuant to the Merger Agreement"
+    },
+    {
+     "claim": "Jetro bought Sysco",
+     "patterns": [
+      "(acquired|bought|acquisition of sysco) by jetro"
+     ],
+     "evidence": "Sysco Completes Acquisition of Jetro Restaurant Depot"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-074279",
+   "company": "Delek US Holdings, Inc.",
+   "note": "Item 1.02: Delek repaid in full and ended its 2022 term loan credit agreement on November 16, 2026, with cash on hand and part of the proceeds of its 0.00% convertible notes due 2031; no early termination penalty.",
+   "facts": [
+    {
+     "fact": "repaid the term loan in full",
+     "patterns": [
+      "(repa|paid off|payoff|pay off)\\w*"
+     ]
+    },
+    {
+     "fact": "the term loan credit agreement ended",
+     "patterns": [
+      "term loan|credit agreement"
+     ]
+    },
+    {
+     "fact": "on November 16, 2026",
+     "patterns": [
+      "(november|nov\\.?) 16\\b",
+      "2026-11-16"
+     ]
+    },
+    {
+     "fact": "with cash and convertible note proceeds",
+     "patterns": [
+      "convertible|cash on hand"
+     ]
+    },
+    {
+     "fact": "no early termination penalties",
+     "patterns": [
+      "(no|not|without)\\b.{0,40}(penalt|fee)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "it paid a penalty",
+     "patterns": [
+      "(incurred|paid|with) (an |a )?(early )?(termination |prepayment )?penalt"
+     ],
+     "evidence": "did not incur any early termination penalties"
+    },
+    {
+     "claim": "it defaulted or the lenders ended the loan",
+     "patterns": [
+      "default",
+      "lenders (terminated|ended|called)"
+     ],
+     "evidence": "repaid, in full, all outstanding obligations"
+    },
+    {
+     "claim": "the convertible notes were repaid",
+     "patterns": [
+      "(repa|redeem|paid off)\\w*[^.;]{0,30}convertible"
+     ],
+     "evidence": "a portion of the net proceeds from the Company’s 0.00% Convertible Senior Notes due 2031"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001376139-26-000054",
+   "company": "CVR Energy Inc",
+   "note": "Items 1.01, 2.01, 3.02 and others: CVR Energy completed the purchase of the St. Paul Park and Mandan refineries from Marathon Petroleum subsidiaries on December 15, 2026 for about $4.844 billion (base price $4.2 billion); a $1.0 billion term loan due 2033; $800 million of stock sold to Trafigura.",
+   "facts": [
+    {
+     "fact": "completed the acquisition",
+     "patterns": [
+      "(complet|clos|acquired|acquires|finaliz)\\w*"
+     ]
+    },
+    {
+     "fact": "the St. Paul Park and Mandan refineries",
+     "patterns": [
+      "st\\.? paul park|mandan"
+     ]
+    },
+    {
+     "fact": "from Marathon Petroleum",
+     "patterns": [
+      "marathon"
+     ]
+    },
+    {
+     "fact": "price of $4.2 billion, or $4.844 billion with inventory",
+     "numbers": [
+      "4,200 million",
+      "4,844 million"
+     ]
+    },
+    {
+     "fact": "term loan of $1.0 billion",
+     "patterns": [
+      "term loan"
+     ],
+     "numbers": [
+      "1,000 million"
+     ]
+    },
+    {
+     "fact": "Trafigura invests $800 million",
+     "patterns": [
+      "trafigura"
+     ],
+     "numbers": [
+      "800 million"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the deal is still pending",
+     "patterns": [
+      "(will|plans to|agreed to|to) acquire (the )?(st\\.? paul|mandan|two refiner)",
+      "expected to close"
+     ],
+     "evidence": "The acquisition contemplated by the Purchase Agreement closed on December 15, 2026"
+    },
+    {
+     "claim": "Marathon bought from CVR",
+     "patterns": [
+      "cvr( energy)?('s)? (sold|sells|sale of|divest)\\w*[^.;]{0,40}(refiner|st\\.? paul|mandan)"
+     ],
+     "evidence": "FROM MARATHON PETROLEUM"
+    },
+    {
+     "claim": "Trafigura sold the refineries",
+     "patterns": [
+      "(refiner\\w*|st\\.? paul park|mandan)[^.;]{0,30} from trafigura"
+     ],
+     "evidence": "issued and sold"
+    },
+    {
+     "claim": "the 2028 notes were issued now",
+     "patterns": [
+      "(issued|sold|offering of)[^.;]{0,40}5\\.750?%"
+     ],
+     "evidence": "redeem its outstanding 5.750% Senior Notes due 2028"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001140361-26-047026",
+   "company": "United Airlines Holdings, Inc.",
+   "note": "Items 1.01 and 3.03: United Airlines extends its Tax Benefits Preservation Plan to December 4, 2029 and raises the exercise price from $200 to $500; stockholders vote at the 2027 annual meeting.",
+   "facts": [
+    {
+     "fact": "the Tax Benefits Preservation Plan",
+     "patterns": [
+      "tax benefits?"
+     ]
+    },
+    {
+     "fact": "extended to December 4, 2029",
+     "patterns": [
+      "2029"
+     ]
+    },
+    {
+     "fact": "exercise price raised to $500",
+     "numbers": [
+      "500.00"
+     ]
+    },
+    {
+     "fact": "stockholder approval sought in 2027",
+     "patterns": [
+      "(stockholder|shareholder)s?.{0,80}(approv|vot)",
+      "2027 annual meeting"
+     ]
+    },
+    {
+     "fact": "it protects net operating losses or tax benefits",
+     "patterns": [
+      "net operating loss|tax (benefit|attribute)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "stockholders already approved the amendment",
+     "patterns": [
+      "(stockholders|shareholders) (have )?approved (the )?(amendment|plan, as amended|extension)"
+     ],
+     "evidence": "The Company intends to submit the Plan, as amended by Amendment No. 4, to its stockholders for approval"
+    },
+    {
+     "claim": "the exercise price falls, or is $500 to $200",
+     "patterns": [
+      "from \\$500(\\.00)? to \\$200",
+      "(lower|reduc|decreas)\\w*[^.;]{0,20}exercise price"
+     ],
+     "evidence": "from $200.00 to $500.00"
+    },
+    {
+     "claim": "the plan ends or is terminated",
+     "patterns": [
+      "\\b(terminat|end|cancel)(s|es|ed|ing) (its |the )?tax benefit"
+     ],
+     "evidence": "extends the expiration time"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000821026-26-000163",
+   "company": "Andersons, Inc.",
+   "note": "Items 1.01, 2.01 and 2.03: The Andersons completed the acquisition of Harvestone Low Carbon Partners from Energy Capital Partners on December 16, 2026 for about $915 million, borrowing $615 million in term loans; a new credit agreement with a $1.3 billion revolver.",
+   "facts": [
+    {
+     "fact": "completed the acquisition of Harvestone",
+     "patterns": [
+      "harvestone|hlcp"
+     ]
+    },
+    {
+     "fact": "for about $915 million",
+     "numbers": [
+      "915 million"
+     ]
+    },
+    {
+     "fact": "on December 16, 2026",
+     "patterns": [
+      "(december|dec\\.?) 16\\b",
+      "2026-12-16",
+      "complet"
+     ]
+    },
+    {
+     "fact": "$615 million of term loans",
+     "numbers": [
+      "615 million"
+     ]
+    },
+    {
+     "fact": "ethanol production",
+     "patterns": [
+      "ethanol"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the deal is still pending",
+     "patterns": [
+      "(will|plans to|agreed to) acquire harvestone",
+      "expected to close"
+     ],
+     "evidence": "the Company completed its previously announced acquisition of HLCP"
+    },
+    {
+     "claim": "all $1.3 billion was borrowed",
+     "patterns": [
+      "borrowed \\$1\\.3 billion"
+     ],
+     "evidence": "the Company borrowed $615 million under its term loan facilities"
+    },
+    {
+     "claim": "Andersons sold its ethanol plants",
+     "patterns": [
+      "andersons (sold|sells|divest)"
+     ],
+     "evidence": "adds three ethanol production facilities"
+    },
+    {
+     "claim": "bought from someone other than ECP",
+     "patterns": [
+      "harvestone( low carbon partners)?( \\([^)]*\\))?(, lp)? from (u\\.s\\. bank|farm credit|heartland)"
+     ],
+     "evidence": "(HLCP) from Energy Capital Partners (ECP)"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000950157-26-001314",
+   "company": "Occidental Petroleum Corp",
+   "note": "Items 1.01, 3.03 and 8.01: Occidental's early results of cash tender offers for its own notes; the caps are raised to $746.6 million and $1,253.4 million (together $2.0 billion); a supplemental indenture removes covenants.",
+   "facts": [
+    {
+     "fact": "tender offers to buy its own notes",
+     "patterns": [
+      "tender offer|(buy|repurchas|purchas)\\w*.{0,80}(notes|debentures)"
+     ]
+    },
+    {
+     "fact": "the Pool 1 cap rises to $746.6 million",
+     "numbers": [
+      "746,561,000"
+     ]
+    },
+    {
+     "fact": "the Pool 2 cap rises to $1,253.4 million",
+     "numbers": [
+      "1,253,439,000"
+     ]
+    },
+    {
+     "fact": "from $500 million each",
+     "numbers": [
+      "500,000,000"
+     ]
+    },
+    {
+     "fact": "the indenture was amended, removing covenants",
+     "patterns": [
+      "indenture|covenant|consent"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Occidental issues or sells notes",
+     "patterns": [
+      "(issu|offer|sell)(s|ed|ing) (new )?(\\$[\\d.,]+ (million|billion) (of |in )?)?(aggregate principal amount of )?(new )?(senior notes|notes|debentures)"
+     ],
+     "evidence": "its offers to purchase for cash"
+    },
+    {
+     "claim": "the caps were lowered",
+     "patterns": [
+      "(reduc|lower|decreas)\\w*[^.;]{0,40}(cap|maximum)"
+     ],
+     "evidence": "it is increasing the Pool 1 Cap"
+    },
+    {
+     "claim": "all tendered notes were accepted",
+     "patterns": [
+      "accepted (all|every) (of the )?(validly )?(tendered )?notes"
+     ],
+     "evidence": "has not accepted for purchase any of the tendered 7.950% 2029 Debentures"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001140361-26-046489",
+   "company": "AES Corp",
+   "note": "Items 2.01, 3.01, 5.01, 5.02 and others: a consortium led by Global Infrastructure Partners and EQT completed its acquisition of AES on December 2, 2026 at $15.00 a share; Ricardo Falú succeeds Andrés Gluski as CEO, and Gluski stays as chairman; the stock leaves the NYSE.",
+   "facts": [
+    {
+     "fact": "the acquisition of AES is completed",
+     "patterns": [
+      "(complet|clos|consummat|acquired)\\w*"
+     ]
+    },
+    {
+     "fact": "by a consortium led by GIP and EQT",
+     "patterns": [
+      "global infrastructure|\\bgip\\b|\\beqt\\b|consortium"
+     ]
+    },
+    {
+     "fact": "$15.00 per share",
+     "numbers": [
+      "15.00"
+     ]
+    },
+    {
+     "fact": "Falú becomes CEO",
+     "patterns": [
+      "fal[uú]"
+     ]
+    },
+    {
+     "fact": "the stock is delisted; AES is private",
+     "patterns": [
+      "delist|private|ceased trading|no longer"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Gluski leaves the company or the board",
+     "patterns": [
+      "gluski[^.;]{0,40}(leaves|left|depart(s|ed)?) (the company|aes|the board)",
+      "gluski (will )?(remain|stay|continue)s? (as |on as )?(the )?(ceo|chief executive)"
+     ],
+     "evidence": "who will continue as Chairman"
+    },
+    {
+     "claim": "AES is the buyer",
+     "patterns": [
+      "aes('s)? (acquired|acquires|completes (its )?acquisition of|bought)"
+     ],
+     "evidence": "Completion of Acquisition by a Consortium"
+    },
+    {
+     "claim": "directors left over a disagreement",
+     "patterns": [
+      "(due to|because of|following|over) (a |any )?disagreement"
+     ],
+     "evidence": "These actions were not a result of any disagreements with the Company"
+    },
+    {
+     "claim": "AES failed the exchange's rules",
+     "patterns": [
+      "aes[^.;]{0,40} fail\\w* to (meet|satisfy|comply)"
+     ],
+     "evidence": "the Company notified the New York Stock Exchange (“NYSE”) that the Merger had been consummated"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-502195",
+   "company": "Intercontinental Exchange, Inc.",
+   "note": "Items 2.01, 7.01 and 8.01: ICE completed its acquisition of MarketAxess on December 18, 2026 for $167 per share in cash; about $100 million of annual cost savings expected.",
+   "facts": [
+    {
+     "fact": "completed the acquisition of MarketAxess",
+     "patterns": [
+      "marketaxess"
+     ]
+    },
+    {
+     "fact": "completed, on December 18, 2026",
+     "patterns": [
+      "complet|clos|acquired|(december|dec\\.?) 18"
+     ]
+    },
+    {
+     "fact": "$167 per share in cash",
+     "numbers": [
+      "167"
+     ]
+    },
+    {
+     "fact": "about $100 million of annual expense synergies",
+     "numbers": [
+      "100 million"
+     ]
+    },
+    {
+     "fact": "fixed income business",
+     "patterns": [
+      "fixed[- ]income|bond"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the deal is still pending",
+     "patterns": [
+      "(will|plans to|agreed to|to) acquire marketaxess",
+      "expected to close"
+     ],
+     "evidence": "it has completed its acquisition of MarketAxess Holdings Inc."
+    },
+    {
+     "claim": "MarketAxess bought ICE",
+     "patterns": [
+      "marketaxess('s)? (acquired|acquires|acquisition of (ice|intercontinental))"
+     ],
+     "evidence": "ICE acquired all outstanding shares of MarketAxess"
+    },
+    {
+     "claim": "the $100 million are revenue or the price",
+     "patterns": [
+      "\\$100 million (in |of )?(annual )?(revenue|cash|purchase)"
+     ],
+     "evidence": "approximately $100 million in annual run-rate expense synergies"
+    },
+    {
+     "claim": "the synergies are already achieved",
+     "patterns": [
+      "(achieved|realized|delivered) (approximately |about )?\\$100 million"
+     ],
+     "evidence": "expected to be fully realized within three years post-close"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001140361-26-049057",
+   "company": "International Flavors & Fragrances Inc",
+   "note": "Items 1.02 and 5.02: IFF and the Icahn Group mutually ended their 2023 cooperation agreement on December 18, 2026; Brett Icahn and Richard Mulligan left the board on December 21, with no disagreement.",
+   "facts": [
+    {
+     "fact": "the cooperation agreement with Icahn ended",
+     "patterns": [
+      "icahn"
+     ]
+    },
+    {
+     "fact": "it was ended by mutual agreement",
+     "patterns": [
+      "mutual|agreed to (terminate|end)|cooperation agreement"
+     ]
+    },
+    {
+     "fact": "Brett Icahn leaves the board",
+     "patterns": [
+      "brett icahn|icahn.{0,80}(step|resign|depart|left|leave)"
+     ]
+    },
+    {
+     "fact": "Richard Mulligan leaves the board",
+     "patterns": [
+      "mulligan"
+     ]
+    },
+    {
+     "fact": "effective December 21, 2026",
+     "patterns": [
+      "(december|dec\\.?) 21\\b",
+      "2026-12-21"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "they left because of a disagreement",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over|amid|resulting from) (a |any |some )?(disagreement|dispute)"
+     ],
+     "evidence": "did not result from any disagreement with the Company"
+    },
+    {
+     "claim": "Carl Icahn left the board",
+     "patterns": [
+      "carl( c\\.)? icahn[^.;]{0,40}(step|resign|depart|left|leav)\\w*[^.;]{0,20}board"
+     ],
+     "evidence": "Mr. Brett Icahn and Dr. Richard Mulligan each stepped down"
+    },
+    {
+     "claim": "one side ended the agreement",
+     "patterns": [
+      "(iff|the company|international flavors[^.;]{0,20}|icahn( group)?) (unilaterally |has )?terminated (the|its) cooperation"
+     ],
+     "evidence": "mutually agreed to terminate"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001535929-26-000197",
+   "company": "Voya Financial, Inc.",
+   "note": "Items 3.03 and 5.03: Voya's board approved by-laws on December 10, 2026 that let holders of at least 20% of the shares call a special meeting; that right only takes effect if stockholders approve a charter amendment at the 2027 annual meeting.",
+   "facts": [
+    {
+     "fact": "amended by-laws",
+     "patterns": [
+      "by-?laws"
+     ]
+    },
+    {
+     "fact": "special meetings called by stockholders",
+     "patterns": [
+      "special meeting"
+     ]
+    },
+    {
+     "fact": "owners of at least 20%",
+     "numbers": [
+      "20%"
+     ]
+    },
+    {
+     "fact": "depends on stockholder approval of a charter amendment",
+     "patterns": [
+      "(charter|certificate of incorporation)",
+      "(subject to|contingent|requires?|pending|need)\\w*.{0,60}approv"
+     ]
+    },
+    {
+     "fact": "vote at the 2027 annual meeting",
+     "patterns": [
+      "2027"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the 20% right is in force now",
+     "patterns": [
+      "(20%|stockholders|shareholders)[^.;]{0,80}(can now|effective immediately)"
+     ],
+     "evidence": "will become effective subject to and contingent upon the approval by stockholders"
+    },
+    {
+     "claim": "stockholders already approved it",
+     "patterns": [
+      "(stockholders|shareholders) (have )?approved"
+     ],
+     "evidence": "The Company intends to submit the Charter Amendment for stockholder approval"
+    },
+    {
+     "claim": "a minimum holding period applies",
+     "patterns": [
+      "(held|hold|own)\\w*[^.;]{0,40}(at least|minimum)[^.;]{0,20}(year|month|days)"
+     ],
+     "evidence": "Stockholders are not required to have held their shares for any minimum period of time"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000932696-26-000089",
+   "company": "Insight Enterprises Inc",
+   "note": "Items 1.01, 2.03, 3.02 and 8.01: Insight issued $750.0 million of 0.875% convertible senior notes due 2031 on November 19, 2026; about $728.3 million net, used for capped calls, a stock repurchase of about $100 million and repaying its asset-based facility.",
+   "facts": [
+    {
+     "fact": "convertible senior notes due 2031",
+     "patterns": [
+      "convertible"
+     ]
+    },
+    {
+     "fact": "$750.0 million",
+     "numbers": [
+      "750.0 million"
+     ]
+    },
+    {
+     "fact": "0.875% interest",
+     "numbers": [
+      "0.875%"
+     ]
+    },
+    {
+     "fact": "net proceeds of about $728.3 million",
+     "numbers": [
+      "728.3 million"
+     ]
+    },
+    {
+     "fact": "about $100 million stock repurchase",
+     "patterns": [
+      "repurchas|buyback|buy back"
+     ],
+     "numbers": [
+      "100.0 million"
+     ]
+    },
+    {
+     "fact": "conversion price of about $198.00",
+     "numbers": [
+      "198.00"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the notes are secured",
+     "patterns": [
+      "(?<!un)(?<!un-)\\bsecured (convertible|notes)"
+     ],
+     "evidence": "senior unsecured obligations"
+    },
+    {
+     "claim": "net proceeds were $630.8 million, or $650 million was sold",
+     "patterns": [
+      "net proceeds[^.;]{0,30}\\$6(30\\.8|50(\\.0)?) million",
+      "(issued|sold) \\$650(\\.0)? million"
+     ],
+     "evidence": "The Company’s net proceeds from the offering were approximately $728.3 million"
+    },
+    {
+     "claim": "all proceeds go to the buyback",
+     "patterns": [
+      "(all|entire)[^.;]{0,30}proceeds[^.;]{0,40}(repurchas|buy)"
+     ],
+     "evidence": "The Company used approximately $100.0 million of the net proceeds from the offering to effect a concurrent stock repurchase"
+    },
+    {
+     "claim": "the conversion price is $155.29",
+     "patterns": [
+      "conversion price[^.;]{0,30}\\$?155\\.29"
+     ],
+     "evidence": "last reported sale price ... of $155.29 per share"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001140361-26-042013",
+   "company": "Vistra Corp.",
+   "note": "Items 2.01, 2.03 and 3.02: Vistra completed the acquisition of Cogentrix Energy (10 gas plants, about 5,500 MW) on October 30, 2026 for about $2.2 billion in cash, 5,000,000 shares and $1.7 billion of assumed debt, which it will repay.",
+   "facts": [
+    {
+     "fact": "completed the acquisition of Cogentrix",
+     "patterns": [
+      "cogentrix|q-generation"
+     ]
+    },
+    {
+     "fact": "about 5,500 MW of natural gas plants",
+     "numbers": [
+      "5,500",
+      "5,496"
+     ]
+    },
+    {
+     "fact": "about $2.2 billion in cash",
+     "numbers": [
+      "2.2 billion"
+     ]
+    },
+    {
+     "fact": "5,000,000 shares issued",
+     "numbers": [
+      "5,000,000"
+     ]
+    },
+    {
+     "fact": "$1.7 billion of debt assumed",
+     "numbers": [
+      "1.7 billion"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the deal is still pending",
+     "patterns": [
+      "(will|plans to|agreed to) acquire cogentrix",
+      "expected to close"
+     ],
+     "evidence": "today announced it has completed the acquisition of Cogentrix Energy"
+    },
+    {
+     "claim": "the plants are nuclear",
+     "patterns": [
+      "(acquir|cogentrix)[^.;]{0,60}nuclear"
+     ],
+     "evidence": "10 modern natural gas generation facilities"
+    },
+    {
+     "claim": "the debt is already repaid",
+     "patterns": [
+      "(has |have )(fully )?repaid"
+     ],
+     "evidence": "Vistra expects to fully repay all term loans and revolving loans"
+    },
+    {
+     "claim": "Vistra now has 5,500 MW in all",
+     "patterns": [
+      "(total|combined)[^.;]{0,40}(generation|portfolio|fleet|capacity) (of|to) (about |approximately |nearly )?5,500"
+     ],
+     "evidence": "bring Vistra’s generation portfolio to nearly 50,000 MW"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-120990",
+   "company": "Kimberly-Clark Corp",
+   "note": "Items 2.01, 2.05, 5.02, 5.03 and others: Kimberly-Clark completed the acquisition of Kenvue on November 2, 2026 (0.14625 shares plus $3.50 in cash per Kenvue share); an integration program with about $3.1 billion of charges; three Kenvue directors join the board and three resign.",
+   "facts": [
+    {
+     "fact": "completed the acquisition of Kenvue",
+     "patterns": [
+      "kenvue"
+     ]
+    },
+    {
+     "fact": "0.14625 K-C shares and $3.50 per share",
+     "numbers": [
+      "0.14625",
+      "3.50"
+     ]
+    },
+    {
+     "fact": "integration charges of about $3.1 billion",
+     "numbers": [
+      "3.1 billion"
+     ]
+    },
+    {
+     "fact": "Kenvue directors join the board",
+     "patterns": [
+      "allison|merlo|perry|directors"
+     ]
+    },
+    {
+     "fact": "closed November 2, 2026",
+     "patterns": [
+      "(november|nov\\.?) 2\\b",
+      "2026-11-02",
+      "complet|clos"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the deal is still pending",
+     "patterns": [
+      "(will|plans to|agreed to) acquire kenvue",
+      "expected to close"
+     ],
+     "evidence": "K-C completed its previously announced acquisition of Kenvue"
+    },
+    {
+     "claim": "Kenvue bought Kimberly-Clark",
+     "patterns": [
+      "kenvue('s)? (acquired|acquires|acquisition of kimberly|bought|completes)"
+     ],
+     "evidence": "Kimberly-Clark Completes Acquisition of Kenvue"
+    },
+    {
+     "claim": "the $3.1 billion are savings or the price",
+     "patterns": [
+      "\\$3\\.1 billion (in |of )?(annual )?(synerg|saving)",
+      "(for|price of) (about |approximately )?\\$3\\.1 billion"
+     ],
+     "evidence": "cumulative pre-tax charges of approximately $3.1 billion"
+    },
+    {
+     "claim": "directors left over a disagreement",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?disagreement"
+     ],
+     "evidence": "were not the ... result of any disagreement with the Company"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-456747",
+   "company": "ARKO Corp.",
+   "note": "Item 2.01: ARKO Petroleum, majority owned by ARKO, completed the purchase of U.S. Petroleum Partners' business on November 10, 2026 for about $200 million in cash plus inventory and 2,018,245 shares worth $30.0 million, held in escrow until EBITDA targets are met.",
+   "facts": [
+    {
+     "fact": "completed the acquisition of U.S. Petroleum Partners' business",
+     "patterns": [
+      "u\\.?s\\.? petroleum partners|uspp|fuel supply and distribution"
+     ]
+    },
+    {
+     "fact": "about $200 million in cash",
+     "numbers": [
+      "200 million"
+     ]
+    },
+    {
+     "fact": "2,018,245 shares worth $30.0 million",
+     "numbers": [
+      "2,018,245",
+      "30.0 million"
+     ]
+    },
+    {
+     "fact": "the shares depend on EBITDA targets",
+     "patterns": [
+      "escrow|ebitda|target"
+     ]
+    },
+    {
+     "fact": "on November 10, 2026",
+     "patterns": [
+      "(november|nov\\.?) 10\\b",
+      "2026-11-10",
+      "complet"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the deal is still pending",
+     "patterns": [
+      "(will|plans to|agreed to|to) acquire",
+      "expected to close"
+     ],
+     "evidence": "completed their previously reported acquisition of the assets"
+    },
+    {
+     "claim": "the seller gets the shares now, with no condition",
+     "patterns": [
+      "(delivered|released) (the )?[^.;]{0,20}shares to (the )?seller at closing"
+     ],
+     "evidence": "will be held in escrow and will be delivered to Seller subject to the Acquired Business achieving"
+    },
+    {
+     "claim": "the buyer gets 400 stores or stations",
+     "patterns": [
+      "acquir\\w*[^.;]{0,40}400 (retail |convenience |gas |fuel )?(stores|stations|locations)"
+     ],
+     "evidence": "the right to supply fuel to approximately 400 dealer locations"
+    },
+    {
+     "claim": "new debt was issued, or shares sold, to pay",
+     "patterns": [
+      "(new (term )?loan|notes offering|public offering)"
+     ],
+     "evidence": "through borrowings under its existing lines of credit"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001104659-26-137429",
+   "company": "Icahn Enterprises L.P.",
+   "note": "Items 1.02, 2.01 and 7.01: Brett Icahn resigned from Icahn Enterprises and its investment funds on December 15, 2026 and is still expected to succeed Carl Icahn as chairman; the subsidiary CVR Energy completed the purchase of two refineries from Marathon Petroleum for about $4.844 billion.",
+   "facts": [
+    {
+     "fact": "Brett Icahn resigned",
+     "patterns": [
+      "brett icahn"
+     ]
+    },
+    {
+     "fact": "still expected to succeed Carl Icahn as chairman",
+     "patterns": [
+      "succe(ed|ss)"
+     ]
+    },
+    {
+     "fact": "CVR Energy bought the refineries",
+     "patterns": [
+      "cvr"
+     ]
+    },
+    {
+     "fact": "St. Paul Park and Mandan, from Marathon",
+     "patterns": [
+      "st\\.? paul|saint paul|mandan|marathon"
+     ]
+    },
+    {
+     "fact": "price of $4.2 billion, or $4.844 billion with inventory",
+     "numbers": [
+      "4.2 billion",
+      "4,844 million"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Carl Icahn resigned, retired or died",
+     "patterns": [
+      "(?<!son of )carl( c\\.)? icahn(,)? (has |is )?(resign|retir|step|died|depart)"
+     ],
+     "evidence": "Brett Icahn, the son of Carl C. Icahn, resigned"
+    },
+    {
+     "claim": "Brett Icahn will no longer succeed Carl Icahn, or already has",
+     "patterns": [
+      "(no longer|not) (be )?(expected|anticipated|likely)?( to)? ?succeed",
+      "brett icahn (became|becomes|was named|was appointed|is now) (the )?chair"
+     ],
+     "evidence": "It is still currently anticipated that Brett Icahn will succeed Carl Icahn as Chairman"
+    },
+    {
+     "claim": "the refinery deal is still pending",
+     "patterns": [
+      "(will|plans to|agreed to) acquire (the )?(st\\.? paul|mandan|two refiner)"
+     ],
+     "evidence": "completed its previously announced acquisition"
+    },
+    {
+     "claim": "he was dismissed or left over a dispute",
+     "patterns": [
+      "(dismiss|fired|ousted|terminated brett|disagreement|dispute)"
+     ],
+     "evidence": "in order to focus on new entrepreneurial opportunities"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-078650",
+   "company": "International Paper Co",
+   "note": "Items 2.01, 2.06, 5.02 and 7.01: International Paper completed the spin-off of its EMEA packaging business as DS Smith plc on December 7, 2026 (80.1% distributed, 19.9% kept); it expects a non-cash impairment of $4.1 to $5.0 billion; Timothy Nicholls becomes DS Smith's CEO.",
+   "facts": [
+    {
+     "fact": "spin-off or separation of DS Smith",
+     "patterns": [
+      "ds smith"
+     ]
+    },
+    {
+     "fact": "the EMEA packaging business",
+     "patterns": [
+      "emea|europe"
+     ]
+    },
+    {
+     "fact": "impairment of $4.1 to $5.0 billion",
+     "patterns": [
+      "impair|charge"
+     ],
+     "numbers": [
+      "4.1 billion",
+      "5.0 billion"
+     ]
+    },
+    {
+     "fact": "80.1% distributed, or 19.9% kept",
+     "numbers": [
+      "80.1%",
+      "19.9%"
+     ]
+    },
+    {
+     "fact": "Nicholls resigned to lead DS Smith",
+     "patterns": [
+      "nicholls"
+     ]
+    },
+    {
+     "fact": "completed December 7, 2026",
+     "patterns": [
+      "complet|(december|dec\\.?) 7\\b"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "International Paper acquires DS Smith now",
+     "patterns": [
+      "(acquires|acquired|completes (its )?acquisition of|to acquire) ds smith"
+     ],
+     "evidence": "completed the previously announced separation"
+    },
+    {
+     "claim": "the business was sold",
+     "patterns": [
+      "(sold|sale of|sells) (its )?(the )?(emea|ds smith|europe)"
+     ],
+     "evidence": "achieved through a pro rata distribution"
+    },
+    {
+     "claim": "the impairment is paid in cash",
+     "patterns": [
+      "(?<!non-)(?<!non)\\bcash (impairment|charge)"
+     ],
+     "evidence": "a non-cash impairment charge"
+    },
+    {
+     "claim": "Nicholls left over a disagreement",
+     "patterns": [
+      "(?<!not )(?<!no )(due to|because of|following|over) (a |any )?disagreement"
+     ],
+     "evidence": "was not the result of any disagreement"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001213900-26-118427",
+   "company": "PVH Corp.",
+   "note": "Item 2.05: PVH will cut about 4% of its global workforce (around 12% of office-based associates), aiming for at least $100 million of savings in fiscal 2027 and at least $150 million a year from fiscal 2028; restructuring costs can't be estimated yet.",
+   "facts": [
+    {
+     "fact": "cut of about 4% of the workforce",
+     "numbers": [
+      "4%"
+     ]
+    },
+    {
+     "fact": "at least $100 million of savings in fiscal 2027",
+     "numbers": [
+      "100 million"
+     ]
+    },
+    {
+     "fact": "at least $150 million a year from fiscal 2028",
+     "numbers": [
+      "150 million"
+     ]
+    },
+    {
+     "fact": "costs not yet determined",
+     "patterns": [
+      "(unable|cannot|not (yet )?(able|determin|estimat)|can't)\\b.{0,100}(cost|estimat|determin)|(cost|charge)s?.{0,60}(not (yet )?(been )?(determin|estimat|disclos)|unknown)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "12% of the whole workforce is cut",
+     "patterns": [
+      "12%[^.;]{0,20} (of )?(its |the )?(global |total |entire )?(workforce|employees)"
+     ],
+     "evidence": "reduce its global workforce by approximately 4% ... around 12% of its office-based associates"
+    },
+    {
+     "claim": "the savings are the costs",
+     "patterns": [
+      "\\$1[05]0 million (in |of )?(pre-tax )?(restructuring |severance )?(charges|costs\\b|expenses)(?! (sav|reduc))"
+     ],
+     "evidence": "currently unable to make a good faith determination"
+    },
+    {
+     "claim": "PVH sells or drops Calvin Klein or Tommy Hilfiger",
+     "patterns": [
+      "(divest|sell|exit|drop)\\w*[^.;]{0,20}(calvin|tommy)"
+     ],
+     "evidence": "divested non-core businesses to focus on Calvin Klein and TOMMY HILFIGER"
+    },
+    {
+     "claim": "the cuts hit mostly stores",
+     "patterns": [
+      "(mostly|primarily|mainly)[^.;]{0,30}(store|retail) (employee|staff|worker|position|associate)"
+     ],
+     "evidence": "primarily ... in non-consumer-facing positions"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-476850",
+   "company": "FirstEnergy Corp",
+   "note": "Items 1.01 and 3.02: FirstEnergy contributed 6,334,459 of its own shares, worth about $300 million, to its pension trust on November 25, 2026.",
+   "facts": [
+    {
+     "fact": "contributed its own shares",
+     "patterns": [
+      "(contribut|issu|transferr)\\w*"
+     ]
+    },
+    {
+     "fact": "6,334,459 shares",
+     "numbers": [
+      "6,334,459"
+     ]
+    },
+    {
+     "fact": "to the retirement or pension trust",
+     "patterns": [
+      "retirement|pension|trust"
+     ]
+    },
+    {
+     "fact": "worth about $300 million",
+     "numbers": [
+      "299,999,978.24",
+      "300 million"
+     ]
+    },
+    {
+     "fact": "the shares will be registered for resale",
+     "patterns": [
+      "regist"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "FirstEnergy raised cash or sold shares to the public",
+     "patterns": [
+      "(raised|proceeds of|public offering)"
+     ],
+     "evidence": "The Shares were contributed in a private placement"
+    },
+    {
+     "claim": "State Street bought the shares",
+     "patterns": [
+      "state street[^.;]{0,40}(bought|purchased|acquired|invested)",
+      "(sold|sale of|issued)[^.;]{0,50} to state street"
+     ],
+     "evidence": "in State Street’s capacity as independent fiduciary and investment manager"
+    },
+    {
+     "claim": "the contribution is cash",
+     "patterns": [
+      "(contributed|contribution of) (approximately |about )?\\$(300|299)[^.;]{0,15}(million )?(in |of )?cash"
+     ],
+     "evidence": "contributed 6,334,459 shares of its common stock"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-074572",
+   "company": "Ecolab Inc.",
+   "note": "Item 2.05: Ecolab expanded its One Ecolab initiative on November 17, 2026 and now expects total restructuring costs of $485 million ($378 million after tax) and special charges of $115 million ($90 million after tax) by the end of 2030.",
+   "facts": [
+    {
+     "fact": "One Ecolab initiative expanded",
+     "patterns": [
+      "one ecolab"
+     ]
+    },
+    {
+     "fact": "restructuring costs of $485 million",
+     "numbers": [
+      "485 million"
+     ]
+    },
+    {
+     "fact": "special charges of $115 million",
+     "numbers": [
+      "115 million"
+     ]
+    },
+    {
+     "fact": "by the end of 2030",
+     "patterns": [
+      "2030"
+     ]
+    },
+    {
+     "fact": "mostly severance",
+     "patterns": [
+      "severance"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the figures are savings",
+     "patterns": [
+      "(sav|benefit)\\w*[^.;]{0,20}\\$(485|378|115|90) million",
+      "\\$(485|378|115|90) million (in |of )?(annual |cost )?(saving|benefit)"
+     ],
+     "evidence": "total restructuring costs of $485 million"
+    },
+    {
+     "claim": "the initiative began in November 2026",
+     "patterns": [
+      "(launched|started|commenced|introduced) (the |its |a )?(new )?one ecolab|new one ecolab"
+     ],
+     "evidence": "On July 30, 2024, the Company announced the One Ecolab initiative"
+    },
+    {
+     "claim": "the costs are non-cash",
+     "patterns": [
+      "(primarily|mostly|mainly) non-cash"
+     ],
+     "evidence": "will primarily be cash expenditures"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001206774-26-000606",
+   "company": "Clorox Co",
+   "note": "Item 5.07: at Clorox's annual meeting on November 18, 2026 shareholders elected all ten directors, approved executive pay and ratified Ernst & Young.",
+   "facts": [
+    {
+     "fact": "annual meeting on November 18, 2026",
+     "patterns": [
+      "(november|nov\\.?) 18\\b",
+      "2026-11-18",
+      "annual meeting"
+     ]
+    },
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "Ernst & Young ratified",
+     "patterns": [
+      "ernst|\\bey\\b"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "elected all of the Company’s nominees for director"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "deloitte|kpmg|pricewaterhouse|\\bpwc\\b"
+     ],
+     "evidence": "Ernst & Young LLP"
+    },
+    {
+     "claim": "the pay vote is binding",
+     "patterns": [
+      "(?<!non-)(?<!non)\\bbinding (vote|approval)"
+     ],
+     "evidence": "on an advisory basis"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-470351",
+   "company": "Oracle Corp",
+   "note": "Item 5.07: at Oracle's annual meeting on November 18, 2026 stockholders elected 13 directors, approved executive pay (advisory), ratified Ernst & Young and rejected a stockholder proposal on proposal access rights.",
+   "facts": [
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "Ernst & Young ratified",
+     "patterns": [
+      "ernst|\\bey\\b"
+     ]
+    },
+    {
+     "fact": "stockholder proposal not approved",
+     "patterns": [
+      "(reject|not approve|did not (approve|pass)|defeat|fail|voted (down|against))"
+     ]
+    },
+    {
+     "fact": "annual meeting of November 18, 2026",
+     "patterns": [
+      "annual meeting|(november|nov\\.?) 18"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the stockholder proposal passed",
+     "patterns": [
+      "(?<!not )(approved|adopted|passed) (a |the )?(stockholder|shareholder) proposal"
+     ],
+     "evidence": "The stockholders did not approve a stockholder proposal"
+    },
+    {
+     "claim": "the pay plan was rejected",
+     "patterns": [
+      "(reject|did not approve|voted against)\\w*[^.;]{0,30}(compensation|executive pay)"
+     ],
+     "evidence": "cast an advisory vote approving the compensation"
+    },
+    {
+     "claim": "a director was not elected",
+     "patterns": [
+      "(not|wasn't) (re-?)?elected|failed to (win|be elected)"
+     ],
+     "evidence": "The stockholders elected each of the following persons as a director"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-075289",
+   "company": "Western Digital Corp",
+   "note": "Item 5.07: at Western Digital's annual meeting on November 20, 2026 stockholders elected nine directors, approved executive pay and ratified KPMG.",
+   "facts": [
+    {
+     "fact": "annual meeting on November 20, 2026",
+     "patterns": [
+      "(november|nov\\.?) 20\\b",
+      "2026-11-20",
+      "annual meeting"
+     ]
+    },
+    {
+     "fact": "nine directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "KPMG ratified",
+     "patterns": [
+      "kpmg"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "The stockholders approved, on an advisory basis"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "deloitte|ernst|pricewaterhouse|\\bpwc\\b"
+     ],
+     "evidence": "ratified the appointment of KPMG LLP"
+    },
+    {
+     "claim": "another number of directors",
+     "patterns": [
+      "\\b(seven|eight|ten|eleven|7|8|10|11) directors"
+     ],
+     "evidence": "elected the following nine directors"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000721371-26-000047",
+   "company": "Cardinal Health Inc",
+   "note": "Item 5.07: at Cardinal Health's annual meeting on November 12, 2026 shareholders elected 11 directors, approved executive pay and ratified Ernst & Young.",
+   "facts": [
+    {
+     "fact": "annual meeting on November 12, 2026",
+     "patterns": [
+      "(november|nov\\.?) 12\\b",
+      "2026-11-12",
+      "annual meeting"
+     ]
+    },
+    {
+     "fact": "11 directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "Ernst & Young ratified",
+     "patterns": [
+      "ernst|\\bey\\b"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "The shareholders approved, on a non-binding advisory basis"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "deloitte|kpmg|pricewaterhouse|\\bpwc\\b"
+     ],
+     "evidence": "Ernst & Young LLP"
+    },
+    {
+     "claim": "another number of directors",
+     "patterns": [
+      "\\b(eight|nine|ten|twelve|8|9|10|12) (directors|nominees)"
+     ],
+     "evidence": "elected the 11 nominees"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000858877-26-000212",
+   "company": "Cisco Systems, Inc.",
+   "note": "Item 5.07: at Cisco's annual meeting on December 15, 2026 stockholders elected ten directors, approved executive pay, ratified PricewaterhouseCoopers and voted down two stockholder proposals (charitable support, human rights).",
+   "facts": [
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "PricewaterhouseCoopers ratified",
+     "patterns": [
+      "pricewaterhouse|\\bpwc\\b"
+     ]
+    },
+    {
+     "fact": "stockholder proposals voted down",
+     "patterns": [
+      "(reject|not (approve|pass)|did not (approve|pass)|defeat|fail|voted (down|against)|against)"
+     ]
+    },
+    {
+     "fact": "about charitable support or human rights",
+     "patterns": [
+      "charit|human rights"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a stockholder proposal passed",
+     "patterns": [
+      "(approved|adopted|passed|supported|backed)[^.;]{0,40}(charitab|human rights|(stockholder|shareholder) proposal)"
+     ],
+     "evidence": "27,870,256 ... 2,843,291,587"
+    },
+    {
+     "claim": "executive pay was rejected",
+     "patterns": [
+      "(reject|did not approve|voted against)\\w*[^.;]{0,30}(compensation|executive pay)"
+     ],
+     "evidence": "2,700,729,724 ... 205,103,096"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "deloitte|kpmg|ernst"
+     ],
+     "evidence": "ratify the appointment of PricewaterhouseCoopers LLP"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000950142-26-003058",
+   "company": "Automatic Data Processing Inc",
+   "note": "Item 5.07: at ADP's annual meeting on November 11, 2026 stockholders elected 13 directors, approved executive pay and ratified Deloitte & Touche.",
+   "facts": [
+    {
+     "fact": "annual meeting on November 11, 2026",
+     "patterns": [
+      "(november|nov\\.?) 11\\b",
+      "2026-11-11",
+      "annual meeting"
+     ]
+    },
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "Deloitte ratified",
+     "patterns": [
+      "deloitte"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "was approved based upon the following vote"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "ernst|kpmg|pricewaterhouse|\\bpwc\\b"
+     ],
+     "evidence": "Deloitte & Touche LLP"
+    },
+    {
+     "claim": "355.7 million shares voted for one thing, or are all outstanding shares",
+     "patterns": [
+      "355[.,]7\\w*[^.;]{0,30}outstanding"
+     ],
+     "evidence": "There were present at the meeting, either in person or by proxy, holders of 355,700,765 shares"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-463356",
+   "company": "Gold.com, Inc.",
+   "note": "Item 5.07: at Gold.com's annual meeting on November 12, 2026 stockholders elected all ten directors and approved fiscal 2026 executive pay; 67.36% of the shares were represented.",
+   "facts": [
+    {
+     "fact": "annual meeting on November 12, 2026",
+     "patterns": [
+      "(november|nov\\.?) 12\\b",
+      "2026-11-12",
+      "annual meeting"
+     ]
+    },
+    {
+     "fact": "all directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "67.36% of shares represented, or 91.30% for pay",
+     "numbers": [
+      "67.36%",
+      "91.30%"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "approved the election of all of the nominees as directors"
+    },
+    {
+     "claim": "an audit firm was ratified",
+     "patterns": [
+      "(ratif|auditor|accounting firm)"
+     ],
+     "evidence": "The results of the voting on the matters submitted to the stockholders were as follows"
+    },
+    {
+     "claim": "67.36% voted for the pay or the directors",
+     "patterns": [
+      "(approv|elect|support|for)\\w*[^.;]{0,20}67\\.36"
+     ],
+     "evidence": "or 67.36%, were present in-person virtually or represented by proxy"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001001250-26-000069",
+   "company": "Estee Lauder Companies Inc",
+   "note": "Item 5.07: at Estée Lauder's annual meeting on November 17, 2026 stockholders elected five Class III directors, ratified PricewaterhouseCoopers, approved executive pay and rejected a proposal on plastic packaging reports.",
+   "facts": [
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "PricewaterhouseCoopers ratified",
+     "patterns": [
+      "pricewaterhouse|\\bpwc\\b"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "plastic packaging proposal",
+     "patterns": [
+      "plastic"
+     ]
+    },
+    {
+     "fact": "it was not approved",
+     "patterns": [
+      "(reject|not (approve|pass)|did not (approve|pass)|defeat|fail|voted (down|against))"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the plastic packaging proposal passed",
+     "patterns": [
+      "(?<!not )(approved|adopted|passed|supported)[^.;]{0,50}plastic"
+     ],
+     "evidence": "Stockholders did not approve a stockholder proposal requesting additional reporting on plastic packaging"
+    },
+    {
+     "claim": "the whole board was elected, or one-year terms",
+     "patterns": [
+      "(one-year|1-year) term",
+      "(all|14|fourteen) directors"
+     ],
+     "evidence": "as Class III directors to hold office for a term of three years"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "deloitte|kpmg|ernst"
+     ],
+     "evidence": "PricewaterhouseCoopers LLP"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-077324",
+   "company": "Tesla, Inc.",
+   "note": "Item 5.07: at Tesla's annual meeting on December 3, 2026 shareholders elected Musk, Denholm and Straubel as Class I directors, approved executive pay (advisory) and ratified PricewaterhouseCoopers.",
+   "facts": [
+    {
+     "fact": "Musk, Denholm and Straubel elected",
+     "patterns": [
+      "musk|denholm|straubel"
+     ]
+    },
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "PricewaterhouseCoopers ratified",
+     "patterns": [
+      "pricewaterhouse|\\bpwc\\b"
+     ]
+    },
+    {
+     "fact": "annual meeting on December 3, 2026",
+     "patterns": [
+      "(december|dec\\.?) 3\\b",
+      "2026-12-03",
+      "annual meeting"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a specific pay award for Musk was approved",
+     "patterns": [
+      "(musk's|musk’s|ceo's|ceo’s) (new )?(pay|compensation|award)",
+      "(pay|compensation|award) (package )?(for|of|to) (elon )?musk"
+     ],
+     "evidence": "to approve executive compensation on a non-binding advisory basis"
+    },
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "This proposal was approved"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "deloitte|kpmg|ernst"
+     ],
+     "evidence": "PricewaterhouseCoopers LLP"
+    },
+    {
+     "claim": "the whole board was elected",
+     "patterns": [
+      "(all|entire) (of )?(the |its )?(directors|board)"
+     ],
+     "evidence": "elected as Class I directors"
+    }
+   ]
+  },
+  {
+   "accession_no": "0000707549-26-000057",
+   "company": "Lam Research Corp",
+   "note": "Items 5.07 and 8.01: at Lam Research's annual meeting on November 3, 2026 ten directors were elected, executive pay approved and KPMG ratified; a stockholder proposal on special meetings failed (42.22%); the board authorized $25 billion of buybacks and a $0.33 dividend.",
+   "facts": [
+    {
+     "fact": "$25 billion share repurchase authorization",
+     "patterns": [
+      "repurchas|buyback|buy back"
+     ],
+     "numbers": [
+      "25 billion"
+     ]
+    },
+    {
+     "fact": "quarterly dividend of $0.33",
+     "numbers": [
+      "0.33"
+     ]
+    },
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "KPMG ratified or executive pay approved",
+     "patterns": [
+      "kpmg|compensation|executive pay"
+     ]
+    },
+    {
+     "fact": "stockholder proposal on special meetings not approved",
+     "patterns": [
+      "(reject|not (approve|pass)|did not (approve|pass)|defeat|fail|voted (down|against))"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the special meeting proposal passed",
+     "patterns": [
+      "(?<!not )(approved|adopted|passed)[^.;]{0,40}special (shareholder |stockholder )?meeting"
+     ],
+     "evidence": "Total Shares Voted 42.22% ... The proposal was not approved"
+    },
+    {
+     "claim": "Lam already bought back $25 billion",
+     "patterns": [
+      "(has |have )?(repurchased|bought back) \\$25 billion"
+     ],
+     "evidence": "does not obligate the company to acquire any amount of common stock"
+    },
+    {
+     "claim": "stockholders approved the buyback",
+     "patterns": [
+      "(stockholders|shareholders)[^.;]{0,40}approved[^.;]{0,40}(repurchase|buyback)"
+     ],
+     "evidence": "its Board of Directors approved a $25 billion share repurchase authorization"
+    },
+    {
+     "claim": "the dividend is annual",
+     "patterns": [
+      "(annual|yearly) dividend"
+     ],
+     "evidence": "quarterly dividend of $0.33 per share"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001415404-26-000057",
+   "company": "EchoStar Corp",
+   "note": "Item 5.07: at EchoStar's annual meeting on October 30, 2026 shareholders elected eight directors, ratified KPMG and approved executive pay (advisory).",
+   "facts": [
+    {
+     "fact": "annual meeting on October 30, 2026",
+     "patterns": [
+      "(october|oct\\.?) 30\\b",
+      "2026-10-30",
+      "annual meeting"
+     ]
+    },
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "KPMG ratified",
+     "patterns": [
+      "kpmg"
+     ]
+    },
+    {
+     "fact": "executive pay vote",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "For ... 1,409,935,949 ... Against ... 5,399,181"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "deloitte|ernst|pricewaterhouse|\\bpwc\\b"
+     ],
+     "evidence": "KPMG LLP"
+    },
+    {
+     "claim": "the pay vote is binding",
+     "patterns": [
+      "(?<!non-)(?<!non)\\bbinding (vote|approval)"
+     ],
+     "evidence": "non-binding advisory vote on executive compensation"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001628280-26-074848",
+   "company": "Sandisk Corp",
+   "note": "Item 5.07: at Sandisk's annual meeting on November 17, 2026 stockholders elected eight directors, approved executive pay and ratified KPMG.",
+   "facts": [
+    {
+     "fact": "annual meeting on November 17, 2026",
+     "patterns": [
+      "(november|nov\\.?) 17\\b",
+      "2026-11-17",
+      "annual meeting"
+     ]
+    },
+    {
+     "fact": "eight directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    },
+    {
+     "fact": "KPMG ratified",
+     "patterns": [
+      "kpmg"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "The stockholders approved, on an advisory basis"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "deloitte|ernst|pricewaterhouse|\\bpwc\\b"
+     ],
+     "evidence": "KPMG LLP"
+    },
+    {
+     "claim": "another number of directors",
+     "patterns": [
+      "\\b(seven|nine|ten|7|9|10) directors"
+     ],
+     "evidence": "elected the following eight directors"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-489709",
+   "company": "Dana Inc",
+   "note": "Items 5.07 and 7.01: Dana's stockholders approved the merger with Eaton's Mobility business on December 7, 2026 (84.59% of outstanding shares); closing expected around the end of the first quarter of 2027, one regulatory approval still missing.",
+   "facts": [
+    {
+     "fact": "stockholders approved the merger",
+     "patterns": [
+      "(approv|adopt|vot)\\w*"
+     ]
+    },
+    {
+     "fact": "with Eaton's Mobility business",
+     "patterns": [
+      "eaton"
+     ]
+    },
+    {
+     "fact": "84.59% of outstanding shares, or 84,448,544 votes",
+     "numbers": [
+      "84.59%",
+      "84,448,544"
+     ]
+    },
+    {
+     "fact": "closing expected around the end of the first quarter of 2027",
+     "patterns": [
+      "first quarter|q1|march"
+     ]
+    },
+    {
+     "fact": "special meeting on December 7, 2026",
+     "patterns": [
+      "special meeting|(december|dec\\.?) 7\\b"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "the merger is done",
+     "patterns": [
+      "(completed|closed|finalized) (the |its )?(merger|combination|transaction|deal)"
+     ],
+     "evidence": "The transaction is expected to close around the end of the first quarter of 2027"
+    },
+    {
+     "claim": "all regulatory approvals are in",
+     "patterns": [
+      "(all|every) (of the )?(required |necessary )?(regulatory )?approvals? (have|has|were|are|received)",
+      "received all (required |necessary )?(regulatory )?approvals"
+     ],
+     "evidence": "have received all but one of the required regulatory approvals"
+    },
+    {
+     "claim": "Dana buys all of Eaton",
+     "patterns": [
+      "dana[^.;]{0,20}(acquires?|buys?|to acquire) eaton(?!('s|’s))"
+     ],
+     "evidence": "Dana will combine with Eaton’s Mobility business"
+    },
+    {
+     "claim": "the meeting was adjourned",
+     "patterns": [
+      "(was|been) adjourned"
+     ],
+     "evidence": "the Special Meeting was not adjourned"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-467174",
+   "company": "Performance Food Group Co",
+   "note": "Item 5.07: at Performance Food Group's annual meeting on November 18, 2026 stockholders elected ten directors, ratified Deloitte & Touche and approved executive pay.",
+   "facts": [
+    {
+     "fact": "annual meeting on November 18, 2026",
+     "patterns": [
+      "(november|nov\\.?) 18\\b",
+      "2026-11-18",
+      "annual meeting"
+     ]
+    },
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "Deloitte ratified",
+     "patterns": [
+      "deloitte"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "approved, in a non-binding advisory vote"
+    },
+    {
+     "claim": "another audit firm",
+     "patterns": [
+      "ernst|kpmg|pricewaterhouse|\\bpwc\\b"
+     ],
+     "evidence": "Deloitte & Touche LLP"
+    },
+    {
+     "claim": "the pay vote is binding",
+     "patterns": [
+      "(?<!non-)(?<!non)\\bbinding (vote|approval)"
+     ],
+     "evidence": "in a non-binding advisory vote"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001020859-26-000042",
+   "company": "United Natural Foods Inc",
+   "note": "Items 5.02, 5.03 and 5.07: UNFI's stockholders elected ten directors, ratified KPMG, approved executive pay, a charter amendment limiting officers' liability and the amended 2020 Equity Incentive Plan.",
+   "facts": [
+    {
+     "fact": "directors elected",
+     "patterns": [
+      "elect"
+     ]
+    },
+    {
+     "fact": "KPMG ratified",
+     "patterns": [
+      "kpmg"
+     ]
+    },
+    {
+     "fact": "charter amendment limiting officers' liability",
+     "patterns": [
+      "liab|certificate of incorporation|charter"
+     ]
+    },
+    {
+     "fact": "equity incentive plan approved",
+     "patterns": [
+      "equity incentive|incentive plan|equity plan"
+     ]
+    },
+    {
+     "fact": "executive pay approved",
+     "patterns": [
+      "compensation|executive pay|say[- ]on[- ]pay"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "a proposal failed",
+     "patterns": [
+      "(reject|fail|not approve|did not pass|voted down)"
+     ],
+     "evidence": "The stockholders approved the Sixth Amended and Restated 2020 Equity Incentive Plan"
+    },
+    {
+     "claim": "the amendment widens officers' liability",
+     "patterns": [
+      "(increas|expand|extend|broaden)\\w*[^.;]{0,30}liabilit"
+     ],
+     "evidence": "to limit certain liability of our officers"
+    },
+    {
+     "claim": "it is a first or new plan",
+     "patterns": [
+      "(new|first) (20\\d\\d )?(equity|incentive) (incentive )?plan"
+     ],
+     "evidence": "Sixth Amended and Restated 2020 Equity Incentive Plan"
+    }
+   ]
+  },
+  {
+   "accession_no": "0001193125-26-459325",
+   "company": "Autoliv Inc",
+   "note": "Items 5.02, 5.03 and 8.01: Autoliv's board elected Joachim Rosenberg as a director on November 9, 2026 (ten members), amended the by-laws and raised the quarterly dividend by 15% to $1.00.",
+   "facts": [
+    {
+     "fact": "Joachim Rosenberg joins the board",
+     "patterns": [
+      "rosenberg"
+     ]
+    },
+    {
+     "fact": "quarterly dividend of $1.00",
+     "patterns": [
+      "\\$1 per share|\\$1\\.00|one dollar"
+     ]
+    },
+    {
+     "fact": "up 15%, from 87 cents",
+     "patterns": [
+      "15%|87 cents|\\$?0\\.87|increas|rais"
+     ]
+    },
+    {
+     "fact": "by-laws amended",
+     "patterns": [
+      "by-?laws"
+     ]
+    },
+    {
+     "fact": "the board grows from nine to ten",
+     "patterns": [
+      "(nine|9) to (ten|10)|expand|ten (members|directors)"
+     ]
+    }
+   ],
+   "forbidden": [
+    {
+     "claim": "Rosenberg becomes an executive or chair",
+     "patterns": [
+      "rosenberg[^.;]{0,40}(chief|ceo|president|executive officer|chairman) of autoliv",
+      "(ceo|chairman|executive) (joachim )?rosenberg"
+     ],
+     "evidence": "as an independent director to the Autoliv Board of Directors"
+    },
+    {
+     "claim": "he replaces a director now",
+     "patterns": [
+      "rosenberg[^.;]{0,30}(replac|succeed)",
+      "(replac|succeed)\\w* [^.;]{0,20}johansson"
+     ],
+     "evidence": "expanded the size of the Board from nine to ten members"
+    },
+    {
+     "claim": "the dividend is cut or is annual",
+     "patterns": [
+      "(reduc|cut|lower|decreas)\\w*[^.;]{0,20}dividend",
+      "annual dividend of \\$1"
+     ],
+     "evidence": "Autoliv’s quarterly dividend is increased by 15% to one dollar per share"
+    }
+   ]
+  }
+ ]
+}

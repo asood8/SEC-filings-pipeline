@@ -19,6 +19,7 @@ from filings_summarizer.quality import (
 )
 
 LABELS = Path(__file__).parents[3] / "config" / "summary_eval.json"
+TEST_LABELS = Path(__file__).parents[3] / "config" / "summary_test.json"
 NIKE_VOTES = "0000320187-26-000143"
 ORACLE_PLAN = "0001193125-26-389753"
 TESLA_CREDIT = "0001628280-26-063820"
@@ -150,6 +151,19 @@ def test_the_label_file_covers_every_collected_8k() -> None:
     labeled = load_labels(LABELS)
     assert len(labeled) == 22 + 7  # and the 8-K/As of ADR-0021
     assert all(len(f.facts) >= 3 for f in labeled.values())
+
+
+def test_the_test_set_is_separate_and_its_labels_accept_a_correct_note() -> None:
+    # ADR-0025: models are chosen on summary_eval.json and compared once on summary_test.json.
+    labeled = load_labels(TEST_LABELS)
+    assert len(labeled) == 150
+    assert not labeled.keys() & load_labels(LABELS).keys()
+    for filing in labeled.values():
+        assert len(filing.facts) >= 3, filing.company
+        assert all(claim.evidence for claim in filing.forbidden), filing.company
+        # Each note is a correct summary in one line, so it may make no forbidden claim.
+        score = score_summary(summary(filing.company, filing.note), filing)
+        assert score.forbidden == [], filing.company
 
 
 def test_slips_on_8k_amendments_are_caught() -> None:

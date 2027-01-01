@@ -1,7 +1,7 @@
 # ADR-0025: Our own fine-tuned model for 8-K summaries
 
-- **Status:** Proposed
-- **Date:** 2026-12-28
+- **Status:** Accepted
+- **Date:** 2026-12-31 (proposed 2026-12-28)
 
 ## Context
 
@@ -76,7 +76,9 @@ and 3 can end the project early, with something learned and nothing deployed.
   makes fewer wrong claims on the development set. If neither clearly beats the small models, stop:
   a student learns its teacher's mistakes.
 - **Not Gemini,** although it already writes some of our summaries: its terms don't allow using the
-  service to develop competing models.
+  service to develop competing models. **Not Claude either:** Anthropic's guidance prohibits using
+  its outputs as training targets without written permission. An AI assistant may label the test
+  filings and read the final summaries, because those only measure models; none of it is trained on.
 - **Filtering.** Each filing gets two drafts. A draft is dropped if it breaks the schema, has a
   number or name the filing doesn't, or if the other large model finds a sentence the filing
   doesn't support. That check only filters training data; it never scores a model.

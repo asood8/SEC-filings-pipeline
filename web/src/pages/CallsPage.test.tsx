@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_BASE_URL, type UpcomingCall } from '../api/client'
 import { mockApi, renderRoute } from '../test/render'
 import { callSummary } from '../test/data'
@@ -37,6 +37,17 @@ function answer(items: UpcomingCall[]) {
 }
 
 describe('CallsPage', () => {
+  // Days of another year show it ("October 28, 2026"), so the page needs to be read in 2026.
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-10-22T12:00:00-04:00'),
+    })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('lists calls by day on Eastern time, with links and a calendar feed', async () => {
     mockApi({ '/calls': () => answer([MSFT, ADBE, TSLA]) })
     renderRoute('/calls')

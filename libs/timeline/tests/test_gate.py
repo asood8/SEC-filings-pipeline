@@ -11,7 +11,8 @@ torch = pytest.importorskip("torch")
 from filings_timeline import report  # noqa: E402
 from filings_timeline.cli import main  # noqa: E402
 from filings_timeline.evaluate import Result  # noqa: E402
-from filings_timeline.gate import GateError, model_sha256, run_gate  # noqa: E402
+from filings_timeline.gate import GateError, run_gate  # noqa: E402
+from filings_timeline.inference import model_sha256  # noqa: E402
 from filings_timeline.report import Condition, NoBarError, gate_conditions, render  # noqa: E402
 from filings_timeline.timeline import Timeline  # noqa: E402
 from filings_timeline.training import run_training  # noqa: E402

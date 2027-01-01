@@ -124,6 +124,7 @@ def run_consumer(
     offsets_interval: float = 30.0,
     heartbeat: Heartbeat | None = None,
     attempt_seconds: float = DEFAULT_MAX_POLL_INTERVAL_SECONDS,
+    between_messages: Callable[[], None] | None = None,
 ) -> None:
     """Consume `topic` (or several topics, one handler for all: `Received.topic` says which)
     until `stop` is set. Closes the source on exit.
@@ -132,6 +133,10 @@ def run_consumer(
     is measured only when it is given. `attempt_seconds` is the longest one attempt at handling a
     message may legitimately take; the heartbeat allows that much before each attempt. By default
     it is the poll interval, past which the broker gives the partition away anyway.
+
+    `between_messages` runs on every pass, before the next poll: the consumer's own timed work
+    (the notifier's due retries). It must take well under the poll interval, and handle its own
+    errors: one it raises stops the consumer.
     """
     # Plain strings. The SDK keeps a Topic (a StrEnum) and its value apart as metric attributes:
     # two data points with the same labels, of which Grafana keeps one, so counting messages under
@@ -148,6 +153,10 @@ def run_consumer(
             if heartbeat is not None:
                 heartbeat.beat()
             monitor.measure_if_due()
+            if between_messages is not None:
+                if heartbeat is not None:
+                    heartbeat.beat(busy_for=attempt_seconds)
+                between_messages()
             message = source.poll(poll_timeout)
             if message is None:
                 continue

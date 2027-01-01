@@ -39,8 +39,8 @@ from filings_common.db import Company, CompanyEvent, TimelineForecast
 from filings_common.forecasts import EARLIER_DAYS, LOOK_BACK_DAYS
 from filings_timeline.forecast import Forecaster
 from filings_timeline.forecast_check import calibrated, calibrated_error
-from filings_timeline.inference import NumpyModel
-from filings_timeline.score import company_events, events_timeline, model_sha256
+from filings_timeline.inference import NumpyModel, model_sha256
+from filings_timeline.score import company_events, events_timeline
 from filings_timeline.timeline import DAY_SECONDS
 from filings_timeline.vocab import START, TOKENS
 

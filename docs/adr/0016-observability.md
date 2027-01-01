@@ -234,6 +234,7 @@ the unit, so `filings.sec.rate_limit.wait` becomes `filings_sec_rate_limit_wait_
 | `filings.parsed`, `filings.ready` | counter | form type | when a filing first moves to `parsed` / `ready` |
 | `filings.outbox.published` | counter | topic | by the relay, once rows are marked published |
 | `filings.notifications` | counter | channel; outcome `sent`, `failed`, `retry` | by the notifier, after its transaction commits |
+| `filings.notifications.waiting` | gauge | channel | by the notifier, every 30 s: alerts pending for over an hour |
 | `filings.dlq.messages` | counter | dead-letter topic | by the consume loop, for each dead letter |
 | `filings.dlq.depth` | gauge | dead-letter topic | messages the topic holds, read from the broker |
 | `filings.consumer.lag` | gauge | consumer group, topic, partition | a partition's high watermark minus the group's position |
@@ -367,12 +368,13 @@ are added up with `max_over_time`, that panels don't overlap, and that the files
 
 ### Alerts
 
-Eighteen rules, in `deploy/grafana/alerting/filings.yaml`:
+Twenty-one rules, in `deploy/grafana/alerting/filings.yaml`; the main ones:
 
 | Rule | Fires when | After |
 |---|---|---|
 | No new filings in 24 hours | nothing was discovered, or nothing was summarized, in the last 24 h; checked from Tuesday 12:00 to Saturday 12:00 UTC, so each window covers at least 14 of EDGAR's weekday filing hours (6:00 to 22:00 Eastern) | 15 min |
 | Dead-letter topic not empty | a dead-letter topic holds a message | at once |
+| Alerts not going out | an alert to a user has been pending for over an hour (ADR-0012, "Retries and email limits") | 10 min |
 | Consumer stalled | a group has had messages waiting for two hours and settled none (until 2026-11-29: "Consumer lag high", over 100 behind for 15 minutes, which fired for every backlog) | 5 min |
 | Pipeline service not reporting | a long-running service exported metrics in the last day, but not in the last 10 minutes | at once |
 | R2 free tier half used | the daily `r2-usage` job measured over half of a monthly R2 allowance (storage, Class A, or Class B operations) | at once |

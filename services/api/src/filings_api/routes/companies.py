@@ -83,13 +83,15 @@ def list_companies(
     if watchlist is not None:
         query = query.where(Company.on_watchlist.is_(watchlist))
     if q is not None:
-        pattern = f"%{q.replace('%', r'\%').replace('_', r'\_')}%"
-        query = query.where(Company.ticker.ilike(pattern) | Company.name.ilike(pattern))
+        query = query.where(
+            Company.ticker.icontains(q, autoescape=True)
+            | Company.name.icontains(q, autoescape=True)
+        )
     if cursor is not None:
         ticker, cik = decode_cursor(cursor, 2)
-        query = query.where(
-            sa.tuple_(Company.ticker, Company.cik) > sa.tuple_(str(ticker), int(cik))
-        )
+        if not isinstance(ticker, str) or not isinstance(cik, int):
+            raise HTTPException(status_code=400, detail="invalid cursor")
+        query = query.where(sa.tuple_(Company.ticker, Company.cik) > sa.tuple_(ticker, cik))
     companies = session.scalars(query.limit(limit + 1)).all()
     items = [_company_out(c) for c in companies[:limit]]
     more = len(companies) > limit

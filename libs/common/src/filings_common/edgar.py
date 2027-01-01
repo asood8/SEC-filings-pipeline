@@ -38,6 +38,8 @@ RATE_LIMIT_KEY = "ratelimit:sec"
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 BACKOFF_BASE_SECONDS = 1.0
 BACKOFF_MAX_SECONDS = 60.0
+# The longest a Retry-After is obeyed: past it, the next run (ten minutes away) is soon enough.
+RETRY_AFTER_MAX_SECONDS = 120.0
 DOWNLOAD_CHUNK_BYTES = 1 << 20
 
 
@@ -196,6 +198,6 @@ class EdgarClient:
         # Exponential backoff with jitter so concurrent workers don't retry in lockstep.
         ceiling = min(BACKOFF_MAX_SECONDS, BACKOFF_BASE_SECONDS * 2.0 ** (attempt - 1))
         delay = ceiling / 2 + self._rng.uniform(0, ceiling / 2)
-        if retry_after is not None and retry_after.isdigit():
-            delay = max(delay, float(retry_after))
+        if retry_after is not None and retry_after.isdecimal():
+            delay = max(delay, min(float(retry_after), RETRY_AFTER_MAX_SECONDS))
         return delay

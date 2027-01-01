@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from filings_timeline.marks import Plan
+from filings_timeline.report import table
 from filings_timeline.vocab import ROUTINE, TEST_START, VALIDATION_START
 
 EASTERN = ZoneInfo("America/New_York")
@@ -54,7 +55,7 @@ def render(dataset: Path) -> str:
         f"- Read {counts['insider_filings']:,} insider filings from {counts['issuers']:,} issuers.",
         *(f"- Left out: {reason}: {n:,}." for reason, n in counts["left_out"].items()),
         "",
-        _table(
+        table(
             ["Split", "Years", "Events", "Companies", "Non-routine events", "Insider events"],
             [
                 [
@@ -73,7 +74,7 @@ def render(dataset: Path) -> str:
         "",
         "## Events by year",
         "",
-        _table(
+        table(
             ["Year", "Events", "Company filings", "Insider filings", "Companies"],
             [
                 [
@@ -114,7 +115,7 @@ def render(dataset: Path) -> str:
         "",
         "## Forms left out (most frequent)",
         "",
-        _table(
+        table(
             ["Form", "Filings since 2006"],
             [[form, f"{n:,}"] for form, n in list(counts["forms_left_out"].items())[:30]],
         ),
@@ -142,7 +143,7 @@ def _token_table(tokens: Sequence[str], token: np.ndarray, company: np.ndarray, 
                 f"{with_it:,}",
             ]
         )
-    return _table(["Event", "Count", "Share", "Companies"], rows)
+    return table(["Event", "Count", "Share", "Companies"], rows)
 
 
 def _company_lines(companies: list[dict[str, Any]], company: np.ndarray, time: np.ndarray) -> str:
@@ -201,7 +202,7 @@ def _insider_tables(meta: dict[str, Any], events: dict[str, np.ndarray], tokens:
                 continue
             values = np.bincount(events[column][selected], minlength=len(names[column]))
             rows.append([tokens[index], f"{n:,}", *(_share(int(v), n) for v in values)])
-        parts += [f"**{column}**", "", _table(["Form 4", "Count", *names[column]], rows), ""]
+        parts += [f"**{column}**", "", table(["Form 4", "Count", *names[column]], rows), ""]
     sales = form4 & (events["token"] == tokens.index("4 sell"))
     plan, time = events["plan"][sales], events["time"][sales]
     # Form 4 has had a 10b5-1 checkbox since April 2023; before, only footnotes say so.
@@ -229,7 +230,7 @@ def _hour_table(tokens: Sequence[str], token: np.ndarray, time: np.ndarray) -> s
         [datetime.fromtimestamp(int(time[i]), UTC).astimezone(EASTERN).hour for i in sample],
         minlength=24,
     )
-    return _table(
+    return table(
         ["Hour (ET)", "8-K events"],
         [[f"{h:02d}:00", _share(int(hours[h]), len(sample))] for h in range(24) if hours[h]],
     )
@@ -237,9 +238,3 @@ def _hour_table(tokens: Sequence[str], token: np.ndarray, time: np.ndarray) -> s
 
 def _share(part: int, whole: int) -> str:
     return f"{100 * part / whole:.1f}%" if whole else "-"
-
-
-def _table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
-    lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
-    lines += ["| " + " | ".join(row) + " |" for row in rows]
-    return "\n".join(lines)

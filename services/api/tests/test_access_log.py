@@ -32,6 +32,14 @@ def test_unsubscribe_tokens_are_redacted(method: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "path", ["/unsubscribe/", "/Unsubscribe", "//unsubscribe", "/%75nsubscribe"]
+)
+def test_other_spellings_of_the_path_are_redacted_too(path: str) -> None:
+    line = access_line("GET", f"{path}?token={SIGNED}")
+    assert line == f'10.42.0.7:51234 - "GET {path}?token=REDACTED HTTP/1.1" 200'
+
+
+@pytest.mark.parametrize(
     "path",
     ["/search?q=buyback&mode=hybrid", "/unsubscribe", "/filings?token=not-a-credential"],
 )

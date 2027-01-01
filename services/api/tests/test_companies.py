@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 
 import pytest
+import sqlalchemy as sa
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -23,6 +24,23 @@ def test_lists_companies_by_ticker_with_filters(client: TestClient) -> None:
     assert tickers(client, q="aap") == ["AAPL"]
 
 
+def test_company_search_takes_every_character_literally(client: TestClient, seeded: Engine) -> None:
+    with session_factory(seeded).begin() as session:
+        session.add_all(
+            [
+                Company(cik=9001, ticker="BSL", name=r"A\B Corp"),
+                Company(cik=9002, ticker="PCT", name="50% Off_Price Inc"),
+                Company(cik=9003, ticker="SLA", name="A/B Corp"),
+            ]
+        )
+    assert tickers(client, q="A\\B") == ["BSL"]
+    assert tickers(client, q="\\") == ["BSL"]
+    assert tickers(client, q="A/B") == ["SLA"]  # "/" is the escape character
+    assert tickers(client, q="50% off_p") == ["PCT"]
+    assert tickers(client, q="%") == ["PCT"]
+    assert tickers(client, q="_") == ["PCT"]
+
+
 def test_company_pagination(client: TestClient) -> None:
     first = client.get("/companies", params={"limit": 2}).json()
     second = client.get("/companies", params={"limit": 2, "cursor": first["next_cursor"]}).json()
@@ -42,6 +60,26 @@ def test_companies_carry_their_industry(client: TestClient, seeded: Engine) -> N
     industries = {c["ticker"]: c["industry"] for c in client.get("/companies").json()["items"]}
     assert industries == {"AAPL": "Electronic Computers", "MSFT": None, "ZZZZ": None}
     assert client.get("/companies/AAPL").json()["industry"] == "Electronic Computers"
+
+
+def test_a_ticker_two_companies_have_is_the_watchlists(client: TestClient, seeded: Engine) -> None:
+    """A company that reorganized under a new CIK: the old one keeps the ticker in our table."""
+    with session_factory(seeded).begin() as session:
+        session.add_all(
+            [
+                Company(cik=96021, ticker="SYY", name="SYSCO CORP", on_watchlist=False),
+                Company(cik=2134688, ticker="SYY", name="Sysco Holdings", on_watchlist=True),
+            ]
+        )
+    assert client.get("/companies/SYY").json()["cik"] == 2134688
+    with session_factory(seeded).begin() as session:  # neither followed: the newer row
+        session.execute(sa.update(Company).where(Company.cik == 2134688).values(on_watchlist=False))
+        session.execute(
+            sa.update(Company)
+            .where(Company.cik == 96021)
+            .values(updated_at=sa.func.now() - sa.text("interval '2 days'"))
+        )
+    assert client.get("/companies/SYY").json()["cik"] == 2134688
 
 
 def test_unknown_company(client: TestClient) -> None:

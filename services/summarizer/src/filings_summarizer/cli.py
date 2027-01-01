@@ -1,6 +1,5 @@
 """The summarizer process (`filings-summarizer`): consume `filings.parsed` until stopped."""
 
-import signal
 import threading
 from dataclasses import dataclass
 from typing import Any
@@ -9,23 +8,19 @@ import redis
 from pymongo import MongoClient
 
 from filings_common.config import (
-    DatabaseSettings,
     EmbeddingSettings,
     GeminiSettings,
-    KafkaSettings,
     LlmSettings,
     MongoSettings,
     RedisSettings,
     SummarizerSettings,
 )
 from filings_common.consumer import make_consumer, run_consumer
-from filings_common.db import create_engine, session_factory
 from filings_common.embeddings import embedder_from_settings
 from filings_common.events import Topic
 from filings_common.health import Heartbeat
-from filings_common.kafka import KafkaPublisher
 from filings_common.mongo import ParsedFilingStore
-from filings_common.telemetry import setup_telemetry
+from filings_common.worker import worker
 from filings_summarizer.handler import SummaryHandler
 from filings_summarizer.summarizers import build_summarizers
 
@@ -114,26 +109,18 @@ def main() -> int:
     lanes = queues(SummarizerSettings())
     # Created first, before anything slow: each removes a stale file a previous container left.
     heartbeats = {lane: Heartbeat.for_process(lane.process_name) for lane in lanes}
-    telemetry = setup_telemetry(PROCESS_NAME)
-    kafka = KafkaSettings()
     mongo_settings = MongoSettings()
-
-    stop = threading.Event()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda *_: stop.set())
-
-    engine = create_engine(DatabaseSettings().database_url.get_secret_value())
-    mongo: MongoClient[dict[str, Any]] = MongoClient(mongo_settings.mongodb_url.get_secret_value())
-    redis_client = redis.Redis.from_url(RedisSettings().redis_url)
-    dead_letters = KafkaPublisher(kafka.bootstrap_servers)
     llm, gemini, embedding = LlmSettings(), GeminiSettings(), EmbeddingSettings()
     # A queue that never calls the LLM doesn't allow for its timeouts.
     no_llm = (LlmSettings(_env_file=None, model=None), GeminiSettings(_env_file=None, api_key=""))
     failed: list[BaseException] = []
-    try:
+    with (
+        worker(PROCESS_NAME) as w,
+        MongoClient[dict[str, Any]](mongo_settings.mongodb_url.get_secret_value()) as mongo,
+        redis.Redis.from_url(RedisSettings().redis_url) as redis_client,
+    ):
         summarizers = build_summarizers(llm, gemini, redis_client)
         embedder = embedder_from_settings(embedding)
-        sessions = session_factory(engine)
         store = ParsedFilingStore(mongo[mongo_settings.mongodb_database])
 
         def consume(lane: Queue) -> None:
@@ -141,16 +128,16 @@ def main() -> int:
             try:
                 run_consumer(
                     make_consumer(
-                        kafka.bootstrap_servers,
+                        w.bootstrap_servers,
                         lane.consumer_group,
                         max_poll_interval_seconds=poll_interval_seconds(*models, embedding),
                     ),
                     Topic.FILINGS_PARSED,
                     SummaryHandler(
-                        sessions, store, summarizers, embedder, forms=lane.forms, skip=lane.skip
+                        w.sessions, store, summarizers, embedder, forms=lane.forms, skip=lane.skip
                     ),
-                    dead_letters,
-                    stop,
+                    w.publisher,
+                    w.stop,
                     max_attempts=MAX_ATTEMPTS,
                     backoff_seconds=BACKOFF_SECONDS,
                     consumer_group=lane.consumer_group,
@@ -159,7 +146,7 @@ def main() -> int:
                 )
             except BaseException as exc:  # one queue failing stops the process: it restarts
                 failed.append(exc)
-                stop.set()
+                w.stop.set()
                 raise
 
         threads = [
@@ -170,12 +157,6 @@ def main() -> int:
             thread.start()
         for thread in threads:
             thread.join()
-    finally:
-        dead_letters.close()
-        redis_client.close()
-        mongo.close()
-        engine.dispose()
-        telemetry.shutdown()
     return 1 if failed else 0
 
 

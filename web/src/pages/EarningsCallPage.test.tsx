@@ -55,9 +55,13 @@ describe('EarningsCallPage', () => {
     renderRoute('/calls/qa/7')
     expect(
       await screen.findByText(/Check these numbers against the transcript/),
-    ).toHaveTextContent('9.9 billion')
+    ).toHaveTextContent(
+      'Check these numbers against the transcript: 9.9 billion. They appear in the summary but not in the transcript.',
+    )
     const names = screen.getByText(/Check these names against the transcript/)
-    expect(names).toHaveTextContent('Whitfield')
+    expect(names).toHaveTextContent(
+      "Check these names against the transcript: Whitfield. The summary uses them, but the transcript doesn't.",
+    )
     expect(names).toHaveClass('fine-print')
   })
 

@@ -5,11 +5,16 @@ Targets come from users. Every sender checks its target first with the shared va
 headers), and redirects are never followed, so the notifier can't be pointed at internal addresses.
 
 Failures are classified so retries stay sensible: `DeliveryError` is transient (rate limits,
-server errors, network trouble: retry later); `PermanentDeliveryError` means the target rejected
-the alert (a deleted webhook, a refused recipient: retrying would never help).
+server errors, network trouble, and anything wrong on our side, such as a refused mail login: retry
+later); `PermanentDeliveryError` means the target rejected the alert (a deleted webhook, a refused
+recipient: retrying would never help).
+
+Alert text comes from filings, so it is untrusted: Slack's markup is escaped, and Discord's
+"[words](address)" links are broken up, since they would show one thing and open another.
 """
 
 import logging
+import re
 import smtplib
 import ssl
 from dataclasses import dataclass
@@ -30,6 +35,10 @@ logger = logging.getLogger(__name__)
 
 class DeliveryError(Exception):
     """Transient: retrying later may succeed."""
+
+
+class UncertainDeliveryError(DeliveryError):
+    """Transient, but the alert may have gone out: the connection failed while it was sent."""
 
 
 class PermanentDeliveryError(DeliveryError):
@@ -102,6 +111,12 @@ def _post(http: httpx2.Client, url: str, payload: dict[str, Any], service: str) 
     return response
 
 
+def _discord_text(text: str) -> str:
+    """`text` with no Markdown link in it: Discord needs the "](" of "[words](address)" together,
+    so an invisible space between the two leaves the words and the address as plain text."""
+    return text.replace("](", "]\u200b(")
+
+
 class DiscordSender:
     def __init__(self, *, timeout: float = 10.0, transport: httpx2.BaseTransport | None = None):
         self._http = httpx2.Client(timeout=timeout, transport=transport, follow_redirects=False)
@@ -115,9 +130,9 @@ class DiscordSender:
             "allowed_mentions": {"parse": []},
             "embeds": [
                 {
-                    "title": alert.headline[:256],
+                    "title": _discord_text(alert.headline)[:256],
                     "url": alert.link,
-                    "description": alert.summary[:4000],
+                    "description": _discord_text(alert.summary)[:4000],
                     "fields": [
                         {
                             "name": "Company",
@@ -173,11 +188,28 @@ def _discord_call_field(call: InvestorCall | None) -> list[dict[str, Any]]:
     if call is None:
         return []
     value = call.when() + (f"\n{call.webcast_url}" if call.webcast_url else "")
-    return [{"name": call.kind, "value": value, "inline": False}]
+    return [{"name": call.kind, "value": _discord_text(value)[:1024], "inline": False}]
 
 
 def _slack_escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+SLACK_SECTION_MAX = 3000  # Slack refuses a longer text (its limit for a section block)
+
+
+def _slack_section(alert: Alert) -> str:
+    """The alert's main block. A summary too long for it is cut, and ends in an ellipsis."""
+    before = f"*<{alert.link}|{_slack_escape(alert.headline)}>*\n"
+    after = f"\n_{alert.unusual_label}:_ {_slack_escape(alert.unusual)}" if alert.unusual else ""
+    if alert.investor_call:
+        after += f"\n{_slack_escape(alert.investor_call.describe())}"
+    summary = _slack_escape(alert.summary)
+    room = SLACK_SECTION_MAX - len(before) - len(after)
+    if len(summary) > room:
+        # Not in the middle of an escaped character ("&am").
+        summary = re.sub(r"&[a-z]*$", "", summary[: max(0, room - 1)]) + "\u2026"
+    return (before + summary + after)[:SLACK_SECTION_MAX]
 
 
 class SlackSender:
@@ -202,21 +234,7 @@ class SlackSender:
             "blocks": [
                 {
                     "type": "section",
-                    "text": {
-                        "type": "mrkdwn",
-                        "text": f"*<{alert.link}|{_slack_escape(alert.headline)}>*\n"
-                        f"{_slack_escape(alert.summary)}"
-                        + (
-                            f"\n_{alert.unusual_label}:_ {_slack_escape(alert.unusual)}"
-                            if alert.unusual
-                            else ""
-                        )
-                        + (
-                            f"\n{_slack_escape(alert.investor_call.describe())}"
-                            if alert.investor_call
-                            else ""
-                        ),
-                    },
+                    "text": {"type": "mrkdwn", "text": _slack_section(alert)},
                 },
                 {
                     "type": "context",
@@ -292,23 +310,42 @@ class SmtpEmailSender:
     def send(self, target: str, alert: Alert) -> None:
         if not target_is_valid(Channel.EMAIL, target):
             raise PermanentDeliveryError("not a valid email address")
+        message = _email_message(target, alert, self._sender, self._reply_to)
+        sending = accepted = False
         try:
             with smtplib.SMTP(self._host, self._port, timeout=self._timeout) as smtp:
                 # A verifying context: smtplib's default accepts any certificate, which would hand
                 # the credentials and the alert to anyone on the network path.
                 smtp.starttls(context=ssl.create_default_context())
                 smtp.login(self._username, self._password)
-                smtp.send_message(_email_message(target, alert, self._sender, self._reply_to))
-        except smtplib.SMTPRecipientsRefused as exc:
-            # The codes only: the refusal is keyed by the recipient's (personal) address.
-            codes = ", ".join(str(code) for code, _ in exc.recipients.values())
-            raise PermanentDeliveryError(f"recipient refused (SMTP {codes})") from exc
-        except smtplib.SMTPResponseException as exc:
-            if 500 <= exc.smtp_code < 600:
-                raise PermanentDeliveryError(f"SMTP {exc.smtp_code}") from exc
-            raise DeliveryError(f"SMTP {exc.smtp_code}") from exc
+                sending = True
+                smtp.send_message(message)
+                accepted = True
         except (smtplib.SMTPException, OSError) as exc:
-            raise DeliveryError(f"SMTP failed: {exc!r}") from exc
+            if accepted:  # only the goodbye failed; sending it again would be a duplicate
+                logger.info("SMTP connection closed badly after an email: %s", type(exc).__name__)
+                return
+            raise _smtp_error(exc, sending=sending) from exc
+
+
+def _smtp_error(exc: Exception, *, sending: bool) -> DeliveryError:
+    """Permanent only when the server refuses this recipient or this message for good. A refused
+    login or sender is our mistake: the alert waits until it is fixed."""
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        # The codes only: the refusal is keyed by the recipient's (personal) address.
+        codes = [code for code, _ in exc.recipients.values()]
+        refused = f"recipient refused (SMTP {', '.join(map(str, codes))})"
+        permanent = all(500 <= code < 600 for code in codes)
+        return PermanentDeliveryError(refused) if permanent else DeliveryError(refused)
+    if isinstance(exc, smtplib.SMTPNotSupportedError):
+        return PermanentDeliveryError("the mail server can't send to this address")
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return DeliveryError(f"the mail server refused our login (SMTP {exc.smtp_code})")
+    if isinstance(exc, smtplib.SMTPResponseException):
+        rejected = isinstance(exc, smtplib.SMTPDataError) and 500 <= exc.smtp_code < 600
+        kind = PermanentDeliveryError if rejected else DeliveryError
+        return kind(f"SMTP {exc.smtp_code}")
+    return (UncertainDeliveryError if sending else DeliveryError)(f"SMTP failed: {exc!r}")
 
 
 class LogEmailSender:

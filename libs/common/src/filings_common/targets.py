@@ -16,7 +16,8 @@ _DISCORD_WEBHOOK = re.compile(
     r"https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+", re.ASCII
 )
 _SLACK_WEBHOOK = re.compile(r"https://hooks\.slack\.com/services/[A-Z0-9]+/[A-Z0-9]+/[A-Za-z0-9]+")
-_EMAIL = re.compile(r"[^@\s<>,;]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", re.ASCII)
+# The local part is printable ASCII: a mail server without SMTPUTF8 takes nothing else.
+_EMAIL = re.compile(r"(?:(?![@<>,;])[!-~])+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 
 
 def target_is_valid(channel: Channel, target: str) -> bool:

@@ -1,20 +1,17 @@
 """The notifier process (`filings-notifier`): consume `filings.ready` until stopped."""
 
 import logging
-import signal
-import threading
 from typing import Any, Literal
 
 from pydantic import AnyHttpUrl, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from filings_common.config import DatabaseSettings, KafkaSettings, UnsubscribeSettings
+from filings_common.config import UnsubscribeSettings
 from filings_common.consumer import make_consumer, run_consumer
-from filings_common.db import Channel, create_engine, session_factory
+from filings_common.db import Channel
 from filings_common.events import Topic
 from filings_common.health import Heartbeat
-from filings_common.kafka import KafkaPublisher
-from filings_common.telemetry import setup_telemetry
+from filings_common.worker import worker
 from filings_notifier.channels import (
     DiscordSender,
     LogEmailSender,
@@ -22,14 +19,16 @@ from filings_notifier.channels import (
     SlackSender,
     SmtpEmailSender,
 )
-from filings_notifier.handler import (
-    CallNotificationHandler,
-    NotificationHandler,
-    TopicHandler,
-)
+from filings_notifier.delivery import EmailLimits
+from filings_notifier.handler import CallNotificationHandler, NotificationHandler, TopicHandler
+from filings_notifier.retries import AlertRetrier
 
 PROCESS_NAME = "filings-notifier"
 CONSUMER_GROUP = "notifier"
+# Deliveries that fail are kept and retried (filings_notifier.retries), so what reaches the consume
+# loop is the database being away. Over a minute of attempts (1 + 2 + ... + 32 s) outlasts its
+# restart; three attempts, the default, take three seconds.
+MAX_ATTEMPTS = 7
 logger = logging.getLogger("filings_notifier")
 
 
@@ -62,8 +61,10 @@ class EmailSettings(BaseSettings):
     sender: str | None = None
     # Where replies go: the sender's address takes no mail (production: the site's contact address).
     reply_to: str | None = None
-    # Emails sent in any 24 hours, at most: under Email Delivery's free 100 a day (ADR-0012).
+    # Emails sent in any 24 hours, at most: under Email Delivery's free 100 a day (ADR-0012). And
+    # to one account, so that none can use up everyone's.
     daily_limit: int = Field(default=90, ge=1)
+    daily_limit_per_user: int = Field(default=20, ge=1)
 
 
 def email_sender(settings: EmailSettings) -> Sender:
@@ -87,50 +88,35 @@ def email_sender(settings: EmailSettings) -> Sender:
 
 def main() -> int:
     heartbeat = Heartbeat.for_process(PROCESS_NAME)
-    telemetry = setup_telemetry(PROCESS_NAME)
-    logging.getLogger("httpx2").setLevel(logging.WARNING)
-    kafka = KafkaSettings()
-    email = EmailSettings()
-    senders: dict[Channel, Sender] = {
-        Channel.DISCORD: DiscordSender(),
-        Channel.SLACK: SlackSender(),
-        Channel.EMAIL: email_sender(email),
-    }
-
-    stop = threading.Event()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda *_: stop.set())
-
-    engine = create_engine(DatabaseSettings().database_url.get_secret_value())
-    dead_letters = KafkaPublisher(kafka.bootstrap_servers)
-    try:
-        sessions = session_factory(engine)
+    with worker(PROCESS_NAME) as w:
+        logging.getLogger("httpx2").setLevel(logging.WARNING)
+        email = EmailSettings()
+        senders: dict[Channel, Sender] = {
+            Channel.DISCORD: DiscordSender(),
+            Channel.SLACK: SlackSender(),
+            Channel.EMAIL: email_sender(email),
+        }
         alerts = AlertSettings()
         secret = UnsubscribeSettings().secret
         links: dict[str, Any] = {
             "site_url": str(alerts.site_url) if alerts.site_url is not None else None,
             "api_url": str(alerts.api_url) if alerts.api_url is not None else None,
             "unsubscribe_secret": secret.get_secret_value() if secret is not None else None,
-            "email_daily_limit": email.daily_limit,
+            "email_limits": EmailLimits(email.daily_limit, email.daily_limit_per_user),
         }
+        filings = NotificationHandler(w.sessions, senders, **links)
+        calls = CallNotificationHandler(w.sessions, senders, **links)
         run_consumer(
-            make_consumer(kafka.bootstrap_servers, CONSUMER_GROUP),
+            make_consumer(w.bootstrap_servers, CONSUMER_GROUP),
             [Topic.FILINGS_READY, Topic.CALLS_SUMMARIZED],
-            TopicHandler(
-                {
-                    Topic.FILINGS_READY: NotificationHandler(sessions, senders, **links),
-                    Topic.CALLS_SUMMARIZED: CallNotificationHandler(sessions, senders, **links),
-                }
-            ),
-            dead_letters,
-            stop,
+            TopicHandler({Topic.FILINGS_READY: filings, Topic.CALLS_SUMMARIZED: calls}),
+            w.publisher,
+            w.stop,
+            max_attempts=MAX_ATTEMPTS,
             consumer_group=CONSUMER_GROUP,
             heartbeat=heartbeat,
+            between_messages=AlertRetrier(w.sessions, filings, calls).run_if_due,
         )
-    finally:
-        dead_letters.close()
-        engine.dispose()
-        telemetry.shutdown()
     return 0
 
 

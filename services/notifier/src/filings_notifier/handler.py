@@ -1,74 +1,31 @@
-"""Handle one `filings.ready` event: alert every matching subscription, once.
+"""Handle one event of a topic the notifier takes: `filings.ready` (a summarized filing) or
+`calls.summarized` (an earnings call's Q&A). Each handler puts the alert together, finds the
+subscriptions it goes to (filings_notifier.matching), and delivers it to each, once
+(filings_notifier.delivery).
 
-- A subscription matches if it follows the filing's company, or, for a Form 4, the issuer whose
-  stock was traded (following Lennar catches Berkshire's Form 4 about buying Lennar), and if its
-  form types include the filing's (empty means all). An amendment counts as its form: Form 4
-  alerts include Form 4/As, 8-K alerts 8-K/As (ADR-0021).
-- A Form 4/A that restates its original's trades unchanged (a power of attorney attached, say)
-  alerts nobody; it is still stored and shown.
-- Alerts are about new filings: a subscription only matches filings discovered after it was
-  created. Otherwise replaying the topic would send a new subscription every past filing.
-- An unusual-only alert matches only a filing the timeline model found unusual for its company
-  (filings_common.unusual, ADR-0024); with no company and no query, every unusual watchlist
-  filing. Every alert about an unusual filing says why.
-- Keyword alerts and alerts on every company also skip a filing discovered more than
-  KEYWORD_ALERT_MAX_DELAY_DAYS after it was filed: when a company joins the watchlist, its past
-  month of filings arrives at once, and nobody wants a month of old news. A company's own
-  subscribers can't predate its joining, and after an outage they still get what they missed.
-- Each alert is a `notifications` row, unique per (subscription, filing). It is delivered inside
-  a transaction that locks the row, and skipped unless still pending, so redeliveries, replays,
-  and concurrent notifiers never alert a subscription twice about the same filing.
-- A permanent failure (deleted webhook) marks that alert failed and moves on. A transient failure
-  leaves it pending and, after the other subscriptions are handled, raises so the consume loop
-  retries; the retry delivers only what is still pending.
-- Once every alert is settled, the filing moves ready → notified.
-
-A crash between a successful send and the commit can resend that one alert; webhooks offer no
-idempotency keys, so that tiny window can't be closed.
-
-Each delivery is a span with only the channel and the outcome: never the target (a secret webhook
-URL or a personal email address), and errors by type only, since their messages can quote it. The
-`filings.notifications` metric counts deliveries by the same channel and outcome.
+Every alert about an unusual filing says why. Once every alert about a filing is sent, failed, or
+waiting to be tried again, the filing moves ready → notified.
 """
 
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import replace
-from datetime import datetime, timedelta
-from typing import Any, Literal
+from datetime import datetime
 
 import sqlalchemy as sa
-from opentelemetry import trace
-from opentelemetry.trace import Span
 from pydantic import ValidationError
-from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
-from filings_common import metrics, telemetry, unsubscribe
-from filings_common.alert_filters import (
-    CALL_QA,
-    OPEN_MARKET_CODES,
-    TradeLine,
-    alert_reason,
-    wants_8k,
-    wants_form4,
-)
-from filings_common.amendments import base_form, changes_nothing
+from filings_common import telemetry
+from filings_common.alert_filters import CALL_QA
 from filings_common.consumer import PermanentError, Received
 from filings_common.db import (
     CallSummary,
     CallTranscript,
-    Channel,
     Company,
     Filing,
-    FilingSearch,
     FilingStatus,
-    Form4Filing,
-    Form4Transaction,
     Form8KFiling,
     Notification,
-    NotificationStatus,
-    Subscription,
     Summary,
     TimelineScore,
 )
@@ -76,54 +33,16 @@ from filings_common.events import CallSummarized, FilingReady, Topic
 from filings_common.names import company_name
 from filings_common.parsed import InvestorCall
 from filings_common.summaries import FilingSummary
-from filings_common.targets import target_is_valid
 from filings_common.unusual import is_unusual, reason
-from filings_notifier.channels import Alert, DeliveryError, PermanentDeliveryError, Sender
+from filings_notifier.channels import Alert
+from filings_notifier.delivery import AlertDelivery, DeliveryOutcome
+from filings_notifier.matching import call_subscriptions, filing_subscriptions
 
 logger = logging.getLogger(__name__)
-tracer = trace.get_tracer(__name__)
-
-# Filings discovered longer than this after their filing date alert no keyword alert, nor any
-# alert on every company (above).
-KEYWORD_ALERT_MAX_DELAY_DAYS = 3
-
-DeliveryOutcome = Literal["sent", "failed", "retry", "already_settled"]
 
 
-class PendingAlertsError(Exception):
-    """Some alerts couldn't be delivered yet; the consume loop retries the event."""
-
-
-class NotificationHandler:
-    def __init__(
-        self,
-        sessions: sessionmaker[Session],
-        senders: Mapping[Channel, Sender],
-        *,
-        site_url: str | None = None,
-        api_url: str | None = None,
-        unsubscribe_secret: str | None = None,
-        email_daily_limit: int | None = None,
-    ) -> None:
-        self._sessions = sessions
-        self._senders = senders
-        # At most this many emails in any 24 hours (EMAIL_DAILY_LIMIT): Email Delivery bills past
-        # its free 100 a day. Oracle's quota caps it too, but doesn't report what it counts.
-        self._email_daily_limit = email_daily_limit
-        # The website's address (ALERTS_SITE_URL): alerts link its page for the filing or call.
-        self._site_url = site_url.rstrip("/") if site_url else None
-        # Email alerts' one-click unsubscribe (ADR-0012): the API's address (ALERTS_API_URL) and
-        # the secret that signs the links (UNSUBSCRIBE_SECRET). Without both, no links.
-        self._api_url = api_url.rstrip("/") if api_url else None
-        self._unsubscribe_secret = unsubscribe_secret
-        metrics.start_at_zero(
-            metrics.NOTIFICATIONS,
-            (
-                {metrics.ALERT_CHANNEL: channel.value, telemetry.OUTCOME: outcome}
-                for channel in senders
-                for outcome in metrics.NOTIFICATION_OUTCOMES
-            ),
-        )
+class NotificationHandler(AlertDelivery):
+    """Handle one `filings.ready` event (above)."""
 
     def __call__(self, received: Received) -> None:
         try:
@@ -133,16 +52,14 @@ class NotificationHandler:
         telemetry.tag_filing(event.accession_no, form_type=event.form_type, cik=event.cik)
 
         with self._sessions() as session:
-            alert, discovered_at = self._alert(session, event)
-            subscription_ids = self._matching_subscriptions(
-                session, alert, event.cik, discovered_at
-            )
+            summary = session.get(Summary, event.summary_id)
+            found = self._alert(session, event.accession_no, summary)
+            if found is None:
+                raise PermanentError(f"no filing or summary for {event.accession_no}")
+            alert, discovered_at = found
+            subscription_ids = filing_subscriptions(session, alert, event.cik, discovered_at)
 
-        pending = [sid for sid in subscription_ids if not self._deliver(sid, alert)]
-        if pending:
-            raise PendingAlertsError(
-                f"{len(pending)} alert(s) for {event.accession_no} not delivered yet"
-            )
+        outcomes = [self.deliver(sid, alert) for sid in subscription_ids]
         with self._sessions.begin() as session:
             session.execute(
                 sa.update(Filing)
@@ -151,18 +68,30 @@ class NotificationHandler:
                 )
                 .values(status=FilingStatus.NOTIFIED, updated_at=sa.func.now())
             )
-        logger.info("%s: %d subscription(s) alerted", event.accession_no, len(subscription_ids))
+        _log_outcomes(event.accession_no, outcomes)
 
-    def _alert(self, session: Session, event: FilingReady) -> tuple[Alert, datetime]:
+    def pending_alert(self, session: Session, notification: Notification) -> Alert | None:
+        """A pending notification's alert again, from the filing's newest summary."""
+        summary = session.scalars(
+            sa.select(Summary)
+            .where(Summary.accession_no == notification.accession_no)
+            .order_by(Summary.id.desc())
+            .limit(1)
+        ).one_or_none()
+        found = self._alert(session, str(notification.accession_no), summary)
+        return found[0] if found is not None else None
+
+    def _alert(
+        self, session: Session, accession_no: str, summary: Summary | None
+    ) -> tuple[Alert, datetime] | None:
         """The alert to send, and when the filing was discovered."""
         row = session.execute(
             sa.select(Filing, Company)
             .join(Company, Company.cik == Filing.cik)
-            .where(Filing.accession_no == event.accession_no)
+            .where(Filing.accession_no == accession_no)
         ).one_or_none()
-        summary = session.get(Summary, event.summary_id)
         if row is None or summary is None:
-            raise PermanentError(f"no filing or summary for {event.accession_no}")
+            return None
         filing, company = row
         content = FilingSummary.model_validate(summary.summary)
         form8k = session.get(Form8KFiling, filing.accession_no)  # None unless an 8-K
@@ -191,220 +120,15 @@ class NotificationHandler:
         )
         return alert, filing.created_at
 
-    def _page(self, path: str) -> str | None:
-        return f"{self._site_url}/{path}" if self._site_url else None
 
-    def _unsubscribe_links(self, subscription: Subscription) -> tuple[str | None, str | None]:
-        """An email alert's unsubscribe URL and confirmation page, signed for its subscription.
-        None for webhook alerts: anyone who can read the channel could follow the link."""
-        if (
-            subscription.channel is not Channel.EMAIL
-            or self._api_url is None
-            or self._unsubscribe_secret is None
-        ):
-            return None, None
-        query = f"unsubscribe?token={unsubscribe.token(subscription.id, self._unsubscribe_secret)}"
-        return f"{self._api_url}/{query}", self._page(query)
-
-    def _matching_subscriptions(
-        self, session: Session, alert: Alert, cik: int, discovered_at: datetime
-    ) -> list[int]:
-        if alert.form_type == "4/A" and changes_nothing(session, alert.accession_no):
-            logger.info("%s changes no reported trade; nobody is alerted", alert.accession_no)
-            return []
-        ciks = {cik}
-        form4 = session.get(Form4Filing, alert.accession_no)
-        if form4 is not None:
-            ciks.add(form4.issuer_cik)
-        query = (
-            sa.select(
-                Subscription.id,
-                Subscription.form4_trades,
-                Subscription.form4_min_value,
-                Subscription.form8k_items,
-            )
-            .where(
-                # A company's subscriptions, and keyword or unusual-only alerts on every company
-                # (cik NULL).
-                Subscription.cik.in_(ciks) | Subscription.cik.is_(None),
-                # Keyword alerts: the filing's search document must match the query.
-                Subscription.query.is_(None)
-                | sa.exists().where(
-                    FilingSearch.accession_no == alert.accession_no,
-                    FilingSearch.tsv.op("@@")(
-                        sa.func.websearch_to_tsquery("english", Subscription.query)
-                    ),
-                ),
-                Subscription.created_at <= discovered_at,
-                # No form types means all of them; otherwise the filing's (or, for an
-                # amendment, the form it amends) must be listed.
-                (sa.func.cardinality(Subscription.form_types) == 0)
-                | Subscription.form_types.overlap(
-                    sorted({alert.form_type, base_form(alert.form_type)})
-                ),
-            )
-            .order_by(Subscription.id)
-        )
-        if alert.unusual is None:
-            query = query.where(Subscription.unusual_only.is_(False))
-        if discovered_at.date() - alert.filed_at > timedelta(days=KEYWORD_ALERT_MAX_DELAY_DAYS):
-            query = query.where(Subscription.query.is_(None), Subscription.cik.is_not(None))
-        rows = session.execute(query).all()
-        if form4 is None:
-            # 8-K item filters (filings_common.alert_filters); other forms have no items.
-            form8k = session.get(Form8KFiling, alert.accession_no)
-            filing_items = form8k.items if form8k is not None else []
-            return [
-                row.id for row in rows if form8k is None or wants_8k(row.form8k_items, filing_items)
-            ]
-        # Form 4 filters (filings_common.alert_filters): read the trade lines once, if needed.
-        lines: list[TradeLine] | None = None
-        wanted = []
-        for row in rows:
-            if row.form4_trades != "all" or row.form4_min_value is not None:
-                if lines is None:
-                    lines = _trade_lines(session, alert.accession_no)
-                if not wants_form4(row.form4_trades, row.form4_min_value, lines):
-                    continue
-            wanted.append(row.id)
-        return wanted
-
-    def _deliver(self, subscription_id: int, alert: Alert) -> bool:
-        """Deliver one alert. True when settled (sent, or failed for good); False to retry."""
-        with telemetry.redacted_span(tracer, "deliver alert") as span:
-            outcome, channel = self._deliver_once(subscription_id, alert, span)
-            span.set_attribute(telemetry.OUTCOME, outcome)
-        if channel is not None:  # counted once committed; already settled alerts aren't counted
-            metrics.NOTIFICATIONS.add(
-                1, {metrics.ALERT_CHANNEL: channel.value, telemetry.OUTCOME: outcome}
-            )
-        return outcome != "retry"
-
-    def _email_limit_reached(self, session: Session) -> bool:
-        """Whether the last 24 hours' sent emails reach the limit: a rolling day, so no calendar
-        day can pass it either."""
-        limit = self._email_daily_limit
-        return limit is not None and _emails_sent_since(session, 24) >= limit
-
-    def _deliver_once(
-        self, subscription_id: int, alert: Alert, span: Span
-    ) -> tuple[DeliveryOutcome, Channel | None]:
-        """Deliver the alert unless it is already settled. Returns the outcome (sent, failed for
-        good, retry after a transient failure, or already_settled) and the channel tried, if
-        any."""
-        with self._sessions.begin() as session:
-            # One notification per subscription and filing, or per subscription and call.
-            subject: dict[str, Any] = (
-                {"accession_no": alert.accession_no}
-                if alert.call_id is None
-                else {"transcript_id": alert.call_id}
-            )
-            column = (
-                Notification.accession_no if alert.call_id is None else Notification.transcript_id
-            )
-            session.execute(
-                pg_insert(Notification)
-                .values(subscription_id=subscription_id, **subject)
-                .on_conflict_do_nothing(index_elements=["subscription_id", *subject])
-            )
-            notification = session.execute(
-                sa.select(Notification)
-                .where(
-                    Notification.subscription_id == subscription_id,
-                    column == next(iter(subject.values())),
-                )
-                .with_for_update()
-            ).scalar_one()
-            if notification.status is not NotificationStatus.PENDING:
-                return "already_settled", None  # sent, or failed for good: never alert twice
-            subscription = session.get_one(Subscription, subscription_id)
-            channel = subscription.channel
-            span.set_attribute(metrics.ALERT_CHANNEL, channel.value)
-            notification.attempts += 1
-            try:
-                if not target_is_valid(subscription.channel, subscription.target):
-                    raise PermanentDeliveryError(f"invalid {subscription.channel} target")
-                if channel is Channel.EMAIL and self._email_limit_reached(session):
-                    # Failed, not retried: retrying would only dead-letter the event, and the
-                    # other channels' alerts still go out.
-                    raise PermanentDeliveryError(
-                        f"the daily email limit ({self._email_daily_limit}) is reached"
-                    )
-                reason = alert_reason(
-                    alert.form_type,
-                    alert.ticker,
-                    ticker=(
-                        session.scalar(
-                            sa.select(Company.ticker).where(Company.cik == subscription.cik)
-                        )
-                        if subscription.cik is not None
-                        else None
-                    ),
-                    query=subscription.query,
-                    form4_trades=subscription.form4_trades,
-                    form4_min_value=subscription.form4_min_value,
-                    form8k_items=subscription.form8k_items,
-                    unusual_only=subscription.unusual_only,
-                )
-                url, page = self._unsubscribe_links(subscription)
-                self._senders[subscription.channel].send(
-                    subscription.target,
-                    replace(alert, reason=reason, unsubscribe_url=url, unsubscribe_page=page),
-                )
-            except PermanentDeliveryError as exc:
-                notification.status = NotificationStatus.FAILED
-                notification.last_error = str(exc)[:500]
-                logger.warning("alert %d failed permanently: %s", notification.id, exc)
-                telemetry.record_error(span, exc, redact=True)
-                return "failed", channel
-            except DeliveryError as exc:
-                notification.last_error = str(exc)[:500]
-                logger.warning("alert %d not delivered yet: %s", notification.id, exc)
-                telemetry.record_error(span, exc, redact=True)
-                return "retry", channel
-            notification.status = NotificationStatus.SENT
-            notification.sent_at = sa.func.now()
-            notification.last_error = None
-            return "sent", channel
+def _log_outcomes(subject: str, outcomes: list[DeliveryOutcome]) -> None:
+    waiting = sum(outcome in ("retry", "over_limit") for outcome in outcomes)
+    logger.info("%s: %d subscription(s) alerted, %d waiting", subject, len(outcomes), waiting)
 
 
-def _emails_sent_since(session: Session, hours: int) -> int:
-    return (
-        session.scalar(
-            sa.select(sa.func.count())
-            .select_from(Notification)
-            .join(Subscription, Subscription.id == Notification.subscription_id)
-            .where(
-                Subscription.channel == Channel.EMAIL,
-                Notification.status == NotificationStatus.SENT,
-                Notification.sent_at >= sa.func.now() - sa.func.make_interval(0, 0, 0, 0, hours),
-            )
-        )
-        or 0
-    )
-
-
-def _trade_lines(session: Session, accession_no: str) -> list[TradeLine]:
-    """A Form 4's open-market stock trades, the only lines the filters look at."""
-    rows = session.execute(
-        sa.select(
-            Form4Transaction.code, Form4Transaction.shares, Form4Transaction.price_per_share
-        ).where(
-            Form4Transaction.accession_no == accession_no,
-            Form4Transaction.is_derivative.is_(False),
-            Form4Transaction.code.in_(sorted(OPEN_MARKET_CODES)),
-        )
-    )
-    return [TradeLine(row.code, row.shares, row.price_per_share) for row in rows]
-
-
-class CallNotificationHandler(NotificationHandler):
-    """Handle one `calls.summarized` event: alert, once, every subscription that follows the
-    company and wants earnings-call Q&A (alert_filters.CALL_QA among its form types, or no form
-    types: every form), created before the summary was written (ADR-0022). Keyword alerts match
-    filings' search documents, which calls don't have, so they aren't alerted, and nor are
-    unusual-only alerts: calls aren't scored. Delivery is the filings' (one `notifications` row
-    per subscription and call)."""
+class CallNotificationHandler(AlertDelivery):
+    """Handle one `calls.summarized` event: alert, once, every subscription that wants the
+    company's earnings-call Q&A (ADR-0022)."""
 
     def __call__(self, received: Received) -> None:
         try:
@@ -421,41 +145,39 @@ class CallNotificationHandler(NotificationHandler):
             if row is None:
                 raise PermanentError(f"no summary {event.summary_id} of call {event.transcript_id}")
             summary, transcript, company = row
-            takeaways = FilingSummary.model_validate(summary.takeaways)
-            alert = Alert(
-                accession_no="",
-                company_name=company_name(company.name),
-                ticker=company.ticker,
-                form_type=CALL_QA,
-                filed_at=transcript.call_date,
-                headline=f"Earnings call Q&A: {takeaways.headline}",
-                summary=takeaways.summary,
-                key_points=takeaways.key_points,
-                url=transcript.source_url,
-                call_id=transcript.id,
-                page_url=self._page(f"calls/qa/{transcript.id}"),
-            )
-            subscription_ids = list(
-                session.scalars(
-                    sa.select(Subscription.id)
-                    .where(
-                        Subscription.cik == transcript.cik,
-                        Subscription.query.is_(None),
-                        Subscription.unusual_only.is_(False),
-                        Subscription.created_at <= summary.created_at,
-                        (sa.func.cardinality(Subscription.form_types) == 0)
-                        | Subscription.form_types.contains([CALL_QA]),
-                    )
-                    .order_by(Subscription.id)
-                )
-            )
-        pending = [sid for sid in subscription_ids if not self._deliver(sid, alert)]
-        if pending:
-            raise PendingAlertsError(
-                f"{len(pending)} alert(s) for call {event.transcript_id} not delivered yet"
-            )
-        logger.info(
-            "call %d: %d subscription(s) alerted", event.transcript_id, len(subscription_ids)
+            alert = self._call_alert(summary, transcript, company)
+            subscription_ids = call_subscriptions(session, transcript, summary)
+        outcomes = [self.deliver(sid, alert) for sid in subscription_ids]
+        _log_outcomes(f"call {event.transcript_id}", outcomes)
+
+    def pending_alert(self, session: Session, notification: Notification) -> Alert | None:
+        """A pending notification's alert again, from the call's newest summary."""
+        row = session.execute(
+            sa.select(CallSummary, CallTranscript, Company)
+            .join(CallTranscript, CallTranscript.id == CallSummary.transcript_id)
+            .join(Company, Company.cik == CallTranscript.cik)
+            .where(CallTranscript.id == notification.transcript_id)
+            .order_by(CallSummary.id.desc())
+            .limit(1)
+        ).one_or_none()
+        return self._call_alert(*row) if row is not None else None
+
+    def _call_alert(
+        self, summary: CallSummary, transcript: CallTranscript, company: Company
+    ) -> Alert:
+        takeaways = FilingSummary.model_validate(summary.takeaways)
+        return Alert(
+            accession_no="",
+            company_name=company_name(company.name),
+            ticker=company.ticker,
+            form_type=CALL_QA,
+            filed_at=transcript.call_date,
+            headline=f"Earnings call Q&A: {takeaways.headline}",
+            summary=takeaways.summary,
+            key_points=takeaways.key_points,
+            url=transcript.source_url,
+            call_id=transcript.id,
+            page_url=self._page(f"calls/qa/{transcript.id}"),
         )
 
 

@@ -20,6 +20,8 @@ SLACK = "https://hooks.slack.com/services/T000/B000/XXXXyyyy1234"
         (Channel.EMAIL, "ops@example.com", True),
         (Channel.EMAIL, "ops@example.com\nBcc: victim@example.com", False),  # header injection
         (Channel.EMAIL, "not-an-email", False),
+        (Channel.EMAIL, "first.last+tag@mail.example.com", True),
+        (Channel.EMAIL, "jos\u00e9@example.com", False),  # no mail server we use can send to it
         (Channel.DISCORD, f"{DISCORD}\n", False),  # nothing may trail the URL
         (Channel.SLACK, f"{SLACK}\n", False),
         (Channel.EMAIL, "ops@example.com\n", False),

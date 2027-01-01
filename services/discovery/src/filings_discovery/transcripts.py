@@ -22,6 +22,7 @@ import re
 import socket
 import time
 import tomllib
+import zlib
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -36,8 +37,8 @@ from urllib.robotparser import RobotFileParser
 import httpx2
 import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pymongo.errors import PyMongoError
 from pypdf import PdfReader
-from pypdf.errors import PyPdfError
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -51,6 +52,10 @@ MAX_BYTES = 4 * 1024 * 1024  # 3x the largest real transcript, a 1.3 MB PDF
 MAX_REDIRECTS = 5
 MIN_WORDS = 1_000  # less is a placeholder page, not a call's transcript
 EARNINGS_ITEM = "2.02"
+# How long after a quarter's end its call can come: annual reports are due within 60 days. Year-end
+# calls come up to about three weeks later after the quarter's end than the others.
+UNKNOWN_CALL_DELAY = timedelta(days=75)
+CALL_DELAY_MARGIN = timedelta(days=21)
 ORDINALS = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th"}
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 
@@ -144,6 +149,14 @@ def reported_period(call_day: date, fiscal_year_start_month: int = 1) -> Period:
     return Period(year, (month - 1) // 3 + 1, fiscal_year, (month - start) % 12 // 3 + 1)
 
 
+def quarter_end(fiscal_year: int, fiscal_quarter: int, fiscal_year_start_month: int = 1) -> date:
+    """The last day of a fiscal quarter, to the month (some companies' quarters end days off)."""
+    start = fiscal_year_start_month
+    months = start + 3 * fiscal_quarter - 2  # from January of the year the fiscal year starts in
+    year = fiscal_year if start == 1 else fiscal_year - 1
+    return _month_end(year + months // 12, months % 12 + 1)
+
+
 def fill(template: str, call_day: date, fiscal_year_start_month: int = 1) -> str:
     p = reported_period(call_day, fiscal_year_start_month)
     return template.format(
@@ -205,7 +218,8 @@ class SiteClient:
         self._last: dict[str, float] = {}
         self._robots: dict[str, RobotFileParser | None] = {}
         self._http = httpx2.Client(
-            headers={"User-Agent": user_agent},
+            # Only what _read_body unpacks.
+            headers={"User-Agent": user_agent, "Accept-Encoding": "gzip"},
             timeout=timeout,
             follow_redirects=False,  # each hop is checked against its site's robots.txt
             transport=transport,
@@ -225,7 +239,7 @@ class SiteClient:
                 raise SourceError(f"robots.txt disallows {url}")
             reply = self._request(url)
             if reply.status in _REDIRECTS and reply.location:
-                url = urljoin(url, reply.location)
+                url = _follow(url, reply.location)
                 continue
             if reply.status in _NOT_POSTED:
                 return None
@@ -237,8 +251,8 @@ class SiteClient:
     def _check_public(self, url: str) -> None:
         """SourceError unless `url` is https on the default port of a host whose addresses are
         all public (none private, loopback, link-local, or otherwise reserved)."""
-        parts = urlsplit(url)
         try:
+            parts = urlsplit(url)
             port = parts.port
         except ValueError:
             raise SourceError(f"{url}: not a valid address") from None
@@ -250,7 +264,7 @@ class SiteClient:
         except ValueError:
             try:
                 addresses = list(self._resolve(host))
-            except OSError as exc:
+            except (OSError, UnicodeError) as exc:  # UnicodeError: a name too long for DNS
                 raise SourceError(f"{url}: {exc!r}") from exc
         if not addresses:
             raise SourceError(f"{url}: {host} has no addresses")
@@ -266,18 +280,13 @@ class SiteClient:
             self._sleep(wait)
         try:
             with self._http.stream("GET", url) as response:
-                body = bytearray()
-                for chunk in response.iter_bytes():
-                    body += chunk
-                    if len(body) > MAX_BYTES:
-                        raise SourceError(f"{url}: larger than {MAX_BYTES} bytes")
                 return _Reply(
                     response.status_code,
                     response.headers.get("location"),
                     response.headers.get("content-type", ""),
-                    bytes(body),
+                    _read_body(url, response),
                 )
-        except httpx2.HTTPError as exc:
+        except (httpx2.HTTPError, httpx2.InvalidURL) as exc:
             raise SourceError(f"{url}: {exc!r}") from exc
         finally:
             self._last[host] = self._clock()
@@ -297,7 +306,7 @@ class SiteClient:
         for _ in range(MAX_REDIRECTS + 1):
             reply = self._request(url)
             if reply.status in _REDIRECTS and reply.location:
-                url = urljoin(url, reply.location)
+                url = _follow(url, reply.location)
                 continue
             if 400 <= reply.status < 500:
                 return None
@@ -307,6 +316,34 @@ class SiteClient:
             robots.parse(reply.body.decode("utf-8", errors="replace").splitlines())
             return robots
         raise SourceError(f"{origin}/robots.txt: more than {MAX_REDIRECTS} redirects")
+
+
+def _follow(url: str, location: str) -> str:
+    try:
+        return urljoin(url, location)
+    except ValueError as exc:
+        raise SourceError(f"{url}: redirects to {location!r}, not a valid address") from exc
+
+
+def _read_body(url: str, response: httpx2.Response) -> bytes:
+    """The response's body, at most MAX_BYTES of it unpacked. Unpacked here rather than by the
+    client, which unpacks each piece whole: a few KB of gzip can hold hundreds of MB."""
+    encoding = response.headers.get("content-encoding", "identity").strip().lower()
+    if encoding not in ("", "identity", "gzip"):
+        raise SourceError(f"{url}: unexpected encoding {encoding!r}")
+    unpack = zlib.decompressobj(wbits=31) if encoding == "gzip" else None  # 31: a gzip header
+    body = bytearray()
+    try:
+        for chunk in response.iter_raw():
+            room = MAX_BYTES + 1 - len(body)
+            body += unpack.decompress(chunk, room) if unpack is not None else chunk
+            if len(body) > MAX_BYTES:
+                raise SourceError(f"{url}: larger than {MAX_BYTES} bytes")
+    except zlib.error as exc:
+        raise SourceError(f"{url}: broken gzip: {exc}") from exc
+    if unpack is not None and body and not unpack.eof:
+        raise SourceError(f"{url}: broken gzip: it ends early")
+    return bytes(body)
 
 
 class _Text(HTMLParser):
@@ -351,8 +388,8 @@ def document_text(document: Document, source: Source) -> str | None:
         try:
             reader = PdfReader(BytesIO(document.body))
             text = "\n".join(page.extract_text() or "" for page in reader.pages)
-        except (PyPdfError, ValueError) as exc:
-            raise SourceError(f"{document.url}: unreadable PDF: {exc}") from exc
+        except Exception as exc:  # pypdf raises all sorts on a broken file, RecursionError too
+            raise SourceError(f"{document.url}: unreadable PDF: {exc!r}") from exc
     else:
         text = html_text(document.body.decode("utf-8", errors="replace"))
     if source.start is not None:
@@ -368,6 +405,7 @@ def document_text(document: Document, source: Source) -> str | None:
 class Candidate:
     url: str
     call_date: date | None  # when the address or link gives it
+    quarter: tuple[int, int] | None = None  # else the fiscal year and quarter it is labeled with
 
 
 # Links in href attributes, and in the JSON some sites embed for their document lists (Q4's:
@@ -398,16 +436,22 @@ def _json_quarter(page: str, position: int) -> int | None:
 def listing_candidates(page: str, base_url: str, source: Source) -> list[Candidate]:
     """The newest `source.keep` transcript links on a listing page."""
     assert source.link is not None
-    found: dict[str, tuple[tuple[int, ...], date | None]] = {}
+    found: dict[str, tuple[tuple[int, ...], Candidate]] = {}
     for found_link in _LINKS.finditer(page):
         href = (found_link["href"] or found_link["json"]).replace("\\/", "/")
-        url = urljoin(base_url, href.strip())
+        try:
+            url = urljoin(base_url, href.strip())
+        except ValueError:  # not an address ("http://[")
+            continue
         if url in found or (match := source.link.search(url)) is None:
             continue
         groups = match.groupdict()
-        day = date.fromisoformat(groups["date"]) if groups.get("date") else None
-        if day:
-            found[url] = ((day.toordinal(),), day)
+        if groups.get("date"):
+            try:
+                day = date.fromisoformat(groups["date"])
+            except ValueError:  # no such day (2026-02-30)
+                continue
+            found[url] = ((day.toordinal(),), Candidate(url, day))
             continue
         year, quarter = groups.get("year"), groups.get("quarter")
         if found_link["json"]:
@@ -419,9 +463,10 @@ def listing_candidates(page: str, base_url: str, source: Source) -> list[Candida
                 quarter = _json_quarter(page, found_link.start())
         if year is None or quarter is None:
             continue  # can't be ordered, so can't be told apart from an old one
-        found[url] = ((int(year), int(quarter)), None)
-    newest = sorted(found.items(), key=lambda item: item[1][0], reverse=True)[: source.keep]
-    return [Candidate(url, day) for url, (_, day) in newest]
+        labeled = (int(year) + 2000 if int(year) < 100 else int(year), int(quarter))  # "FY27"
+        found[url] = (labeled, Candidate(url, None, labeled))
+    newest = sorted(found.values(), key=lambda item: item[0], reverse=True)[: source.keep]
+    return [candidate for _, candidate in newest]
 
 
 def template_candidates(source: Source, call_days: Iterable[date]) -> list[Candidate]:
@@ -499,6 +544,11 @@ def fetch_transcripts(
         except SourceError as exc:
             logger.warning("transcripts of %s not read: %s", source.ticker, exc)
             report.failed.append(source.ticker)
+        except (sa.exc.SQLAlchemyError, PyMongoError):
+            raise  # ours, not the site's: every company would fail the same way
+        except Exception:  # whatever one site's pages cause, the other companies are still read
+            logger.exception("transcripts of %s not read", source.ticker)
+            report.failed.append(source.ticker)
         if _overdue(sessions, company, today, since, overdue_days):
             report.overdue.append(source.ticker)
     metrics.TRANSCRIPTS_OVERDUE_VALUES.replace("fetch-transcripts", [(len(report.overdue), {})])
@@ -536,7 +586,9 @@ def _fetch_company(
         candidates = template_candidates(source, (d for d in days if d <= today))
     new = []
     for candidate in candidates:
-        if candidate.url in known:
+        if candidate.url in known or _finished(
+            candidate, [day for _, day in stored], since, source.fiscal_year_start_month
+        ):
             continue
         if candidate.call_date and (
             candidate.call_date < since
@@ -552,6 +604,28 @@ def _fetch_company(
             done.add(reported_period(stored_day, source.fiscal_year_start_month))
             new.append(company.ticker)
     return new
+
+
+def _finished(
+    candidate: Candidate, stored_days: Sequence[date], since: date, start_month: int
+) -> bool:
+    """Whether a link's quarter shows, before it is downloaded, that there is nothing to store: its
+    call is stored (under another address: some sites' links change), or is surely older than
+    `since`. Without this the same few documents were downloaded every night, only to be dropped.
+
+    A quarter's call comes about as long after its end as the company's stored calls did, and at
+    most UNKNOWN_CALL_DELAY after it when none is stored."""
+    if candidate.quarter is None:
+        return False
+    delays = []
+    for day in stored_days:
+        period = reported_period(day, start_month)
+        quarter = (period.fiscal_year, period.fiscal_quarter)
+        if quarter == candidate.quarter:
+            return True
+        delays.append(day - quarter_end(*quarter, start_month) + CALL_DELAY_MARGIN)
+    delay = max(delays, default=UNKNOWN_CALL_DELAY)
+    return quarter_end(*candidate.quarter, start_month) + delay < since
 
 
 def _store(

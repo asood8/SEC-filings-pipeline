@@ -1970,8 +1970,70 @@
       "id": 27,
       "gridPos": {
         "h": 4,
-        "w": 8,
+        "w": 4,
         "x": 16,
+        "y": 66
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Waiting over an hour",
+      "description": "Alerts to users still pending an hour after they were due, over every channel: a channel's outage, a refused mail login, or a daily email limit. The notifier tries for three days.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(max by (filings_alert_channel) (filings_notifications_waiting))",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "id": 41,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
         "y": 66
       }
     },

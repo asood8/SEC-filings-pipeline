@@ -5,6 +5,7 @@ import { callSummaryQuery } from '../api/queries'
 import { ExternalLink } from '../components/ExternalLink'
 import { ErrorMessage, Loading } from '../components/QueryStatus'
 import { Section } from '../components/Section'
+import { SummaryText } from '../components/SummaryText'
 import { formatDate } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import { NotFoundPage } from './NotFoundPage'
@@ -54,28 +55,13 @@ export function EarningsCallPage() {
         </ExternalLink>
       </p>
       <Section title="Takeaways from the Q&A">
-        <p className={styles.summary}>{summary.summary}</p>
-        {summary.key_points.length > 0 && (
-          <ul className={styles.points}>
-            {summary.key_points.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-        )}
-        {summary.ungrounded_numbers.length > 0 && (
-          <p className="fine-print">
-            Check these numbers against the transcript:{' '}
-            {summary.ungrounded_numbers.join(', ')}. They appear in the summary
-            but not in the transcript.
-          </p>
-        )}
-        {summary.ungrounded_names.length > 0 && (
-          <p className="fine-print">
-            Check these names against the transcript:{' '}
-            {summary.ungrounded_names.join(', ')}. The summary uses them, but
-            the transcript doesn't.
-          </p>
-        )}
+        <SummaryText
+          source="transcript"
+          summary={summary.summary}
+          keyPoints={summary.key_points}
+          unverifiedNumbers={summary.ungrounded_numbers}
+          unknownNames={summary.ungrounded_names}
+        />
       </Section>
       <Section
         title="Questions and answers"

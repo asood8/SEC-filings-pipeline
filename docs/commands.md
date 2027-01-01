@@ -19,7 +19,6 @@
 | `make web-types` | Regenerate the website's API types from the API's OpenAPI schema |
 | `make tf-check` / `make tf-fmt` | Check the Terraform code (fmt, validate, tests on mock providers, free-tier allowlist) / format it |
 | `make tf-init` / `make tf-plan` / `make tf-apply` | Production: connect to the state in R2, plan from `production.tfvars` into `production.tfplan`, apply exactly that plan ([infra/terraform/README.md](../infra/terraform/README.md#first-apply)) |
-| `scripts/retry-vm-capacity.sh` | Retry creating the A1 VM through "Out of host capacity" every minute, at 2 OCPU/12 GB or 1/6 (`SIZES`), rotating availability domains and applying only plans that create the instance, then finish it (volume, attachment, Atlas access) and grow a smaller VM once a capacity report says there is room ([runbook](runbook.md#oracle-idle-reclamation-and-capacity-errors), ADR-0020) |
 | `uv run filings-discovery fetch-transcripts` | Store new earnings-call transcripts from the companies' own sites (`config/transcript_sources.toml`, ADR-0022): robots.txt honored, a second between requests to one site, no SEC calls; a nightly job in production |
 | `uv run filings-summarize-calls` | Summarize the stored transcripts' Q&A (each exchange, then the call's takeaways) with the configured LLMs, newest calls first; the nightly job's second step |
 | `uv run filings-call-benchmark --model <name>` | Score the labeled earnings-call exchanges (`config/call_summary_eval.json`): latency, failures, fact recall, forbidden claims, grounding |
